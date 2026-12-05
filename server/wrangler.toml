@@ -4,6 +4,7 @@
 name = "kadamalla"
 main = "src/index.js"
 compatibility_date = "2025-09-01"
+workers_dev = true                # keep the kadamalla.<account>.workers.dev address on
 
 [assets]
 directory = ".."                  # index.html, css, js, img (see ../.assetsignore)
