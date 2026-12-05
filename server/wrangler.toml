@@ -13,7 +13,7 @@ run_worker_first = ["/api/*"]
 [[d1_databases]]
 binding = "DB"
 database_name = "kadamalla"
-database_id = "PUT-YOUR-DATABASE-ID-HERE"   # from: npx wrangler d1 create kadamalla
+database_id = "7930a210-24d8-4b2d-a59d-6d469bdd5ffd"   # from: npx wrangler d1 create kadamalla
 
 [vars]
 WA_PHONE_ID = "1513279781862366"  # WhatsApp > API Setup > "Phone number ID"
