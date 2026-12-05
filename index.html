@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kadamalla – Groceries delivered</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#1f6b3a">
+<link rel="icon" type="image/png" sizes="192x192" href="img/icon-192.png">
+<link rel="apple-touch-icon" href="img/icon-180.png">
+<meta name="apple-mobile-web-app-title" content="Kadamalla">
+<meta name="mobile-web-app-capable" content="yes">
+</head>
+<body>
+<header class="top">
+  <div class="bar">
+    <button class="icon menu-btn" id="menuBtn" aria-label="Open menu" aria-expanded="false">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+    </button>
+    <a class="logo" href="#home" aria-label="Kadamalla home">
+      <img src="img/logo.png" alt="" width="54" height="46"><span class="lname">Kadamalla</span>
+    </a>
+    <label class="field hsearch" for="q">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+      <input id="q" type="search" placeholder="Search for dhal, sugar, noodles…" autocomplete="off" aria-label="Search products">
+    </label>
+    <button class="icon deskonly thm" id="themeBtn" type="button" aria-label="Dark mode" aria-pressed="false"><svg class="moon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg><svg class="sun" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></button>
+    <a class="icon cartic" href="#pack" aria-label="My pack">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="20" r="1.4"/><circle cx="18" cy="20" r="1.4"/><path d="M2.5 3h2.6l2.4 12.2h11.2L21 7H6.2"/></svg>
+      <span class="badge" data-count></span>
+    </a>
+    <a class="avlink deskonly" href="#account" aria-label="My profile"><span class="avatar"></span><span class="lgin">Log in</span></a>
+  </div>
+  <nav class="nav" aria-label="Main">
+    <div class="navin">
+      <a href="#home" data-v="home">Home</a>
+      <a href="#products" data-v="products">All products</a>
+      <a href="#offers" data-v="offers">Offers</a>
+      <a href="#orders" data-v="orders">My orders</a>
+      <a href="#home">Help</a>
+    </div>
+  </nav>
+</header>
+
+<div id="dr">
+  <div class="scrim" id="scrim"></div>
+  <aside class="drawer" aria-label="Menu">
+    <div class="drawer-h">
+      <span class="logo" style="margin:0"><img src="img/logo.png" alt="" width="54" height="46"><span class="lname">Kadamalla</span></span>
+      <button class="icon" id="closeBtn" aria-label="Close menu"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+    </div>
+    <nav>
+      <a href="#home" data-v="home">Home</a>
+      <a href="#products" data-v="products">Products</a>
+      <a href="#offers" data-v="offers">Offers</a>
+      <a href="#pack" data-v="pack">My pack</a>
+      <a href="#orders" data-v="orders">My orders</a>
+      <a href="#account" data-v="account">My profile & addresses</a>
+      <a href="#home">Help</a>
+    </nav>
+    <hr>
+    <a class="drow" href="#login" id="drLog">Log in</a>
+    <button class="drow thm" id="themeBtn2" type="button" aria-pressed="false"><svg class="moon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg><svg class="sun" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg><span>Dark mode</span></button>
+    <small>We deliver in Colombo and nearby areas (sample)</small>
+  </aside>
+</div>
+
+<header class="atop" id="aTop" hidden>
+  <div class="atopin">
+    <span class="logo"><img src="img/logo.png" alt="Kadamalla" width="54" height="46"> <em class="abadge">Admin</em></span>
+    <nav class="anav" aria-label="Admin">
+      <a href="#admin/home" data-av="home">Home page</a>
+      <a href="#admin/orders" data-av="orders">Orders<span class="anb" id="aoN"></span></a>
+      <a href="#admin/packs" data-av="packs">Ready packs</a>
+      <a href="#admin/products" data-av="products">Products &amp; prices</a>
+      <a href="#admin/delivery" data-av="delivery">Delivery</a>
+      <a href="#admin/drivers" data-av="drivers">Drivers</a>
+    </nav>
+    <a class="aback" href="#home">View shop <span aria-hidden="true">↗</span></a>
+  </div>
+</header>
+
+<header class="atop dtop" id="dTop" hidden>
+  <div class="atopin">
+    <span class="logo"><img src="img/logo.png" alt="Kadamalla" width="54" height="46"> <em class="abadge">Driver</em></span>
+    <span class="dwho" id="dWho"></span>
+    <button class="aback" id="dOut" type="button">Change driver</button>
+  </div>
+</header>
+
+<main>
+  <section id="vHome">
+    <div class="hero">
+      <div class="htxt">
+        <h1 id="heroH">Groceries delivered to your door.</h1>
+        <p id="heroP">Spices, rice, sugar, noodles and more. You order, we deliver.</p>
+        <a class="cta" href="#products">Shop now <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+        <ul class="hpts"><li>Cash on delivery</li><li>Card (PayHere)</li><li id="hMin">Min. order Rs 5,000</li></ul>
+      </div>
+      <div class="hart">
+        <img class="himg" id="heroImg" alt="" hidden>
+        <svg id="heroSvg" viewBox="0 0 120 110" aria-hidden="true">
+          <ellipse cx="60" cy="102" rx="46" ry="6" fill="#000" opacity=".22"/>
+          <rect x="40" y="18" width="18" height="34" rx="4" fill="#FFD23F"/>
+          <rect x="60" y="10" width="20" height="42" rx="5" fill="#e14b3b"/>
+          <circle cx="35" cy="40" r="12" fill="#B6E36B"/>
+          <path d="M18 44h84l-8 54a6 6 0 0 1-6 5H32a6 6 0 0 1-6-5z" fill="#fff"/>
+          <path d="M18 44h84l-1.5 10H19.5z" fill="#eef7df"/>
+          <path d="M40 62v26M60 62v26M80 62v26" stroke="#1f6b3a" stroke-width="4" stroke-linecap="round" opacity=".35"/>
+        </svg>
+      </div>
+    </div>
+    <div class="shead"><h2>Shop by category</h2></div>
+    <div class="cats" id="cats"></div>
+    <div class="banners" id="banners"></div>
+    <div class="shead"><h2>Popular products</h2><a class="see" href="#products" data-cat="all">See all <span aria-hidden="true">→</span></a></div>
+    <div class="grid pop" id="popGrid"></div>
+    <section class="hpsec" id="hpSec" aria-labelledby="hpT">
+      <h2 id="hpT">Ready packs</h2>
+      <p class="hint">Add a full pack in one tap. You can change the amounts later.</p>
+      <div class="hps" id="hp"></div>
+    </section>
+  </section>
+
+  <section id="vProducts" hidden>
+    <div class="phead"><h1 id="pTitle">Products</h1><span id="pCount"></span></div>
+    <div class="chips" id="chips" role="toolbar" aria-label="Category"></div>
+    <div class="tools">
+      <button class="chip" id="offerBtn" aria-pressed="false">Offers only</button>
+      <label for="sort">Sort
+        <select id="sort">
+          <option value="pop">Popular</option>
+          <option value="low">Price: low to high</option>
+          <option value="high">Price: high to low</option>
+          <option value="name">Name A–Z</option>
+        </select>
+      </label>
+    </div>
+    <div class="grid" id="grid"></div>
+  </section>
+
+  <section id="vPack" hidden>
+    <div class="phead"><h1>Your pack</h1><span id="kCount"></span></div>
+    <div class="packwrap">
+      <div>
+        <p class="rules">You can't order single items. Choose the items and amounts you want, and build a pack of <b>Rs 5,000 or more</b>.</p>
+        <div class="rows" id="rows" style="margin-top:12px"></div>
+      </div>
+      <aside class="sum" aria-label="Pack summary">
+        <div class="r"><span>Different items</span><b id="kKinds"></b></div>
+        <div class="r"><span>Total items</span><b id="kQty"></b></div>
+        <div class="r tot"><span>Pack total</span><span id="kTotal"></span></div>
+        <div class="meter" role="progressbar" aria-label="Progress to Rs 5,000 minimum" aria-valuemin="0" aria-valuemax="5000" id="kMeterWrap"><i id="kMeter"></i></div>
+        <p class="msg" id="kMsg" style="margin:0"></p>
+        <div id="kSug"></div>
+        <button class="order" id="orderBtn">Go to checkout</button>
+        <small style="color:var(--mute)">Delivery fee and payment are on the next step.</small>
+      </aside>
+    </div>
+  </section>
+
+  <section id="vCo" hidden>
+    <div class="phead"><h1>Checkout</h1><a href="#pack" style="color:var(--green);font-weight:600;font-size:14px">← Back to pack</a></div>
+    <form class="co" id="coForm" novalidate>
+      <div class="box">
+        <h2><i>1</i>Delivery address</h2>
+        <div class="fgrid two">
+          <label class="f">Name<input id="cName" autocomplete="name" required><span class="err">Enter your name</span></label>
+          <label class="f">WhatsApp number<input id="cPhone" type="tel" inputmode="tel" autocomplete="tel" placeholder="07X XXX XXXX" required readonly><small>Your WhatsApp login number. Order updates go here.</small><span class="err">Enter a valid number (07XXXXXXXX)</span></label>
+        </div>
+        <div class="opts saved" id="savedAddr" role="radiogroup" aria-label="Delivery address" hidden></div>
+        <div class="fgrid two" id="newAddr">
+          <label class="f full">Address<textarea id="cAddr" autocomplete="street-address" placeholder="House number, street, nearby landmark" required></textarea><span class="err">Enter your address</span></label>
+          <label class="f">Area<select id="cArea" required><option value="">Choose…</option></select><span class="err">Choose your area</span></label>
+          <label class="f">Note (optional)<input id="cNote" placeholder="e.g. Leave it at the gate"></label>
+          <label class="chk full" id="saveWrap"><input type="checkbox" id="cSave" checked>Save this address to my profile</label>
+          <small class="full" id="saveFull" style="color:var(--mute)" hidden>Your profile already has 3 addresses, so this one won't be saved.</small>
+        </div>
+      </div>
+      <div class="box">
+        <h2><i>2</i>Delivery day and time</h2>
+        <p class="hint" id="dayInfo"></p>
+        <div class="opts days" id="days" role="radiogroup" aria-label="Day"></div>
+        <div class="opts slots" id="slots" role="radiogroup" aria-label="Time" style="margin-top:8px"></div>
+      </div>
+      <div class="box">
+        <h2><i>3</i>Payment</h2>
+        <div class="opts pay">
+          <label class="opt"><input type="radio" name="pay" value="cod" checked><span><b>Cash on delivery</b><small>Pay when your order arrives</small></span></label>
+          <label class="opt"><input type="radio" name="pay" value="card"><span><b>Card (PayHere)</b><small>Pay safely on the PayHere page</small></span></label>
+        </div>
+      </div>
+      <aside class="sum" aria-label="Order summary">
+        <b>Order summary</b>
+        <div class="mini" id="coItems"></div>
+        <hr style="border:0;border-top:1px solid var(--line);margin:2px 0;width:100%">
+        <div class="r"><span>Subtotal</span><span id="coSub"></span></div>
+        <div class="r disc" id="coDiscR" hidden><span>Discount</span><span id="coDisc"></span></div>
+        <div class="r"><span>Delivery fee</span><span id="coDel"></span></div>
+        <div class="r tot"><span>Total</span><span id="coTot"></span></div>
+        <p class="freen" id="coFree"></p>
+        <p class="msg" id="coMsg" style="margin:0"></p>
+        <button class="order" id="placeBtn" type="submit">Place order</button>
+        <small style="color:var(--mute)">This is a demo. No data is sent.</small>
+      </aside>
+    </form>
+  </section>
+
+  <section id="vDone" hidden>
+    <div class="ok-card">
+      <div class="tick"><svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="var(--green)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5 9-10"/></svg></div>
+      <h1>Order received!</h1>
+      <p style="margin:0;color:var(--mute)" id="dLead"></p>
+      <div class="box mini" id="dInfo" style="max-height:none"></div>
+      <div class="btns" style="justify-content:center;flex-wrap:wrap;margin:0"><a class="cta" href="#orders" style="height:52px">Track my order</a><a class="ghost" href="#products">Keep shopping</a></div>
+    </div>
+  </section>
+
+  <section id="vOrd" hidden>
+    <div class="phead"><h1>My orders</h1><span id="oCount"></span></div>
+    <p class="hint">See where your order is. We also send each update to your WhatsApp.</p>
+    <div class="olist" id="oList"></div>
+  </section>
+
+  <section id="vLog" hidden>
+    <div class="lgcard box">
+      <img class="lgmark" src="img/logo.png" alt="" width="94" height="80">
+      <div id="lgS1">
+        <h1>Log in or sign up</h1>
+        <p class="hint" id="lgLead">We will send a 6-digit code to your WhatsApp.</p>
+        <p class="lgfb" id="lgFbNote" hidden><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#1877F2"/><path d="M13.2 19v-6h2l.3-2.4h-2.3V9.2c0-.7.2-1.2 1.2-1.2h1.2V5.9c-.2 0-1-.1-1.8-.1-1.8 0-3 1.1-3 3.1v1.7h-2V13h2v6z" fill="#fff"/></svg><span>Facebook is connected (demo). Facebook does not share your phone number, so please add your WhatsApp number too.</span></p>
+        <form id="lgF1" novalidate>
+          <label class="f">WhatsApp number<input id="lgPhone" type="tel" inputmode="tel" autocomplete="tel" placeholder="07X XXX XXXX" maxlength="16"><span class="err" id="lgE1">Enter a valid WhatsApp number, like 077 123 4567.</span></label>
+          <button class="order wa" type="submit"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 20.5l1.3-4.2A8.5 8.5 0 1 1 8 19.4z"/><path d="M9 8.6c0 3.2 2.9 6.2 6.2 6.4l1.2-1.4-2-1-1 .8c-1-.4-2.2-1.6-2.6-2.6l.8-1-1-2z" fill="currentColor" stroke="none"/></svg>Send code on WhatsApp</button>
+          <button class="lglink" type="button" id="lgSms">No WhatsApp? Get the code by SMS</button>
+        </form>
+        <div id="lgFbWrap">
+          <div class="lgor"><span>or</span></div>
+          <button class="fbbtn" type="button" id="lgFb"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#1877F2"/><path d="M13.2 19v-6h2l.3-2.4h-2.3V9.2c0-.7.2-1.2 1.2-1.2h1.2V5.9c-.2 0-1-.1-1.8-.1-1.8 0-3 1.1-3 3.1v1.7h-2V13h2v6z" fill="#fff"/></svg>Continue with Facebook</button>
+        </div>
+      </div>
+      <div id="lgS2" hidden>
+        <h1>Enter the code</h1>
+        <p class="hint" id="lgSent"></p>
+        <p class="lgdemo" id="lgDemo"><span>Demo only, no message is sent. Your code is <b id="lgDC"></b></span><button type="button" id="lgFill">Fill it</button></p>
+        <form id="lgF2" novalidate>
+          <div class="otp" id="lgOtp" role="group" aria-label="6-digit code"><input inputmode="numeric" pattern="[0-9]*" maxlength="1" aria-label="Number 1 of 6" autocomplete="one-time-code"><input inputmode="numeric" pattern="[0-9]*" maxlength="1" aria-label="Number 2 of 6" autocomplete="off"><input inputmode="numeric" pattern="[0-9]*" maxlength="1" aria-label="Number 3 of 6" autocomplete="off"><input inputmode="numeric" pattern="[0-9]*" maxlength="1" aria-label="Number 4 of 6" autocomplete="off"><input inputmode="numeric" pattern="[0-9]*" maxlength="1" aria-label="Number 5 of 6" autocomplete="off"><input inputmode="numeric" pattern="[0-9]*" maxlength="1" aria-label="Number 6 of 6" autocomplete="off"></div>
+          <p class="msg bad" id="lgE2" role="alert"></p>
+          <button class="order" type="submit">Log in</button>
+        </form>
+        <div class="lgrow"><button class="lglink" type="button" id="lgRe" disabled>Resend code</button><button class="lglink" type="button" id="lgSw">Send by SMS instead</button></div>
+        <button class="lglink" type="button" id="lgBack">← Change number</button>
+      </div>
+      <div id="lgS3" hidden>
+        <h1>Welcome to Kadamalla!</h1>
+        <p class="hint">Your number <b id="lgNum"></b> is checked. What is your name?</p>
+        <form id="lgF3" novalidate>
+          <label class="f">Your name<input id="lgName" autocomplete="name" maxlength="60"><span class="err" id="lgE3">Enter your name</span></label>
+          <button class="order" type="submit">Continue</button>
+        </form>
+      </div>
+      <small class="lgsmall">We use your number only for your orders and order updates.</small>
+    </div>
+  </section>
+
+  <section id="vAcc" hidden>
+    <div class="phead"><h1>My profile</h1></div>
+    <div class="acc">
+      <form class="box" id="pForm" novalidate>
+        <div class="prof">
+          <div class="picw"><span class="avatar big" id="pAv" role="img" aria-label="Profile photo"></span>
+            <label class="cam" title="Change photo"><input type="file" accept="image/*" class="sr" id="pPic2" aria-label="Choose a profile photo" tabindex="-1"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></label></div>
+          <div><b id="pName"></b><small id="pPhone"></small>
+            <div class="acts"><label><input type="file" accept="image/*" class="sr" id="pPic"><span id="pPicT">Add photo</span></label><button type="button" class="del" id="pPicRm" hidden>Remove photo</button></div>
+          </div>
+        </div>
+        <p class="msg" id="pPicMsg" role="status" style="margin:0 0 10px"></p>
+        <div class="fgrid two">
+          <label class="f">Name<input id="pfName" autocomplete="name"><span class="err">Enter your name</span></label>
+          <label class="f">WhatsApp number<input id="pfPhone" type="tel" readonly aria-describedby="pfPhoneHint"><small class="lockn" id="pfPhoneHint"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg><span>You log in with this WhatsApp number.</span></small></label>
+        </div>
+        <div class="btns"><button class="order" type="submit">Save profile</button></div>
+        <p class="msg ok" id="pMsg" role="status" style="margin:8px 0 0"></p>
+        <button type="button" class="lgout" id="pOut">Log out</button>
+      </form>
+      <div class="box">
+        <div class="ahead"><h2>My addresses</h2><span class="cnt" id="aCount"></span></div>
+        <p class="hint">You can save up to 3 addresses. At checkout, just pick one.</p>
+        <div class="alist" id="aList" aria-live="polite"></div>
+        <button class="addbtn" id="aAdd" type="button">+ Add new address</button>
+        <p class="msg" id="aMax" style="margin:8px 0 0;color:var(--mute)" hidden>You already have 3 addresses (the limit). To add a new one, remove or edit an old one.</p>
+      </div>
+      <form class="box" id="aForm" novalidate hidden>
+        <h2 id="aFormT"></h2>
+        <div class="fgrid two">
+          <div class="f full">Label<div class="lbls" role="radiogroup" aria-label="Address label">
+            <label class="chip"><input type="radio" name="albl" value="Home">Home</label>
+            <label class="chip"><input type="radio" name="albl" value="Office">Office</label>
+            <label class="chip"><input type="radio" name="albl" value="Other">Other</label>
+          </div></div>
+          <label class="f full">Address<textarea id="aAddr" autocomplete="street-address" placeholder="House number, street, nearby landmark"></textarea><span class="err">Enter your address</span></label>
+          <label class="f">Area<select id="aArea"><option value="">Choose…</option></select><span class="err">Choose your area</span></label>
+          <label class="f">Note (optional)<input id="aNote" placeholder="e.g. Leave it at the gate"></label>
+          <label class="chk full"><input type="checkbox" id="aDef">Make this my default address</label>
+        </div>
+        <div class="btns"><button class="ghost" type="button" id="aCancel">Cancel</button><button class="order" type="submit">Save address</button></div>
+      </form>
+    </div>
+  </section>
+
+  <section id="vAdm" hidden>
+    <div class="phead"><h1>Ready packs</h1></div>
+    <p class="rules">Make the ready packs shown at the top of the home page. For each pack, add a name, a photo and the products inside it. You can have up to 6 packs.</p>
+    <div class="acc" style="margin-top:12px">
+      <div class="mlist" id="mList"></div>
+      <button class="addbtn" id="mAdd" type="button" style="margin-top:0">+ Add new pack</button>
+      <div class="box msave">
+        <p class="msg" id="mMsg" role="status" style="margin:0 0 10px"></p>
+        <div class="btns" style="margin:0"><button class="ghost" type="button" id="mUndo">Undo changes</button><button class="order" type="button" id="mSave">Save changes</button></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="vAdmP" hidden>
+    <div class="phead"><h1>Products &amp; prices</h1><span id="apCount"></span></div>
+    <p class="rules"><b>Change a price:</b> type the new price and press Enter. It saves at once, and Enter takes you to the next price. <b>Favorites:</b> tap the ☆ star on products whose price changes often. Then tap "Favorites" to see only those. <b>Stock:</b> turn the switch off when a product runs out. Customers then see "Out of stock". <b>Photos:</b> use a square photo with a plain, light background.</p>
+    <button class="addbtn" id="npOpen" type="button">+ Add new product</button>
+    <form class="box" id="npForm" novalidate hidden style="margin-top:12px">
+      <h2>New product</h2>
+      <div class="mph"><div class="mthumb" id="npThumb" style="aspect-ratio:1">No photo</div>
+        <div class="mphb"><b>Photo (optional)</b><small>Use a square photo with a plain, light background.</small>
+        <div class="apbtn"><label class="ghost upl"><input type="file" accept="image/*" class="sr" id="npPic" aria-label="Add a photo for the new product"><span id="npPicT">Add photo</span></label><button type="button" class="rm" id="npPicRm" hidden>Remove</button></div></div></div>
+      <div class="fgrid two">
+        <label class="f">Product name<input id="npName" maxlength="40" placeholder="e.g. Garlic powder"><span class="err">Enter a product name</span></label>
+        <label class="f">Size<input id="npSize" maxlength="20" placeholder="e.g. 100 g, 1 kg, 1 L"><span class="err">Enter the size</span></label>
+        <label class="f">Category<select id="npCat"><option value="">Choose…</option></select><span class="err">Choose a category</span></label>
+        <label class="f">Price (Rs)<input id="npPrice" type="number" inputmode="numeric" min="1" max="1000000" step="1" placeholder="e.g. 250"><span class="err">Enter a whole number from 1 to 1,000,000</span></label>
+        <label class="f full">Short description (optional)<input id="npDesc" maxlength="120" placeholder="e.g. Made from dried garlic. Good for curries."></label>
+        <label class="chk full"><input type="checkbox" id="npStock" checked>In stock (customers can buy it now)</label>
+      </div>
+      <div class="btns"><button class="ghost" type="button" id="npCancel">Cancel</button><button class="order" type="submit">Add product</button></div>
+    </form>
+    <label class="field" style="margin:12px 0" for="apQ"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="apQ" type="search" placeholder="Find a product…" autocomplete="off"></label>
+    <div class="chips" id="apF" role="toolbar" aria-label="Show"></div>
+    <div class="aplist" id="apList"></div>
+  </section>
+
+  <section id="vAdmO" hidden>
+    <div class="phead"><h1>Orders</h1><span id="aoCount"></span></div>
+    <p class="rules">New orders show here. Move each order to the next step: <b>Placed → Packing → On the way → Delivered</b>. Each time, the customer gets a WhatsApp message (demo).</p>
+    <div class="chips" id="aoF" role="toolbar" aria-label="Show" style="margin-top:12px"></div>
+    <div class="aolist" id="aoList"></div>
+  </section>
+
+  <section id="vAdmD" hidden>
+    <div class="phead"><h1>Delivery</h1></div>
+    <p class="rules">Set the areas you deliver to, the delivery fee and delivery time for each area, and the time slots customers can choose. Customers only see areas and times that are <b>On</b>.</p>
+    <div class="acc" style="margin-top:12px">
+      <div class="box"><div class="ahead"><h2>Delivery areas</h2><span class="cnt" id="dvACount"></span></div>
+        <div class="dvlist" id="dvA"></div>
+        <button class="addbtn" id="dvAAdd" type="button">+ Add area</button></div>
+      <div class="box"><div class="ahead"><h2>Time slots</h2><span class="cnt" id="dvSCount"></span></div>
+        <div class="dvlist" id="dvS"></div>
+        <button class="addbtn" id="dvSAdd" type="button">+ Add time slot</button></div>
+      <div class="box msave">
+        <p class="msg" id="dvMsg" role="status" style="margin:0 0 10px"></p>
+        <div class="btns" style="margin:0"><button class="ghost" type="button" id="dvUndo">Undo changes</button><button class="order" type="button" id="dvSave">Save changes</button></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="vAdmH" hidden>
+    <div class="phead"><h1>Home page</h1></div>
+    <p class="rules">Change the big green box (hero) at the top of the shop home page, its photo, and the free delivery amount. Tap <b>Save changes</b> when you are done.</p>
+    <div class="acc" style="margin-top:12px">
+      <div class="box"><div class="ahead"><h2>Big green box</h2></div>
+        <div class="fgrid">
+          <label class="f">Heading<input id="ahH" maxlength="60" placeholder="e.g. Groceries delivered to your door."><span class="err">Enter a heading</span></label>
+          <label class="f">Short text<textarea id="ahP" maxlength="140" rows="2" placeholder="e.g. Spices, rice, sugar, noodles and more."></textarea></label>
+        </div>
+        <div class="mph" style="margin-top:14px"><div class="mthumb" id="ahThumb" style="aspect-ratio:4/3">No photo</div>
+          <div class="mphb"><b>Photo (optional)</b><small>A wide photo works best, for example your shop or a basket of groceries. Without a photo, a drawing is shown.</small>
+          <div class="apbtn"><label class="ghost upl"><input type="file" accept="image/*" class="sr" id="ahPic" aria-label="Add a photo for the big green box"><span id="ahPicT">Add photo</span></label><button type="button" class="rm" id="ahPicRm" hidden>Remove</button></div></div></div>
+      </div>
+      <div class="box"><div class="ahead"><h2>Free delivery</h2></div>
+        <div class="fgrid">
+          <label class="f">Free delivery for orders over (Rs)<input id="ahFree" type="number" inputmode="numeric" min="0" max="1000000" step="1" placeholder="e.g. 15000"><small>Type 0 to turn free delivery off.</small><span class="err">Enter a whole number from 0 to 1,000,000</span></label>
+        </div></div>
+      <div class="box msave">
+        <p class="msg" id="ahMsg" role="status" style="margin:0 0 10px"></p>
+        <div class="btns" style="margin:0"><button class="ghost" type="button" id="ahUndo">Undo changes</button><button class="order" type="button" id="ahSave">Save changes</button></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="vAdmDr" hidden>
+    <div class="phead"><h1>Drivers</h1><span id="drCount"></span></div>
+    <p class="rules">Add your drivers here. On the <b>Orders</b> page, choose a driver for an order and tap <b>Send to driver</b>. The order then shows in the <a href="#driver" style="text-decoration:underline">driver panel</a> with a sound.</p>
+    <div class="acc" style="margin-top:12px">
+      <div class="box"><div class="ahead"><h2>Drivers</h2><a class="cnt" href="#driver" target="_blank" rel="noopener">Open driver panel ↗</a></div>
+        <div class="dvlist" id="drList"></div>
+        <form class="drform" id="drForm" novalidate>
+          <h3>Add a driver</h3>
+          <label class="f">Name<input id="drName" autocomplete="off"></label>
+          <label class="f">Phone<input id="drPhone" inputmode="tel" placeholder="07X XXX XXXX" autocomplete="off"></label>
+          <label class="f">Vehicle number<input id="drVeh" placeholder="e.g. CAB-1234" autocomplete="off"></label>
+          <p class="msg" id="drMsg" role="status"></p>
+          <button class="order" type="submit">Add driver</button>
+        </form></div>
+      <div class="box"><div class="ahead"><h2>Saved house locations</h2><span class="cnt" id="plCount"></span></div>
+        <p class="hint">Drivers save the exact spot at the customer's gate. When the same customer orders again to the same address, the driver sees that spot on the map.</p>
+        <div class="dvlist" id="plList"></div></div>
+    </div>
+  </section>
+
+  <section id="vDrv" hidden>
+    <div class="dwrap" id="dBody"></div>
+    <p class="note">Demo driver panel. On the real site, drivers log in with a WhatsApp code, and orders and house locations are saved on the shop server, so they show on every phone.</p>
+  </section>
+
+  <p class="note" id="admNote" hidden>Demo admin page. On the real site, this page has its own web address and an admin login, and changes are saved on the shop server.</p>
+  <p class="note" id="sNote">The shop name, products, prices and delivery areas on this page are samples. <a href="#admin/orders" style="color:var(--green);font-weight:600;text-decoration:underline">Shop admin</a> · <a href="#driver" style="color:var(--green);font-weight:600;text-decoration:underline">Driver panel</a></p>
+</main>
+
+<div class="cartbar" id="cartbar" hidden>
+  <div><b id="cbTotal"></b><span id="cbItems"></span><div class="meter"><i id="cbMeter"></i></div></div>
+  <a href="#pack" id="cbBtn">View pack</a>
+</div>
+
+<div class="packbar" id="packBar" hidden>
+  <div><small id="pbNote">Pack total</small><b id="pbTotal"></b></div>
+  <button class="order" id="pbBtn" type="button">Checkout</button>
+</div>
+
+<dialog class="dlg" id="dlg" aria-labelledby="dlgT"><button class="dx" type="button" data-close aria-label="Close"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button><div id="dlgB"></div></dialog>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<nav class="tabs" aria-label="Bottom">
+  <a href="#home" data-v="home"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 11 12 4l9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>Home</a>
+  <a href="#products" data-v="products"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg>Products</a>
+  <a href="#orders" data-v="orders"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg>Orders</a>
+  <a href="#pack" data-v="pack"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="20" r="1.4"/><circle cx="18" cy="20" r="1.4"/><path d="M2.5 3h2.6l2.4 12.2h11.2L21 7H6.2"/></svg><span class="badge" data-count></span>Pack</a>
+  <a href="#account" data-v="account"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>Account</a>
+</nav>
+
+<script src="js/data.js"></script>
+<script src="js/shop.js"></script>
+<script src="js/auth.js"></script>
+<script src="js/account.js"></script>
+<script src="js/home.js"></script>
+<script src="js/admin-products.js"></script>
+<script src="js/orders.js"></script>
+<script src="js/admin-delivery.js"></script>
+<script src="js/drivers.js"></script>
+<script src="js/driver-panel.js"></script>
+<script src="js/admin-home.js"></script>
+<script src="js/login.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

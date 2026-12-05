@@ -1,0 +1,176 @@
+/* 5/11  js/admin-products.js
+   Admin: edit ready packs, product photos, prices, favorites,
+   in stock / out of stock, add and delete products.
+   All js files share the same names, so keep the order in index.html. */
+
+// admin page: edit ready packs
+let draft=clone(packs),mDel=null,dirty=false;
+const mSt=(m,cls)=>{const e=$("mMsg");e.textContent=m;e.className="msg"+(cls?" "+cls:"")};
+const drawAdm=()=>{
+  $("mList").innerHTML=draft.map((pk,i)=>{const its=pIts(pk),t=pTot(pk);
+    return`<div class="box mp" data-i="${i}">
+      <div class="ahead"><h2>Pack ${i+1}</h2><span class="cnt">${rs(t)}</span></div>
+      <div class="mph"><div class="mthumb${pk.img?" has":""}">${pk.img?`<img src="${pk.img}" alt="Photo of pack ${i+1}">`:"No photo"}</div>
+        <div class="mphb"><b>Pack photo</b><small>${pk.img?"Customers see this photo on the home page.":"Without a photo, customers see 3 of the products."}</small>
+        <div class="apbtn"><label class="ghost upl"><input type="file" accept="image/*" class="sr" data-mpimg aria-label="${pk.img?"Change":"Add"} photo for pack ${i+1}">${pk.img?"Change photo":"Add photo"}</label>${pk.img?`<button type="button" class="rm" data-mpimgrm aria-label="Remove photo from pack ${i+1}">Remove</button>`:""}</div></div></div>
+      <div class="fgrid two">
+        <label class="f">Pack name<input data-f="name" value="${esc(pk.name)}" maxlength="40" placeholder="e.g. Monthly family pack"><span class="err">Enter a pack name</span></label>
+        <label class="f">Short description (optional)<input data-f="desc" value="${esc(pk.desc||"")}" maxlength="80" placeholder="e.g. Basic items for a family of 4"></label>
+      </div>
+      <div class="mitems">${its.length?its.map(({p,q})=>`<div class="mrow"><div><b>${p.name}</b><small>${p.size} · ${rs(p.price)} each</small></div>
+        <div class="qty"><button type="button" data-mq="-1" data-id="${p.id}" aria-label="One less ${p.name}">−</button><input type="number" inputmode="numeric" min="1" max="${MAXQ}" value="${q}" data-mqi="${p.id}" aria-label="${p.name} quantity"><button type="button" data-mq="1" data-id="${p.id}" aria-label="One more ${p.name}">+</button></div>
+        <span class="line">${rs(p.price*q)}</span><button type="button" class="rm" data-mrm="${p.id}">Remove</button></div>`).join("")
+        :`<p class="hint" style="margin:0">No products yet. Add at least one below.</p>`}</div>
+      <div class="madd"><select data-msel aria-label="Choose a product to add to pack ${i+1}"><option value="">Choose a product…</option>${P.filter(p=>!pk.items.some(([id])=>id==p.id)).map(p=>`<option value="${p.id}">${p.name} (${p.size}) – ${rs(p.price)}</option>`).join("")}</select><button type="button" class="ghost" data-madd>Add</button></div>
+      ${its.length?`<p class="msg ${t>=MIN?"ok":"warn2"}" style="margin:10px 0 0">${t>=MIN?`${pN(pk)} items · ${rs(t)}. Customers can order this pack as it is.`:`Total is under ${rs(MIN)}. Customers will need to add ${rs(MIN-t)} more before they can order.`}</p>`:""}
+      <div class="acts"><button type="button" class="del" data-mdel>${mDel===i?"Tap again to delete":"Delete this pack"}</button></div>
+    </div>`}).join("")||`<p class="hint" style="margin:0">No ready packs. The home page will not show this section.</p>`;
+  const full=draft.length>=MAXP;$("mAdd").disabled=full;$("mAdd").textContent=full?"You have "+MAXP+" packs (the limit)":"+ Add new pack";
+};
+const changed=()=>{dirty=true;mSt("You have changes that are not saved yet.","warn2")};
+const keep=sel=>{drawAdm();if(sel)document.querySelector(sel)?.focus()};
+$("mList").addEventListener("click",e=>{
+  const box=e.target.closest(".mp"),b=e.target.closest("button");if(!box||!b)return;
+  const i=+box.dataset.i,pk=draft[i],at=`.mp[data-i="${i}"] `;
+  if(b.dataset.mq){const it=pk.items.find(([id])=>id==b.dataset.id);it[1]=Math.max(1,Math.min(MAXQ,it[1]+ +b.dataset.mq));mDel=null;changed();keep(at+`[data-mq="${b.dataset.mq}"][data-id="${b.dataset.id}"]`)}
+  else if(b.dataset.mrm){pk.items=pk.items.filter(([id])=>id!=b.dataset.mrm);mDel=null;changed();keep(at+"[data-msel]")}
+  else if(b.hasAttribute("data-madd")){const s=box.querySelector("[data-msel]");if(!s.value){s.focus();return}pk.items.push([+s.value,1]);mDel=null;changed();keep(at+"[data-msel]")}
+  else if(b.hasAttribute("data-mpimgrm")){delete pk.img;mDel=null;changed();keep(at+"[data-mpimg]");toast("Photo removed. Press Save changes to keep this.")}
+  else if(b.hasAttribute("data-mdel")){if(mDel!==i){mDel=i;keep(at+"[data-mdel]");return}draft.splice(i,1);mDel=null;changed();keep($("mAdd").disabled?"#mSave":"#mAdd")}
+});
+$("mList").addEventListener("input",e=>{const box=e.target.closest(".mp"),k=e.target.dataset.f;if(!box||!k)return;draft[+box.dataset.i][k]=e.target.value;if(k==="name")e.target.closest(".f").classList.remove("bad");changed()});
+$("mList").addEventListener("change",e=>{const box=e.target.closest(".mp"),id=e.target.dataset.mqi;if(!box||!id)return;const it=draft[+box.dataset.i].items.find(([x])=>x==id);it[1]=Math.max(1,Math.min(MAXQ,parseInt(e.target.value)||1));changed();keep(null)});
+// pack photo: crop to 16:10, keep in the draft until "Save changes"
+$("mList").addEventListener("change",e=>{
+  const inp=e.target.closest("[data-mpimg]");if(!inp)return;
+  const i=+inp.closest(".mp").dataset.i,f=inp.files[0];inp.value="";if(!f)return;
+  if(!f.type.startsWith("image/")){toast("Please choose a photo (image file).");return}
+  if(f.size>15e6){toast("This photo is too big. Please choose one under 15 MB.");return}
+  const url=URL.createObjectURL(f),img=new Image();
+  img.onload=()=>{
+    const W=640,H=400,c=document.createElement("canvas"),x=c.getContext("2d"),iw=img.naturalWidth,ih=img.naturalHeight;
+    const sw=Math.min(iw,ih*W/H),sh=sw*H/W;c.width=W;c.height=H;
+    x.fillStyle="#fff";x.fillRect(0,0,W,H);x.drawImage(img,(iw-sw)/2,(ih-sh)/2,sw,sh,0,0,W,H);URL.revokeObjectURL(url);
+    if(!draft[i])return;draft[i].img=c.toDataURL("image/jpeg",.8);mDel=null;changed();
+    keep(`.mp[data-i="${i}"] [data-mpimg]`);toast("Photo added. Press Save changes to show it in the shop.");
+  };
+  img.onerror=()=>{URL.revokeObjectURL(url);toast("We couldn't open this photo. Please try another one.")};
+  img.src=url;
+});
+$("mAdd").addEventListener("click",()=>{if(draft.length>=MAXP)return;draft.push({id:Date.now(),name:"",desc:"",items:[]});mDel=null;changed();keep(`.mp[data-i="${draft.length-1}"] [data-f="name"]`)});
+$("mSave").addEventListener("click",()=>{
+  draft.forEach(pk=>{pk.name=pk.name.trim();pk.desc=(pk.desc||"").trim()});mDel=null;drawAdm();
+  let bad=null;
+  draft.forEach((pk,i)=>{const box=$("mList").querySelector(`.mp[data-i="${i}"]`),nm=box.querySelector('[data-f="name"]'),ok=!!pk.name;
+    nm.closest(".f").classList.toggle("bad",!ok);nm.setAttribute("aria-invalid",!ok);
+    if(!bad)bad=!ok?nm:!pk.items.length?box.querySelector("[data-msel]"):null});
+  if(bad){mSt("Please check the packs: each pack needs a name and at least one product.","bad");bad.focus();return}
+  try{localStorage.setItem("packs",JSON.stringify(draft))}catch(e){if(/quota/i.test(e.name+" "+e.message)){mSt("Not enough space to save. Remove a pack photo or use a smaller photo, then try again.","bad");return}}
+  packs=clone(draft);drawHP();dirty=false;mSt("Saved ✓ The home page now shows these packs.","ok");
+});
+$("mUndo").addEventListener("click",()=>{draft=clone(packs);mDel=null;dirty=false;drawAdm();mSt("Changes removed. Showing the saved packs.")});
+
+// admin: product photos
+const savePimg=()=>{try{localStorage.setItem("pimg",JSON.stringify(pimg));return true}catch(e){return !/quota/i.test(e.name+" "+e.message)}};
+let apF="all";
+const isFav=id=>pfav.includes(id);
+const chgTxt=id=>{const c=pchg[id];if(!c)return"";const d=new Date(c[1]),t=new Date();
+  return"Price changed "+(d.toDateString()===t.toDateString()?"today":"on "+d.toLocaleDateString("en-GB",{day:"numeric",month:"short"}))};
+const drawAP=()=>{
+  const q=$("apQ").value.trim().toLowerCase(),nf=pfav.length,np=P.filter(p=>!pimg[p.id]).length;
+  $("apF").innerHTML=[["all","All",P.length],["fav","★ Favorites",nf],["nophoto","No photo",np],["out","Out of stock",P.filter(p=>isOut(p.id)).length]].map(([k,n,c])=>`<button type="button" class="chip" data-apf="${k}" aria-pressed="${apF===k}">${n} (${c})</button>`).join("");
+  const list=P.filter(p=>(apF!=="fav"||isFav(p.id))&&(apF!=="out"||isOut(p.id))&&(apF!=="nophoto"||!pimg[p.id])&&(!q||(p.name+" "+CATS[p.cat][0]).toLowerCase().includes(q)))
+    .sort((a,b)=>isFav(b.id)-isFav(a.id));
+  $("apCount").textContent=list.length+(list.length===1?" product":" products");
+  $("apList").innerHTML=list.map(p=>{const has=!!pimg[p.id],fv=isFav(p.id),out=isOut(p.id);return`<div class="aprow${fv?" isfav":""}${out?" out":""}">
+    <div class="pic" style="${tint(CATS[p.cat][1])}">${ppic(p)}</div>
+    <div><b>${p.name}</b><small>${p.size} · ${CATS[p.cat][0]}${p.id>=1000?" · Added by you":""}</small><span class="apst${has?" ok":""}">${has?"✓ Photo added":"No photo yet"}</span><span class="apst chg" data-chg="${p.id}">${chgTxt(p.id)}</span><label class="stk"><input type="checkbox" role="switch" data-stk="${p.id}"${out?"":" checked"} aria-label="In stock: ${p.name}"><span>${out?"Out of stock":"In stock"}</span></label>${p.id>=1000?`<button type="button" class="rm del" data-pdel="${p.id}">${pDel===p.id?"Tap again to delete":"Delete product"}</button>`:""}</div>
+    <button type="button" class="fav" data-fav="${p.id}" aria-pressed="${fv}" aria-label="Favorite: ${p.name}" title="${fv?"Remove from favorites":"Add to favorites"}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1 6.2L12 17.3 6.5 20.2l1-6.2L3 9.6l6.2-.9z"/></svg></button>
+    <div class="apbtn"><label class="prf">Rs<input type="number" inputmode="numeric" min="1" max="1000000" step="1" value="${p.price}" data-pr="${p.id}" aria-label="Price of ${p.name} (Rs)"></label><label class="ghost upl"><input type="file" accept="image/*" class="sr" data-up="${p.id}" aria-label="${has?"Change":"Upload"} photo for ${p.name}">${has?"Change photo":"Add photo"}</label>${has?`<button type="button" class="rm" data-uprm="${p.id}" aria-label="Remove photo from ${p.name}">Remove</button>`:""}</div>
+  </div>`}).join("")||`<p class="hint">${apF==="fav"&&!q?"No favorites yet. Tap the ☆ star on a product to add it here.":"No products found."}</p>`;
+};
+const afterPimg=(id,m,fb)=>{drawAP();drawHP();drawGrid();toast(m);($("apList").querySelector(`[data-up="${id}"]`)||$("apQ")).focus()};
+$("apQ").addEventListener("input",drawAP);
+// price save
+const savePrice=inp=>{
+  const id=+inp.dataset.pr,p=byId(id),raw=inp.value.trim(),v=Number(raw),box=inp.closest(".prf");
+  if(raw===""||v===p.price){inp.value=p.price;return}
+  if(!Number.isInteger(v)||v<1||v>1e6){inp.value=p.price;toast("Please type a whole number from 1 to 1,000,000.");return}
+  const was=p.price;p.price=v;p.old=p.old0>v?p.old0:0;pchg[id]=[v,Date.now()];svj("pchg",pchg);
+  box.classList.add("saved");setTimeout(()=>box.classList.remove("saved"),1500);
+  const c=$("apList").querySelector(`[data-chg="${id}"]`);if(c)c.textContent=chgTxt(id);
+  drawGrid();drawHP();drawCart();
+  toast(p.name+": "+rs(was)+" → "+rs(v)+" ✓");
+};
+$("apList").addEventListener("keydown",e=>{
+  const inp=e.target.closest("[data-pr]");if(!inp||e.key!=="Enter")return;e.preventDefault();savePrice(inp);
+  const all=[...$("apList").querySelectorAll("[data-pr]")],nx=all[all.indexOf(inp)+1];
+  if(nx){nx.focus();nx.select()}else inp.blur();
+});
+$("apList").addEventListener("focusin",e=>{const inp=e.target.closest("[data-pr]");if(inp)setTimeout(()=>inp.select(),0)});
+$("apF").addEventListener("click",e=>{const b=e.target.closest("[data-apf]");if(!b)return;apF=b.dataset.apf;drawAP();$("apF").querySelector(`[data-apf="${apF}"]`).focus()});
+$("apList").addEventListener("change",e=>{
+  const sk=e.target.closest("[data-stk]");
+  if(sk){const id=+sk.dataset.stk,p=byId(id),inS=sk.checked;pout=inS?pout.filter(x=>x!==id):[...pout,id];svj("pout",pout);drawAP();drawGrid();drawHP();drawCart();
+    toast(inS?p.name+" is in stock again ✓":p.name+" is now out of stock");($("apList").querySelector(`[data-stk="${id}"]`)||$("apF").querySelector('[aria-pressed="true"]')).focus();return}
+  const pr=e.target.closest("[data-pr]");if(pr){savePrice(pr);return}
+  const inp=e.target.closest("[data-up]");if(!inp)return;
+  const id=+inp.dataset.up,p=byId(id),f=inp.files[0];inp.value="";if(!f)return;
+  if(!f.type.startsWith("image/")){toast("Please choose a photo (image file).");return}
+  if(f.size>15e6){toast("This photo is too big. Please choose one under 15 MB.");return}
+  const url=URL.createObjectURL(f),img=new Image();
+  img.onload=()=>{
+    const S=480,c=document.createElement("canvas"),m=Math.min(img.naturalWidth,img.naturalHeight),x=c.getContext("2d");c.width=c.height=S;
+    x.fillStyle="#fff";x.fillRect(0,0,S,S);x.drawImage(img,(img.naturalWidth-m)/2,(img.naturalHeight-m)/2,m,m,0,0,S,S);URL.revokeObjectURL(url);
+    const old=pimg[id];pimg[id]=c.toDataURL("image/jpeg",.82);
+    if(!savePimg()){if(old)pimg[id]=old;else delete pimg[id];toast("Not enough space to save this photo. Remove some photos and try again.");return}
+    afterPimg(id,"Photo saved for "+p.name+" ✓");
+  };
+  img.onerror=()=>{URL.revokeObjectURL(url);toast("We couldn't open this photo. Please try another one.")};
+  img.src=url;
+});
+$("apList").addEventListener("click",e=>{const fb=e.target.closest("[data-fav]");if(!fb)return;
+  const id=+fb.dataset.fav,p=byId(id),on=!isFav(id);pfav=on?[...pfav,id]:pfav.filter(x=>x!==id);svj("pfav",pfav);drawAP();
+  toast(on?"★ "+p.name+" added to favorites":p.name+" removed from favorites");
+  ($("apList").querySelector(`[data-fav="${id}"]`)||$("apF").querySelector('[aria-pressed="true"]')).focus()});
+$("apList").addEventListener("click",e=>{const b=e.target.closest("[data-uprm]");if(!b)return;const id=+b.dataset.uprm;delete pimg[id];savePimg();afterPimg(id,"Photo removed from "+byId(id).name)});
+
+// admin: add a new product / delete a product added by the admin
+let npImg=null,pDel=null;
+$("npCat").innerHTML+=Object.entries(CATS).map(([k,[n]])=>`<option value="${k}">${n}</option>`).join("");
+const npThumb=()=>{$("npThumb").innerHTML=npImg?`<img src="${npImg}" alt="Photo of the new product">`:"No photo";$("npThumb").classList.toggle("has",!!npImg);$("npPicRm").hidden=!npImg;$("npPicT").textContent=npImg?"Change photo":"Add photo"};
+const npReset=()=>{$("npForm").reset();npImg=null;npThumb();["npName","npSize","npCat","npPrice"].forEach(i=>mark(i,true))};
+$("npOpen").addEventListener("click",()=>{npReset();$("npForm").hidden=false;$("npOpen").hidden=true;$("npName").focus()});
+$("npCancel").addEventListener("click",()=>{$("npForm").hidden=true;$("npOpen").hidden=false;$("npOpen").focus()});
+$("npPicRm").addEventListener("click",()=>{npImg=null;npThumb();$("npPic").focus()});
+$("npPic").addEventListener("change",e=>{
+  const f=e.target.files[0];e.target.value="";if(!f)return;
+  if(!f.type.startsWith("image/")){toast("Please choose a photo (image file).");return}
+  if(f.size>15e6){toast("This photo is too big. Please choose one under 15 MB.");return}
+  const url=URL.createObjectURL(f),img=new Image();
+  img.onload=()=>{const S=480,c=document.createElement("canvas"),m=Math.min(img.naturalWidth,img.naturalHeight),x=c.getContext("2d");c.width=c.height=S;
+    x.fillStyle="#fff";x.fillRect(0,0,S,S);x.drawImage(img,(img.naturalWidth-m)/2,(img.naturalHeight-m)/2,m,m,0,0,S,S);URL.revokeObjectURL(url);npImg=c.toDataURL("image/jpeg",.82);npThumb()};
+  img.onerror=()=>{URL.revokeObjectURL(url);toast("We couldn't open this photo. Please try another one.")};
+  img.src=url;
+});
+$("npForm").addEventListener("submit",e=>{
+  e.preventDefault();
+  const clean=v=>v.replace(/[<>"&]/g,"").replace(/\s+/g," ").trim();
+  const nm=clean($("npName").value),sz=clean($("npSize").value),ct=$("npCat").value,pr=Number($("npPrice").value);
+  const ids=["npName","npSize","npCat","npPrice"],ok=[mark("npName",nm.length>1),mark("npSize",!!sz),mark("npCat",!!ct),mark("npPrice",$("npPrice").value!==""&&Number.isInteger(pr)&&pr>=1&&pr<=1e6)];
+  if(ok.includes(false)){$(ids[ok.indexOf(false)]).focus();return}
+  if(P.some(p=>p.name.toLowerCase()===nm.toLowerCase()&&p.size.toLowerCase()===sz.toLowerCase())){mark("npName",false);$("npName").focus();toast("This product is already in the list.");return}
+  const SH={hal:"sack",oil:"bottle",tea:"box",noodles:"box",biscuits:"box"};
+  const id=Math.max(999,...P.map(p=>p.id))+1,p={id,name:nm,size:sz,cat:ct,price:pr,old:0,old0:0,shape:SH[ct]||"bag",pop:5,desc:clean($("npDesc").value)};
+  P.push(p);pnew.push(p);svj("pnew",pnew);
+  if(!$("npStock").checked){pout.push(id);svj("pout",pout)}
+  let m="New product added: "+nm+" ✓";
+  if(npImg){pimg[id]=npImg;if(!savePimg()){delete pimg[id];m+=" (photo not saved: not enough space)"}}
+  $("npForm").hidden=true;$("npOpen").hidden=false;apF="all";$("apQ").value="";drawAP();drawGrid();toast(m);
+  $("apList").querySelector(`[data-pr="${id}"]`)?.focus();
+});
+$("apList").addEventListener("click",e=>{const b=e.target.closest("[data-pdel]");if(!b)return;const id=+b.dataset.pdel,p=byId(id);if(!p)return;
+  if(pDel!==id){pDel=id;drawAP();$("apList").querySelector(`[data-pdel="${id}"]`).focus();return}
+  pDel=null;P.splice(P.indexOf(p),1);pnew=pnew.filter(x=>x.id!==id);svj("pnew",pnew);pout=pout.filter(x=>x!==id);svj("pout",pout);
+  pfav=pfav.filter(x=>x!==id);svj("pfav",pfav);delete pchg[id];svj("pchg",pchg);if(pimg[id]){delete pimg[id];savePimg()}delete cart[id];
+  drawAP();drawGrid();drawHP();drawCart();toast(p.name+" deleted");$("npOpen").focus()});

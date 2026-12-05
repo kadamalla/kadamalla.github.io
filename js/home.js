@@ -1,0 +1,133 @@
+/* 4/11  js/home.js
+   Ready packs, saved orders, WhatsApp message texts, home page packs,
+   toast messages and the product / pack popup.
+   All js files share the same names, so keep the order in index.html. */
+
+// ready packs (admin can edit, max 3)
+const MAXP=6;
+const byId=id=>P.find(x=>x.id==id);
+const clone=o=>JSON.parse(JSON.stringify(o));
+const DEF_PACKS=[
+  {id:1,name:"Monthly family pack",desc:"Rice, dhal, sugar, oil and spices for a family of 4.",items:[[10,2],[6,2],[13,2],[18,1],[1,1],[2,1],[16,1]]},
+  {id:2,name:"Rice and curry pack",desc:"All you need to cook rice and curry every day.",items:[[11,2],[13,2],[14,1],[18,1],[2,2],[3,1],[1,1]]},
+  {id:3,name:"Tea time pack",desc:"Tea, sugar and biscuits for home or office.",items:[[16,2],[17,1],[6,2],[7,1],[20,3],[21,3],[8,1]]}
+];
+let packs=load("packs",null);if(!Array.isArray(packs))packs=clone(DEF_PACKS);
+const pIts=pk=>pk.items.map(([id,q])=>({p:byId(id),q})).filter(x=>x.p);
+const pTot=pk=>pIts(pk).reduce((s,{p,q})=>s+p.price*q,0);
+const pN=pk=>pIts(pk).reduce((s,{q})=>s+q,0);
+
+// orders (saved in this browser for the demo; on the real site they go to the shop server)
+const ST=["Placed","Packing","On the way","Delivered"];
+const ymd=d=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+const fmtDay=v=>new Date(v+"T12:00").toLocaleDateString("en-GB",{weekday:"short",day:"numeric",month:"short"});
+const fmtT=ts=>new Date(ts).toLocaleString("en-GB",{day:"numeric",month:"short",hour:"numeric",minute:"2-digit",hour12:true});
+const fmtS=ts=>{const d=new Date(ts);return d.toDateString()===new Date().toDateString()?d.toLocaleTimeString("en-GB",{hour:"numeric",minute:"2-digit",hour12:true}):d.toLocaleDateString("en-GB",{day:"numeric",month:"short"})};
+let orders=ldj("orders",null);
+if(!Array.isArray(orders)){
+  const now=Date.now(),H=36e5;
+  const mk=(no,name,phone,addr,ai,ago,its,st,si,pay)=>{
+    const items=its.map(([id,q])=>{const p=byId(id);return[p.id,p.name,p.size,q,p.price]}),sub=items.reduce((s,x)=>s+x[3]*x[4],0),a=areas[ai]||areas[0],t0=now-ago*H;
+    return{no,date:t0,name,phone,items,sub,fee:a.fee,total:sub+a.fee,area:a.name,addr,note:"",day:ymd(new Date(t0+20*H)),slot:slots[si].name+" "+slots[si].time,pay,status:st,hist:[...Array(st+1)].map((_,i)=>[i,t0+i*4*H])};
+  };
+  orders=[
+    mk("SN104233","Kamala Perera","071 234 5678","45/2, Galle Road",1,1,[[10,1],[13,2],[6,2],[18,1],[2,1],[16,1],[8,1],[20,1]],0,0,"Cash on delivery"),
+    mk("SN098417","Nimal Kumara","077 123 4567","No. 24, Temple Road",2,20,[[11,2],[13,2],[14,1],[18,1],[2,2],[3,1],[1,1]],2,1,"Cash on delivery"),
+    mk("SN071862","Nimal Kumara","077 123 4567","No. 24, Temple Road",2,192,[[16,2],[17,1],[6,2],[7,1],[20,3],[21,3],[8,1]],3,0,"Card (PayHere)")
+  ];
+}
+const saveO=()=>{orders=orders.slice(0,50);svj("orders",orders)};
+// WhatsApp message for each step (demo: shown on the page, not really sent)
+const WA=o=>{const fn=(o.name||"").split(" ")[0];return[
+  `Hi ${fn}, thank you for your order ${o.no}! Total ${rs(o.total)}. We will deliver on ${fmtDay(o.day)}, ${o.slot}.`,
+  `Your order ${o.no} is being packed now.`,
+  `Your order ${o.no} is on the way to you${(d=>d&&o.sent?" with "+d.name+" ("+d.phone+")":"")(typeof drvBy==="function"&&drvBy(o.drv))}.${o.pay==="Cash on delivery"?" Please keep "+rs(o.total)+" ready.":""}`,
+  `Your order ${o.no} was delivered. Thank you for shopping with Kadamalla!`]};
+const steps=o=>`<ol class="steps" aria-label="Order status">${ST.map((x,i)=>{const h=o.hist.find(([s])=>s===i);return`<li class="${i<=o.status?"dn":""}${i===o.status?" cur":""}"${i===o.status?' aria-current="step"':""}><i aria-hidden="true"></i><span>${x}</span><small>${h?fmtS(h[1]):""}</small></li>`}).join("")}</ol>`;
+const solid=c=>`background:color-mix(in srgb,${c} 16%,var(--bg))`;
+const drawHP=()=>{
+  $("hpSec").hidden=!packs.length;
+  $("hp").innerHTML=packs.map((pk,i)=>{
+    const its=pIts(pk),names=its.slice(0,3).map(x=>x.p.name).join(", ")+(its.length>3?` +${its.length-3} more`:"");
+    return`<article class="hpk">${pk.img?`<div class="hpic ph"><img src="${pk.img}" alt=""></div>`:`<div class="hpic">${its.slice(0,3).map(({p})=>`<i style="${solid(CATS[p.cat][1])}">${ppic(p)}</i>`).join("")}</div>`}
+      <h3>${esc(pk.name)}</h3>${pk.desc?`<p>${esc(pk.desc)}</p>`:""}<small>${its.length} products · ${pN(pk)} items<br>${esc(names)}</small>${its.some(x=>isOut(x.p.id))?`<span class="oosT">${its.filter(x=>isOut(x.p.id)).length} out of stock (not added)</span>`:""}
+      <div class="hpb"><b>${rs(pTot(pk))}</b><button type="button" class="lnk" data-pk="${i}">See items</button></div>
+      <button type="button" class="add" data-pkadd="${i}">+ Add pack</button></article>`}).join("");
+};
+
+// toast
+let tT;const toast=m=>{const t=$("toast");t.textContent=m;t.classList.add("on");clearTimeout(tT);tT=setTimeout(()=>t.classList.remove("on"),2600)};
+
+// popup: product details / ready pack items
+const dlg=$("dlg");let dq={id:0,q:1};
+const updDq=(sv=true)=>{
+  const p=byId(dq.id),mx=Math.max(1,MAXQ-(cart[p.id]||0));
+  dq.q=Math.max(1,Math.min(mx,(dq.q|0)||1));if(sv)$("dqI").value=dq.q;
+  const add=dq.q*p.price,after=totals().t+add,left=Math.max(0,MIN-after);
+  $("dqA").textContent=dq.q+" × "+rs(p.price)+" = "+rs(add);
+  $("dqT").textContent=rs(after);
+  const m=$("dqM");m.classList.toggle("ok",!left);
+  m.textContent=left?"After this, add "+rs(left)+" more to place your order.":"Your pack will be ready to order.";
+  const out=isOut(p.id);$("dqGo").textContent=out?"Out of stock":"Add to pack · "+rs(add);$("dqGo").disabled=out;
+  if(out){m.classList.remove("ok");m.textContent="Sorry, this item is out of stock right now."}
+};
+const openP=id=>{
+  const p=byId(id);if(!p)return;const c=CATS[p.cat][1],have=cart[p.id]||0;dq={id:p.id,q:1};
+  $("dlgB").innerHTML=`<div class="dh"><div class="pic" style="${tint(c)}">${ppic(p)}</div>
+    <div><span class="dcat">${CATS[p.cat][0]}</span><h2 id="dlgT">${p.name}</h2><span class="size">${p.size}</span>
+    <span class="price">${rs(p.price)}${p.old?`<s>${rs(p.old)}</s>`:""}<small> each</small></span></div></div>
+    <p class="ddesc">${DESC[p.id]||esc(p.desc||"")}</p>
+    ${have?`<p class="dhave">You already have <b>${have}</b> in your pack.</p>`:""}
+    <div class="dq"><span id="dqL">How many to add?</span><div class="qty"><button type="button" data-dq="-1" aria-label="One less">−</button><input type="number" id="dqI" inputmode="numeric" min="1" max="${Math.max(1,MAXQ-have)}" value="1" aria-labelledby="dqL"><button type="button" data-dq="1" aria-label="One more">+</button></div></div>
+    <div class="dsum"><div><span>You are adding</span><b id="dqA"></b></div><div><span>Pack total after this</span><b id="dqT"></b></div></div>
+    <p class="msg" id="dqM" style="margin:0"></p>
+    <button class="order" type="button" id="dqGo"></button>`;
+  updDq();dlg.showModal();(isOut(p.id)?dlg.querySelector("[data-close]"):$("dqGo")).focus();
+};
+const addPk=i=>{
+  const pk=packs[i];if(!pk)return;
+  const all=pIts(pk),its=all.filter(({p})=>!isOut(p.id)),sk=all.length-its.length;
+  if(!its.length){toast("Sorry, the items in this pack are out of stock.");return}
+  its.forEach(({p,q})=>{cart[p.id]=Math.min(MAXQ,(cart[p.id]||0)+q)});
+  redraw();toast("Added "+pk.name+" · "+rs(its.reduce((s,{p,q})=>s+p.price*q,0))+(sk?" ("+sk+" out of stock, not added)":""));
+};
+const openPk=i=>{
+  const pk=packs[i];if(!pk)return;const its=pIts(pk),t=pTot(pk);dq={id:0,q:1};
+  $("dlgB").innerHTML=`${pk.img?`<img class="dpk" src="${pk.img}" alt="">`:""}<div class="dtop"><span class="dcat">Ready pack</span><h2 id="dlgT">${esc(pk.name)}</h2></div>
+    ${pk.desc?`<p class="ddesc">${esc(pk.desc)}</p>`:""}
+    <div class="mini dlist">${its.map(({p,q})=>`<div><span>${q} × ${p.name} <small>${p.size}</small>${isOut(p.id)?' <small style="color:var(--red);font-weight:700">· Out of stock</small>':""}</span><span>${rs(p.price*q)}</span></div>`).join("")}</div>
+    <div class="dsum"><div><span>${its.length} products · ${pN(pk)} items</span><b>${rs(t)}</b></div><div><span>Your pack total after this</span><b>${rs(totals().t+t)}</b></div></div>
+    <p class="msg" style="margin:0;color:var(--mute);font-weight:500">You can change the amounts later in your pack.</p>
+    <button class="order" type="button" data-pkgo="${i}">Add pack · ${rs(t)}</button>`;
+  dlg.showModal();dlg.querySelector("[data-pkgo]").focus();
+};
+dlg.addEventListener("click",e=>{
+  if(e.target===dlg||e.target.closest("[data-close]")){dlg.close();return}
+  const b=e.target.closest("[data-dq]");if(b){dq.q+=+b.dataset.dq;updDq();return}
+  if(e.target.closest("#dqGo")){if(isOut(dq.id))return;
+    const p=byId(dq.id),q=dq.q;setQ(p.id,(cart[p.id]||0)+q);dlg.close();
+    toast("Added "+q+" × "+p.name+" · "+rs(q*p.price));
+    document.querySelector(`main [data-inc="${p.id}"]`)?.focus();return}
+  const g=e.target.closest("[data-pkgo]");if(g){dlg.close();addPk(+g.dataset.pkgo)}
+});
+dlg.addEventListener("input",e=>{if(e.target.id==="dqI"){const v=parseInt(e.target.value);if(v>0){dq.q=v;updDq(false)}}});
+dlg.addEventListener("change",e=>{if(e.target.id==="dqI"){dq.q=parseInt(e.target.value)||1;updDq()}});
+
+// shop home page: big green box (hero) and offer banners (admin can edit them on #admin/home)
+const ICO={box:'<path d="M3 7l9-4 9 4-9 4-9-4z"/><path d="M3 7v10l9 4 9-4V7"/><path d="M12 11v10"/>',
+  truck:'<path d="M3 6h11v10H3z"/><path d="M14 10h4l3 3v3h-7"/><circle cx="7" cy="18" r="2"/><circle cx="17" cy="18" r="2"/>',
+  tag:'<path d="M3 12V4h8l10 10-8 8L3 12z"/><circle cx="7.5" cy="8.5" r="1.5"/>'};
+const svgI=k=>`<i aria-hidden="true"><svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round">${ICO[k]}</svg></i>`;
+const drawSite=()=>{
+  $("heroH").textContent=site.heroH||SITE_DEF.heroH;$("heroP").textContent=site.heroP||"";$("heroP").hidden=!site.heroP;
+  $("hMin").textContent="Min. order "+rs(MIN);
+  const im=$("heroImg");im.hidden=!site.heroImg;$("heroSvg").style.display=site.heroImg?"none":"";if(site.heroImg)im.src=site.heroImg;else im.removeAttribute("src");
+  const maxOff=P.filter(p=>p.old&&!isOut(p.id)).reduce((m,p)=>Math.max(m,Math.round((1-p.price/p.old)*100)),0);
+  const go=t=>`<span class="go">${t} <span aria-hidden="true">→</span></span>`;
+  $("banners").innerHTML=[
+    packs.length?`<button type="button" class="ban" data-go="hpSec"><span><small>Ready packs</small><b>Everything for the month in one tap</b>${go("See packs")}</span>${svgI("box")}</button>`:"",
+    site.freeOver>0?`<a class="ban sand" href="#products" data-cat="all"><span><small>Free delivery</small><b>On orders over ${rs(site.freeOver)}</b>${go("Start shopping")}</span>${svgI("truck")}</a>`:"",
+    maxOff>0?`<a class="ban" href="#offers"><span><small>Offers</small><b>Save up to ${maxOff}% this week</b>${go("See offers")}</span>${svgI("tag")}</a>`:""
+  ].join("");
+  $("banners").hidden=!$("banners").innerHTML;
+};

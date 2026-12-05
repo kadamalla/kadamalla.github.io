@@ -1,0 +1,113 @@
+/* 2/11  js/shop.js
+   Product list, cart, "My pack" and checkout (delivery areas, days, time slots).
+   All js files share the same names, so keep the order in index.html. */
+
+const drawChips=()=>{
+  const all=[["all","All"],...Object.entries(CATS).map(([k,[n]])=>[k,n])];
+  $("chips").innerHTML=all.map(([k,n])=>`<button class="chip" data-cat="${k}" aria-pressed="${st.cat===k}">${n}</button>`).join("");
+};
+
+const ctrl=p=>{
+  const q=cart[p.id]||0;
+  if(isOut(p.id))return`<button class="plus" disabled aria-label="${p.name} is out of stock"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>`;
+  return q?`<div class="step"><button data-dec="${p.id}" aria-label="One less ${p.name}">−</button><span aria-live="polite">${q}</span><button data-inc="${p.id}" aria-label="One more ${p.name}">+</button></div>`
+          :`<button class="plus" data-inc="${p.id}" aria-label="Add ${p.name}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>`;
+};
+
+// one product card (used on the products page and in "Popular products" on the home page)
+const cardHTML=p=>{
+  const c=CATS[p.cat][1],off=p.old?Math.round((1-p.price/p.old)*100):0,out=isOut(p.id);
+  const tag=out?`<span class="tag oos">Out of stock</span>`:off?`<span class="tag off">${off}% OFF</span>`:pnew.some(x=>x.id===p.id)?`<span class="tag new">New</span>`:p.pop>=10?`<span class="tag best">Best seller</span>`:"";
+  return`<article class="card${out?" oos":""}"><div class="pic" data-add="${p.id}" style="${tint(c)}">${ppic(p)}</div>${tag}<h3><button class="pname" data-add="${p.id}">${p.name}</button></h3><span class="size">${p.size}</span><div class="cfoot"><span class="price">${rs(p.price)}${p.old?`<s>${rs(p.old)}</s>`:""}</span>${ctrl(p)}</div></article>`;
+};
+const drawPop=()=>{$("popGrid").innerHTML=P.filter(p=>!isOut(p.id)).sort((a,b)=>b.pop-a.pop).slice(0,10).map(cardHTML).join("")};
+
+const drawGrid=()=>{
+  let list=P.filter(p=>(st.cat==="all"||p.cat===st.cat)&&(!st.offers||p.old)&&(!st.q||(p.name+" "+CATS[p.cat][0]).toLowerCase().includes(st.q)));
+  const s={pop:(a,b)=>b.pop-a.pop,low:(a,b)=>a.price-b.price,high:(a,b)=>b.price-a.price,name:(a,b)=>a.name.localeCompare(b.name)}[st.sort];
+  list.sort((a,b)=>isOut(a.id)-isOut(b.id)||s(a,b));
+  $("pTitle").textContent=st.offers&&st.cat==="all"?"Offers":st.cat==="all"?"Products":CATS[st.cat][0];
+  $("pCount").textContent=list.length+(list.length===1?" item":" items");
+  $("grid").innerHTML=list.length?list.map(cardHTML).join(""):`<p class="empty"><b>No items found</b>Try another word, or tap "All".</p>`;
+  drawPop();
+};
+
+const totals=()=>{
+  let n=0,t=0,k=0,o=0;for(const[id,q]of Object.entries(cart)){const p=P.find(x=>x.id==id);if(p){n+=q;t+=q*p.price;k++;if(isOut(p.id))o++}}
+  return{n,t,k,o,left:Math.max(0,MIN-t),pct:Math.min(100,t/MIN*100)};
+};
+const drawCart=()=>{
+  const{n,t,k,left,pct}=totals();
+  document.querySelectorAll("[data-count]").forEach(b=>b.textContent=k||"");
+  $("cartbar").hidden=!n;document.body.classList.toggle("has-cart",!!n);
+  $("cbTotal").textContent=rs(t);
+  $("cbItems").textContent=left?"Add "+rs(left)+" more (min "+rs(MIN)+")":"Pack ready · "+n+" items";
+  $("cbMeter").style.width=pct+"%";
+  try{localStorage.setItem("cart",JSON.stringify(cart))}catch(e){}
+};
+
+const drawPack=()=>{
+  const{n,t,k,left,pct,o}=totals();
+  const items=Object.entries(cart).map(([id,q])=>({p:P.find(x=>x.id==id),q})).filter(x=>x.p);
+  $("kCount").textContent=k?k+(k===1?" product":" products"):"";
+  $("rows").innerHTML=items.length?items.map(({p,q})=>{const c=CATS[p.cat][1];return`<div class="row${isOut(p.id)?" oos":""}">
+      <div class="pic" style="${tint(c)}">${ppic(p)}</div>
+      <div><h3>${p.name}</h3><span class="size">${p.size} · ${rs(p.price)} each</span>${isOut(p.id)?`<span class="oosT">Out of stock. Please remove it.</span>`:""}</div>
+      <div class="rowb">
+        <div class="qty"><button data-dec="${p.id}" aria-label="Remove one ${p.name}">−</button><input type="number" inputmode="numeric" min="0" max="${MAXQ}" value="${q}" data-qty="${p.id}" aria-label="${p.name} quantity"><button data-inc="${p.id}" aria-label="Add one ${p.name}">+</button></div>
+        <div style="text-align:right"><div class="line">${rs(p.price*q)}</div><button class="rm" data-rm="${p.id}">Remove</button></div>
+      </div></div>`}).join("")
+    :`<p class="empty"><b>Your pack is empty</b><a href="#products" class="cta" style="margin-top:10px">Browse products</a></p>`;
+  $("kKinds").textContent=k;$("kQty").textContent=n;$("kTotal").textContent=rs(t);
+  $("kMeter").style.width=pct+"%";$("kMeterWrap").setAttribute("aria-valuenow",Math.min(t,MIN));
+  const m=$("kMsg");m.classList.toggle("ok",!left&&n>0&&!o);m.classList.toggle("bad",!!o);
+  m.textContent=o?(o===1?"1 item is":o+" items are")+" out of stock. Remove "+(o===1?"it":"them")+" to place your order.":!n?"Add items to your pack.":left?"Add "+rs(left)+" more to place your order.":"Your pack is ready to order!";
+  const sug=left&&n?P.filter(p=>!cart[p.id]&&!isOut(p.id)).sort((a,b)=>b.pop-a.pop).slice(0,4):[];
+  $("kSug").innerHTML=sug.length?`<p style="margin:0 0 6px;font-size:13px;color:var(--mute)">Quick add:</p><div class="sug">${sug.map(p=>`<button data-add="${p.id}">${p.name}<b>+ ${rs(p.price)}</b></button>`).join("")}</div>`:"";
+  $("orderBtn").disabled=!!left||!n||o>0;
+  // phone: checkout bar fixed above the bottom tabs
+  $("packBar").hidden=!n;$("pbTotal").textContent=rs(t);$("pbBtn").disabled=$("orderBtn").disabled;
+  $("pbNote").textContent=o?"Remove out of stock items":left?"Add "+rs(left)+" more":"Pack total";
+};
+const redraw=()=>{drawCart();if(!$("vPack").hidden)drawPack();else drawGrid()};
+const setQ=(id,q)=>{q=Math.max(0,Math.min(MAXQ,q|0));if(q>(cart[id]||0)&&isOut(id)){toast("Sorry, this item is out of stock.");redraw();return}if(q)cart[id]=q;else delete cart[id];redraw()};
+
+// checkout: delivery areas, fees and time slots (the admin can change them)
+const DEF_AREAS=[["Colombo 1–15",250,1],["Dehiwala / Mount Lavinia",300,1],["Nugegoda / Kotte",300,1],["Maharagama",350,1],["Battaramulla / Malabe",350,1],["Wattala / Kelaniya",400,2]];
+let areas=ldj("areas",null);if(!Array.isArray(areas))areas=DEF_AREAS.map(([name,fee,days])=>({name,fee,days,on:true}));
+let slots=ldj("slots",null);if(!Array.isArray(slots))slots=[["Morning","9 am – 12 noon"],["Afternoon","12 – 4 pm"],["Evening","4 – 8 pm"]].map(([name,time])=>({name,time,on:true}));
+const leadTxt=d=>d===1?"Next day":"In "+d+" days";
+const DAYS=[1,2,3].map(i=>{const d=new Date();d.setDate(d.getDate()+i);return{v:d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"),top:i===1?"Tomorrow":d.toLocaleDateString("en-GB",{weekday:"short"}),sub:d.toLocaleDateString("en-GB",{day:"numeric",month:"short"})}});
+const fillAreas=()=>{
+  const e=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+  const cv=$("cArea").value,av=$("aArea").value,sv=document.querySelector("[name=slot]:checked")?.value;
+  $("cArea").innerHTML=`<option value="">Choose…</option>`+areas.map((a,i)=>a.on?`<option value="${i}">${e(a.name)} (+${a.fee?rs(a.fee):"free"})</option>`:"").join("");
+  $("aArea").innerHTML=`<option value="">Choose…</option>`+areas.map((a,i)=>a.on?`<option value="${i}">${e(a.name)}</option>`:"").join("");
+  $("cArea").value=cv;if($("cArea").selectedIndex<0)$("cArea").selectedIndex=0;
+  $("aArea").value=av;if($("aArea").selectedIndex<0)$("aArea").selectedIndex=0;
+  $("slots").innerHTML=slots.map((x,i)=>x.on?`<label class="opt"><input type="radio" name="slot" value="${i}"><span><b>${e(x.name)}</b><small>${e(x.time)}</small></span></label>`:"").join("");
+  const r=$("slots").querySelector(`[value="${sv}"]`)||$("slots").querySelector("[name=slot]");if(r)r.checked=true;
+};
+$("days").innerHTML=DAYS.map((d,i)=>`<label class="opt"><input type="radio" name="day" value="${d.v}"${i?"":" checked"}><b>${d.top}</b><small>${d.sub}</small></label>`).join("");
+fillAreas();
+// delivery fee for the chosen area (free when the pack is over the free delivery amount)
+const fee=()=>{const a=areas[$("cArea").value];if($("cArea").value===""||!a)return null;return site.freeOver>0&&totals().t>=site.freeOver?0:a.fee};
+const drawCo=()=>{
+  const{t}=totals();const items=Object.entries(cart).map(([id,q])=>({p:P.find(x=>x.id==id),q})).filter(x=>x.p);
+  $("coItems").innerHTML=items.map(({p,q})=>`<div class="mi"><i style="${tint(CATS[p.cat][1])}">${ppic(p)}</i><span>${q} × ${p.name}</span><span>${rs(p.price*q)}</span></div>`).join("");
+  // subtotal is at the normal price; the discount row shows what the offers save
+  const sub=items.reduce((a,{p,q})=>a+(p.old||p.price)*q,0),disc=sub-t;
+  const d=fee();$("coSub").textContent=rs(sub);$("coDiscR").hidden=!disc;$("coDisc").textContent="− "+rs(disc);
+  $("coDel").textContent=d==null?"Choose your area":d?rs(d):"Free";$("coTot").textContent=rs(t+(d||0));
+  $("coFree").textContent=site.freeOver>0?(t<site.freeOver?"Add "+rs(site.freeOver-t)+" more for free delivery.":"You get free delivery on this order."):"";
+  // some areas need more days: turn off days that are too soon
+  const ar=d==null?null:areas[$("cArea").value],lead=ar?ar.days:1,dz=[...document.querySelectorAll("[name=day]")];
+  dz.forEach((r,i)=>{r.disabled=i+1<lead;r.closest(".opt").classList.toggle("off",r.disabled)});
+  if(dz.find(r=>r.checked)?.disabled)dz.find(r=>!r.disabled).checked=true;
+  $("dayInfo").textContent=ar?"To "+ar.name+", we can deliver from "+(lead===1?"tomorrow":DAYS[lead-1].top)+" ("+DAYS[lead-1].sub+").":"Choose your area first. Then you can see the delivery days.";
+  $("placeBtn").textContent=document.querySelector('[name=pay]:checked').value==="card"?"Pay with PayHere":"Place order";
+};
+const phoneOk=v=>/^(?:\+?94|0)?7\d{8}$/.test(v.replace(/[\s-]/g,""));
+const checks=[["cName",v=>v.trim().length>1],["cPhone",phoneOk],["cAddr",v=>v.trim().length>5],["cArea",v=>v!==""]];
+const validate=()=>{let first=null;for(const[id,ok]of checks){const el=$(id),good=ok(el.value);el.closest(".f").classList.toggle("bad",!good);el.setAttribute("aria-invalid",!good);if(!good&&!first)first=el}return first};
+let lastOrder=null;
