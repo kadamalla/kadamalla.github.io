@@ -1,4 +1,4 @@
-/* 9/11  js/driver-panel.js
+/* 9/12  js/driver-panel.js
    Driver panel (#driver): new order alert, customer details, map, start trip,
    save the exact house location at the gate, delivered.
    All js files share the same names, so keep the order in index.html. */

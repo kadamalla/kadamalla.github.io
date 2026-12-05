@@ -1,0 +1,155 @@
+/* 11/12  js/live.js
+   The real shop: products, packs, home page, delivery and orders come from
+   the shop server (Cloudflare). On the demo site (no server) nothing here runs
+   and the shop keeps the sample data saved in this browser.
+   All js files share the same names, so keep the order in index.html. */
+
+let LIVE=false;   // true when the data comes from the shop server
+const SAPI=(window.KD_API||"/api").replace(/\/$/,"");
+const SNET="No connection. Please check your internet and try again.";
+const sapi=async(path,body)=>{
+  let r;
+  try{r=await fetch(SAPI+path,body===undefined?{credentials:"include",cache:"no-store"}
+    :{method:"POST",credentials:"include",headers:{"content-type":"application/json"},body:JSON.stringify(body)})}
+  catch(e){return{ok:false,net:true,http:0,err:SNET}}
+  let j=null;try{j=await r.json()}catch(e){}
+  if(!j||typeof j!=="object"||typeof j.ok!=="boolean")j={ok:false,err:"Something went wrong. Please try again."};
+  j.http=r.status;return j;
+};
+
+// ---------- products and settings from the server ----------
+// one product from the server -> the shop's product list (null if its category is unknown)
+const liveProd=x=>{
+  if(!x||!CATS[x.cat])return null;
+  const id=+x.id,np={id,name:x.name,size:x.size,cat:x.cat,price:+x.price,old:+x.old||0,old0:+x.old0||0,shape:x.shape,pop:+x.pop||0,desc:x.desc||""};
+  let p=byId(id);if(p)Object.assign(p,np);else{p=np;P.push(p)}
+  pout=pout.filter(i=>i!==id);if(x.out)pout.push(id);
+  pfav=pfav.filter(i=>i!==id);if(x.fav)pfav.push(id);
+  pnew=pnew.filter(q=>q.id!==id);if(x.isnew)pnew.push(p);
+  if(x.img)pimg[id]=x.img;else delete pimg[id];
+  if(x.changed)pchg[id]=[p.price,+x.changed];else delete pchg[id];
+  return p;
+};
+// a product was deleted
+const liveGone=id=>{
+  id=+id;const i=P.findIndex(p=>p.id===id);if(i>=0)P.splice(i,1);
+  pout=pout.filter(x=>x!==id);pfav=pfav.filter(x=>x!==id);pnew=pnew.filter(x=>x.id!==id);
+  delete pimg[id];delete pchg[id];
+  if(cart[id]){delete cart[id];try{localStorage.setItem("cart",JSON.stringify(cart))}catch(e){}}
+};
+const liveApply=j=>{
+  LIVE=true;
+  P.length=0;for(const k in DESC)delete DESC[k];   // the server's text goes in p.desc
+  pout=[];pfav=[];pnew=[];pimg={};pchg={};
+  (Array.isArray(j.products)?j.products:[]).forEach(liveProd);
+  packs=Array.isArray(j.packs)?j.packs:[];
+  site=Object.assign({},SITE_DEF,j.site||{});
+  if(Array.isArray(j.areas)&&j.areas.length)areas=j.areas;
+  if(Array.isArray(j.slots)&&j.slots.length)slots=j.slots;
+  if(cartDemo){cart={};cartDemo=false}   // no sample pack on the real shop
+  for(const id in cart)if(!byId(id))delete cart[id];
+  if(!dirty)draft=clone(packs);
+  if(!dvDirty){dvA=clone(areas);dvS=clone(slots)}
+  if(!ahDirty)ahD=clone(site);
+};
+const liveDraw=()=>{drawCats();fillAreas();drawHP();drawSite();view();drawCart()};
+let liveBusy=null,liveTried=false;
+// the first check is still running (admin pages wait for it)
+const livePending=()=>!LIVE&&!liveTried&&/^https?:$/.test(location.protocol);
+const liveLoad=()=>liveBusy||(liveBusy=(async()=>{
+  const j=await sapi("/shop");liveBusy=null;liveTried=true;
+  if(j.ok){
+    const first=!LIVE;liveApply(j);svj("liveShop",j);liveDraw();
+    if(first){liveMode();admCheck()}
+    return true;
+  }
+  // the server is gone (e.g. the demo site): back to the demo data
+  if(j.http===404&&LIVE){try{localStorage.removeItem("liveShop")}catch(e){}location.reload()}
+  if(!LIVE&&/^#(admin|driver)/.test(location.hash))view();   // the demo admin pages waited for this
+  return false;
+})());
+
+// things that look different on the real shop
+const liveMode=()=>{
+  document.body.classList.add("is-live");
+  // demo texts and the card payment have class "demo-only" (hidden by css/style.css)
+  const cd=document.querySelector('[name=pay][value="card"]');if(cd)cd.disabled=true;
+  const cod=document.querySelector('[name=pay][value="cod"]');if(cod)cod.checked=true;
+  const dl=document.querySelector('.anav [data-av="drivers"]');if(dl)dl.hidden=true;   // drivers come later
+};
+
+// ---------- shop admin login ----------
+let admWho,admChk=null;   // admWho: undefined = not checked yet, null = not logged in, else the email
+const admCheck=()=>admChk||(admChk=(async()=>{
+  const j=await sapi("/admin/me");admChk=null;
+  if(j.ok){admWho=j.admin||null;if(admWho)loadAdmO()}
+  else if(admWho===undefined)admWho=null;
+  if(location.hash.startsWith("#admin"))view();
+})());
+// an admin call answered "not logged in": show the login again
+const admFail=j=>{
+  if(j.http===401&&j.admin){admWho=null;admO=null;toast("Please log in again.");view();return true}
+  return false;
+};
+let admGOn=false;
+const drawAdmL=()=>{
+  const m=$("admLMsg");
+  const wait=!LIVE||admWho===undefined;
+  $("admLWait").hidden=!wait;$("admLBox").hidden=wait;
+  if(!LIVE)return;   // liveLoad draws the page again when it is done
+  if(admWho===undefined){admCheck();return}
+  if(admGOn)return;admGOn=true;m.textContent="";
+  Auth.adminButton($("admG"),async cred=>{
+    if(!cred){m.textContent="Google sign-in did not work. Please try again.";return}
+    m.textContent="Checking…";m.className="msg";
+    const j=await sapi("/admin/login",{credential:cred});
+    if(j.ok){admWho=j.admin;m.textContent="";loadAdmO();toast("Logged in as shop admin");view();scrollTo(0,0)}
+    else{m.textContent=j.err;m.className="msg bad"}
+  }).then(ok=>{if(!ok){admGOn=false;m.textContent="Google sign-in is not ready. Please check your internet and reload the page.";m.className="msg bad"}});
+};
+$("admOut").addEventListener("click",async()=>{
+  const j=await sapi("/admin/logout",{});
+  if(!j.ok&&!j.http){toast(j.err);return}
+  admWho=null;admO=null;admGOn=false;toast("Logged out of the shop admin");location.hash="home";
+});
+
+// ---------- orders ----------
+let mineO=null,mineBusy=null,admO=null,admBusy=null;
+const loadMine=()=>mineBusy||(mineBusy=(async()=>{
+  const j=await sapi("/orders/mine");mineBusy=null;
+  if(j.ok){mineO=Array.isArray(j.orders)?j.orders:[];if(!$("vOrd").hidden)drawOrd()}
+  else if(j.restart){mineO=null;await Auth.out();toast("Please log in again.");location.hash="login"}
+  else if(!$("vOrd").hidden&&!mineO){$("oList").innerHTML=`<p class="hint">${esc(j.err)}</p><button type="button" class="ghost" data-oretry>Try again</button>`}
+  else if(!$("vOrd").hidden)toast(j.err);
+})());
+Auth.onChange(()=>{mineO=null});
+const loadAdmO=()=>admBusy||(admBusy=(async()=>{
+  const j=await sapi("/admin/orders");admBusy=null;
+  if(j.ok){
+    const nw=Array.isArray(j.orders)?j.orders:[],same=admO&&JSON.stringify(nw)===JSON.stringify(admO);admO=nw;
+    aoBadge();if(!same&&!$("vAdmO").hidden)aoRedraw();
+  }
+  else if(!admFail(j)&&!$("vAdmO").hidden&&!admO)$("aoList").innerHTML=`<p class="hint">${esc(j.err)}</p><button type="button" class="ghost" data-aoretry>Try again</button>`;
+})());
+// draw the orders again and keep the keyboard focus on the same button
+const aoRedraw=()=>{
+  const f=document.activeElement,c=f&&f.closest&&f.closest("#aoList [data-no]"),k=c&&[...f.attributes].find(a=>a.name.startsWith("data-"))?.name;
+  drawAO();
+  if(c&&k)$("aoList").querySelector(`[data-no="${c.dataset.no}"] [${k}]`)?.focus();
+};
+// new orders: check every minute while the admin is logged in and the page is open
+setInterval(()=>{if(LIVE&&admWho&&!document.hidden)loadAdmO()},60000);
+document.addEventListener("visibilitychange",()=>{if(LIVE&&admWho&&!document.hidden)loadAdmO()});
+
+// WhatsApp and call buttons for the customer's number (opens WhatsApp, nothing is sent by itself)
+const waLink=o=>{const k=Auth.key(o.phone);return k?`https://wa.me/94${k.slice(1)}?text=${encodeURIComponent(WA(o)[o.status])}`:""};
+const telLink=o=>{const k=Auth.key(o.phone);return k?"tel:+94"+k.slice(1):""};
+
+// ---------- start (called by app.js, before the first page is drawn) ----------
+// the last data from the server is shown at once, then checked again
+const liveStart=()=>{
+  if(!/^https?:$/.test(location.protocol)){liveTried=true;return}
+  const c=ldj("authMode","")==="server"?ldj("liveShop",null):null;
+  if(c&&c.ok&&Array.isArray(c.products)){liveApply(c);drawCats();fillAreas();liveMode()}
+  liveLoad().then(()=>{if(LIVE&&admWho===undefined)admCheck()});
+};

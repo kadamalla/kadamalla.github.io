@@ -4,7 +4,7 @@
    "ID token": a JWT signed by Google. We check it here, on the server:
    - the signature, with Google's public keys (googleapis.com/oauth2/v3/certs)
    - it was made by Google (iss) for OUR client ID (aud), and is not too old (exp)
-   Then we read the Google account id (sub) and the name. Google does not give
+   Then we read the Google account id (sub), the name and the email. Google does not give
    the phone number, so the customer types it once (see index.js).
    Settings (see SETUP.md):
      GOOGLE_CLIENT_ID   the OAuth client ID (public, in wrangler.toml).
@@ -38,7 +38,8 @@ async function googleKeys(force) {
 const unb64 = s => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/")), c => c.charCodeAt(0));
 const readPart = s => JSON.parse(new TextDecoder().decode(unb64(s)));
 
-// returns {id, name} or null
+// returns {id, name, email, emailOk} or null
+// (email is used only for the shop admin login, see shop.js)
 export async function checkGoogleToken(env, token) {
   const clientId = String(env.GOOGLE_CLIENT_ID || "");
   if (!clientId || !token || token.length > 4096) return null;
@@ -70,5 +71,9 @@ export async function checkGoogleToken(env, token) {
   if (typeof body.exp !== "number" || body.exp + SKEW < t) return null;
   if (typeof body.iat === "number" && body.iat - SKEW > t) return null;
   if (typeof body.sub !== "string" || !/^\d{5,40}$/.test(body.sub)) return null;
-  return { id: body.sub, name: String(body.name || "").slice(0, 80) };
+  return {
+    id: body.sub, name: String(body.name || "").slice(0, 80),
+    email: String(body.email || "").toLowerCase().slice(0, 200),
+    emailOk: body.email_verified === true || body.email_verified === "true"
+  };
 }

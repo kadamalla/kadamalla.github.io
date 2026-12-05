@@ -1,6 +1,7 @@
-/* 5/11  js/admin-products.js
+/* 5/12  js/admin-products.js
    Admin: edit ready packs, product photos, prices, favorites,
    in stock / out of stock, add and delete products.
+   Demo site: saved in this browser. Real shop (LIVE): saved on the shop server.
    All js files share the same names, so keep the order in index.html. */
 
 // admin page: edit ready packs
@@ -58,13 +59,25 @@ $("mList").addEventListener("change",e=>{
   img.src=url;
 });
 $("mAdd").addEventListener("click",()=>{if(draft.length>=MAXP)return;draft.push({id:Date.now(),name:"",desc:"",items:[]});mDel=null;changed();keep(`.mp[data-i="${draft.length-1}"] [data-f="name"]`)});
-$("mSave").addEventListener("click",()=>{
+let mBusy=false;
+$("mSave").addEventListener("click",async()=>{
+  if(mBusy)return;
   draft.forEach(pk=>{pk.name=pk.name.trim();pk.desc=(pk.desc||"").trim()});mDel=null;drawAdm();
   let bad=null;
   draft.forEach((pk,i)=>{const box=$("mList").querySelector(`.mp[data-i="${i}"]`),nm=box.querySelector('[data-f="name"]'),ok=!!pk.name;
     nm.closest(".f").classList.toggle("bad",!ok);nm.setAttribute("aria-invalid",!ok);
     if(!bad)bad=!ok?nm:!pk.items.length?box.querySelector("[data-msel]"):null});
   if(bad){mSt("Please check the packs: each pack needs a name and at least one product.","bad");bad.focus();return}
+  if(LIVE){
+    mBusy=true;$("mSave").disabled=true;mSt("Saving…");
+    const j=await sapi("/admin/packs",{packs:draft});mBusy=false;$("mSave").disabled=false;
+    if(j.ok){packs=j.packs;draft=clone(packs);dirty=false;mDel=null;drawAdm();drawHP();mSt("Saved ✓ The home page now shows these packs.","ok");return}
+    if(admFail(j))return;
+    mSt(j.err,"bad");
+    if(j.pack!==undefined){const box=$("mList").querySelector(`.mp[data-i="${j.pack}"]`);(box?.querySelector(j.field==="name"?'[data-f="name"]':"[data-msel]"))?.focus()}
+    if(j.reload)liveLoad();
+    return;
+  }
   try{localStorage.setItem("packs",JSON.stringify(draft))}catch(e){if(/quota/i.test(e.name+" "+e.message)){mSt("Not enough space to save. Remove a pack photo or use a smaller photo, then try again.","bad");return}}
   packs=clone(draft);drawHP();dirty=false;mSt("Saved ✓ The home page now shows these packs.","ok");
 });
@@ -84,10 +97,17 @@ const drawAP=()=>{
   $("apCount").textContent=list.length+(list.length===1?" product":" products");
   $("apList").innerHTML=list.map(p=>{const has=!!pimg[p.id],fv=isFav(p.id),out=isOut(p.id);return`<div class="aprow${fv?" isfav":""}${out?" out":""}">
     <div class="pic" style="${tint(CATS[p.cat][1])}">${ppic(p)}</div>
-    <div><b>${p.name}</b><small>${p.size} · ${CATS[p.cat][0]}${p.id>=1000?" · Added by you":""}</small><span class="apst${has?" ok":""}">${has?"✓ Photo added":"No photo yet"}</span><span class="apst chg" data-chg="${p.id}">${chgTxt(p.id)}</span><label class="stk"><input type="checkbox" role="switch" data-stk="${p.id}"${out?"":" checked"} aria-label="In stock: ${p.name}"><span>${out?"Out of stock":"In stock"}</span></label>${p.id>=1000?`<button type="button" class="rm del" data-pdel="${p.id}">${pDel===p.id?"Tap again to delete":"Delete product"}</button>`:""}</div>
+    <div><b>${p.name}</b><small>${p.size} · ${CATS[p.cat][0]}${!LIVE&&p.id>=1000?" · Added by you":""}</small><span class="apst${has?" ok":""}">${has?"✓ Photo added":"No photo yet"}</span><span class="apst chg" data-chg="${p.id}">${chgTxt(p.id)}</span><label class="stk"><input type="checkbox" role="switch" data-stk="${p.id}"${out?"":" checked"} aria-label="In stock: ${p.name}"><span>${out?"Out of stock":"In stock"}</span></label>${LIVE||p.id>=1000?`<button type="button" class="rm del" data-pdel="${p.id}">${pDel===p.id?"Tap again to delete":"Delete product"}</button>`:""}</div>
     <button type="button" class="fav" data-fav="${p.id}" aria-pressed="${fv}" aria-label="Favorite: ${p.name}" title="${fv?"Remove from favorites":"Add to favorites"}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1 6.2L12 17.3 6.5 20.2l1-6.2L3 9.6l6.2-.9z"/></svg></button>
     <div class="apbtn"><label class="prf">Rs<input type="number" inputmode="numeric" min="1" max="1000000" step="1" value="${p.price}" data-pr="${p.id}" aria-label="Price of ${p.name} (Rs)"></label><label class="ghost upl"><input type="file" accept="image/*" class="sr" data-up="${p.id}" aria-label="${has?"Change":"Upload"} photo for ${p.name}">${has?"Change photo":"Add photo"}</label>${has?`<button type="button" class="rm" data-uprm="${p.id}" aria-label="Remove photo from ${p.name}">Remove</button>`:""}</div>
   </div>`}).join("")||`<p class="hint">${apF==="fav"&&!q?"No favorites yet. Tap the ☆ star on a product to add it here.":"No products found."}</p>`;
+};
+// real shop: save one product on the server. Shows the error itself; returns the answer (j.p = the product).
+const apSave=async body=>{
+  const j=await sapi("/admin/product",body);
+  if(j.ok)j.p=liveProd(j.product);
+  else if(!admFail(j)){toast(j.err);if(j.reload)liveLoad()}
+  return j;
 };
 const afterPimg=(id,m,fb)=>{drawAP();drawHP();drawGrid();toast(m);($("apList").querySelector(`[data-up="${id}"]`)||$("apQ")).focus()};
 $("apQ").addEventListener("input",drawAP);
@@ -96,7 +116,20 @@ const savePrice=inp=>{
   const id=+inp.dataset.pr,p=byId(id),raw=inp.value.trim(),v=Number(raw),box=inp.closest(".prf");
   if(raw===""||v===p.price){inp.value=p.price;return}
   if(!Number.isInteger(v)||v<1||v>1e6){inp.value=p.price;toast("Please type a whole number from 1 to 1,000,000.");return}
-  const was=p.price;p.price=v;p.old=p.old0>v?p.old0:0;pchg[id]=[v,Date.now()];svj("pchg",pchg);
+  const was=p.price;
+  if(LIVE){
+    box.classList.add("busy");
+    apSave({id,price:v}).then(j=>{box.classList.remove("busy");
+      const now=$("apList").querySelector(`[data-pr="${id}"]`);
+      if(!j.ok){if(now&&document.activeElement!==now)now.value=byId(id)?.price??"";return}
+      if(now&&document.activeElement!==now)now.value=j.p.price;
+      now?.closest(".prf").classList.add("saved");setTimeout(()=>now?.closest(".prf")?.classList.remove("saved"),1500);
+      const c=$("apList").querySelector(`[data-chg="${id}"]`);if(c)c.textContent=chgTxt(id);
+      drawGrid();drawHP();drawCart();toast(j.p.name+": "+rs(was)+" → "+rs(j.p.price)+" ✓");
+    });
+    return;
+  }
+  p.price=v;p.old=p.old0>v?p.old0:0;pchg[id]=[v,Date.now()];svj("pchg",pchg);
   box.classList.add("saved");setTimeout(()=>box.classList.remove("saved"),1500);
   const c=$("apList").querySelector(`[data-chg="${id}"]`);if(c)c.textContent=chgTxt(id);
   drawGrid();drawHP();drawCart();
@@ -111,6 +144,9 @@ $("apList").addEventListener("focusin",e=>{const inp=e.target.closest("[data-pr]
 $("apF").addEventListener("click",e=>{const b=e.target.closest("[data-apf]");if(!b)return;apF=b.dataset.apf;drawAP();$("apF").querySelector(`[data-apf="${apF}"]`).focus()});
 $("apList").addEventListener("change",e=>{
   const sk=e.target.closest("[data-stk]");
+  if(sk&&LIVE){const id=+sk.dataset.stk,inS=sk.checked;sk.disabled=true;
+    apSave({id,out:!inS}).then(j=>{drawAP();if(j.ok){drawGrid();drawHP();drawCart();toast(inS?j.p.name+" is in stock again ✓":j.p.name+" is now out of stock")}
+      ($("apList").querySelector(`[data-stk="${id}"]`)||$("apF").querySelector('[aria-pressed="true"]')).focus()});return}
   if(sk){const id=+sk.dataset.stk,p=byId(id),inS=sk.checked;pout=inS?pout.filter(x=>x!==id):[...pout,id];svj("pout",pout);drawAP();drawGrid();drawHP();drawCart();
     toast(inS?p.name+" is in stock again ✓":p.name+" is now out of stock");($("apList").querySelector(`[data-stk="${id}"]`)||$("apF").querySelector('[aria-pressed="true"]')).focus();return}
   const pr=e.target.closest("[data-pr]");if(pr){savePrice(pr);return}
@@ -122,6 +158,7 @@ $("apList").addEventListener("change",e=>{
   img.onload=()=>{
     const S=480,c=document.createElement("canvas"),m=Math.min(img.naturalWidth,img.naturalHeight),x=c.getContext("2d");c.width=c.height=S;
     x.fillStyle="#fff";x.fillRect(0,0,S,S);x.drawImage(img,(img.naturalWidth-m)/2,(img.naturalHeight-m)/2,m,m,0,0,S,S);URL.revokeObjectURL(url);
+    if(LIVE){toast("Saving the photo…");apSave({id,img:c.toDataURL("image/jpeg",.82)}).then(j=>{if(j.ok)afterPimg(id,"Photo saved for "+j.p.name+" ✓")});return}
     const old=pimg[id];pimg[id]=c.toDataURL("image/jpeg",.82);
     if(!savePimg()){if(old)pimg[id]=old;else delete pimg[id];toast("Not enough space to save this photo. Remove some photos and try again.");return}
     afterPimg(id,"Photo saved for "+p.name+" ✓");
@@ -130,10 +167,15 @@ $("apList").addEventListener("change",e=>{
   img.src=url;
 });
 $("apList").addEventListener("click",e=>{const fb=e.target.closest("[data-fav]");if(!fb)return;
-  const id=+fb.dataset.fav,p=byId(id),on=!isFav(id);pfav=on?[...pfav,id]:pfav.filter(x=>x!==id);svj("pfav",pfav);drawAP();
+  const id=+fb.dataset.fav,p=byId(id),on=!isFav(id);
+  if(LIVE){if(fb.disabled)return;fb.disabled=true;apSave({id,fav:on}).then(j=>{drawAP();if(j.ok)toast(on?"★ "+p.name+" added to favorites":p.name+" removed from favorites");
+    ($("apList").querySelector(`[data-fav="${id}"]`)||$("apF").querySelector('[aria-pressed="true"]')).focus()});return}
+  pfav=on?[...pfav,id]:pfav.filter(x=>x!==id);svj("pfav",pfav);drawAP();
   toast(on?"★ "+p.name+" added to favorites":p.name+" removed from favorites");
   ($("apList").querySelector(`[data-fav="${id}"]`)||$("apF").querySelector('[aria-pressed="true"]')).focus()});
-$("apList").addEventListener("click",e=>{const b=e.target.closest("[data-uprm]");if(!b)return;const id=+b.dataset.uprm;delete pimg[id];savePimg();afterPimg(id,"Photo removed from "+byId(id).name)});
+$("apList").addEventListener("click",e=>{const b=e.target.closest("[data-uprm]");if(!b)return;const id=+b.dataset.uprm;
+  if(LIVE){if(b.disabled)return;b.disabled=true;apSave({id,img:""}).then(j=>{if(j.ok)afterPimg(id,"Photo removed from "+j.p.name);else drawAP()});return}
+  delete pimg[id];savePimg();afterPimg(id,"Photo removed from "+byId(id).name)});
 
 // admin: add a new product / delete a product added by the admin
 let npImg=null,pDel=null;
@@ -153,13 +195,23 @@ $("npPic").addEventListener("change",e=>{
   img.onerror=()=>{URL.revokeObjectURL(url);toast("We couldn't open this photo. Please try another one.")};
   img.src=url;
 });
-$("npForm").addEventListener("submit",e=>{
-  e.preventDefault();
+let npBusy=false;
+$("npForm").addEventListener("submit",async e=>{
+  e.preventDefault();if(npBusy)return;
   const clean=v=>v.replace(/[<>"&]/g,"").replace(/\s+/g," ").trim();
   const nm=clean($("npName").value),sz=clean($("npSize").value),ct=$("npCat").value,pr=Number($("npPrice").value);
   const ids=["npName","npSize","npCat","npPrice"],ok=[mark("npName",nm.length>1),mark("npSize",!!sz),mark("npCat",!!ct),mark("npPrice",$("npPrice").value!==""&&Number.isInteger(pr)&&pr>=1&&pr<=1e6)];
   if(ok.includes(false)){$(ids[ok.indexOf(false)]).focus();return}
   if(P.some(p=>p.name.toLowerCase()===nm.toLowerCase()&&p.size.toLowerCase()===sz.toLowerCase())){mark("npName",false);$("npName").focus();toast("This product is already in the list.");return}
+  if(LIVE){
+    const body={name:nm,size:sz,cat:ct,price:pr,desc:clean($("npDesc").value),out:!$("npStock").checked};if(npImg)body.img=npImg;
+    const sb=$("npForm").querySelector('[type="submit"]');npBusy=true;if(sb)sb.disabled=true;
+    const j=await apSave(body);npBusy=false;if(sb)sb.disabled=false;
+    if(!j.ok){const f={name:"npName",size:"npSize",cat:"npCat",price:"npPrice",desc:"npDesc"}[j.field];if(f){if(f!=="npDesc")mark(f,false);$(f).focus()}return}
+    $("npForm").hidden=true;$("npOpen").hidden=false;apF="all";$("apQ").value="";drawAP();drawGrid();drawHP();toast("New product added: "+j.p.name+" ✓");
+    $("apList").querySelector(`[data-pr="${j.p.id}"]`)?.focus();
+    return;
+  }
   const SH={hal:"sack",oil:"bottle",tea:"box",noodles:"box",biscuits:"box"};
   const id=Math.max(999,...P.map(p=>p.id))+1,p={id,name:nm,size:sz,cat:ct,price:pr,old:0,old0:0,shape:SH[ct]||"bag",pop:5,desc:clean($("npDesc").value)};
   P.push(p);pnew.push(p);svj("pnew",pnew);
@@ -169,8 +221,12 @@ $("npForm").addEventListener("submit",e=>{
   $("npForm").hidden=true;$("npOpen").hidden=false;apF="all";$("apQ").value="";drawAP();drawGrid();toast(m);
   $("apList").querySelector(`[data-pr="${id}"]`)?.focus();
 });
-$("apList").addEventListener("click",e=>{const b=e.target.closest("[data-pdel]");if(!b)return;const id=+b.dataset.pdel,p=byId(id);if(!p)return;
+$("apList").addEventListener("click",async e=>{const b=e.target.closest("[data-pdel]");if(!b)return;const id=+b.dataset.pdel,p=byId(id);if(!p)return;
   if(pDel!==id){pDel=id;drawAP();$("apList").querySelector(`[data-pdel="${id}"]`).focus();return}
+  if(LIVE){if(b.disabled)return;b.disabled=true;
+    const j=await sapi("/admin/product/delete",{id});
+    if(!j.ok){if(!admFail(j)){toast(j.err);drawAP()}return}
+    pDel=null;liveGone(id);drawAP();drawGrid();drawHP();drawCart();toast(p.name+" deleted");$("npOpen").focus();liveLoad();return}
   pDel=null;P.splice(P.indexOf(p),1);pnew=pnew.filter(x=>x.id!==id);svj("pnew",pnew);pout=pout.filter(x=>x!==id);svj("pout",pout);
   pfav=pfav.filter(x=>x!==id);svj("pfav",pfav);delete pchg[id];svj("pchg",pchg);if(pimg[id]){delete pimg[id];savePimg()}delete cart[id];
   drawAP();drawGrid();drawHP();drawCart();toast(p.name+" deleted");$("npOpen").focus()});

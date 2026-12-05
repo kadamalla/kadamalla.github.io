@@ -383,7 +383,7 @@ a.ghost{display:inline-flex;align-items:center;justify-content:center}
 .wab small{display:block;text-align:right;color:var(--mute);font-size:11px;margin-top:2px}
 .ocard .btns,.aocard .btns{flex-wrap:wrap;margin-top:10px}
 .aocard .btns .order{flex:1 1 100%}
-.aocard .btns .ghost{flex:1}
+.aocard .btns .ghost{flex:1 1 auto}
 .aoinfo{margin-top:4px}
 .aoinfo b{font-weight:600;text-align:right;overflow-wrap:anywhere}
 .anb{display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 6px;margin-left:6px;border-radius:10px;background:var(--lime);color:var(--onLime);font-size:12px;font-weight:800}
@@ -693,3 +693,24 @@ body.is-driver .toast{bottom:24px}
 .is-out .avlink .lgin{display:inline-flex;align-items:center;height:40px;padding:0 16px;border-radius:12px;background:var(--lime);color:var(--onLime);font-weight:700;white-space:nowrap}
 @media(min-width:900px){#vLog:not([hidden]){padding-top:24px}.lgcard{padding:32px 32px 22px}}
 .drow.del{color:var(--red)}
+
+/* ===== real shop (LIVE, js/live.js adds body.is-live) ===== */
+.is-live .demo-only{display:none!important}
+.live-only{display:none}
+.is-live .live-only{display:inline}
+/* shop admin login (#vAdmL): no admin menu until logged in */
+.atop.gate .anav{display:none}
+#vAdmL:not([hidden]){display:flex;justify-content:center;padding-top:16px}
+.admg{display:flex;justify-content:center;min-height:44px;margin:4px 0 6px}
+#admLMsg{text-align:center}
+/* orders: cancelled, cancel button, WhatsApp button */
+.ost.s4{background:color-mix(in srgb,var(--red) 14%,transparent);color:var(--red)}
+.aocx{color:var(--red)}
+.aocx.sure{background:var(--red);border-color:var(--red);color:#fff}
+.aowa{color:light-dark(#128c4a,#5fd68f);border-color:color-mix(in srgb,#25d366 55%,transparent)}
+.btns a.ghost{text-decoration:none;display:inline-flex;align-items:center;justify-content:center}
+/* a price that is being saved */
+.prf.busy{opacity:.6}
+@media(min-width:900px){#vAdmL:not([hidden]){padding-top:32px}}
+/* real shop: "Log out" makes the admin top bar longer: keep the menu on its own row until it all fits */
+@media(min-width:900px) and (max-width:1099px){.is-live .anav{order:3;width:100%;margin-right:0}.is-live .atop .logo{margin-right:auto}}

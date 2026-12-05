@@ -1,4 +1,4 @@
-/* 11/11  js/app.js
+/* 12/12  js/app.js
    Page switching (#home, #pack, #admin/orders ...), menu, and start-up.
    This file must be loaded last.
    All js files share the same names, so keep the order in index.html. */
@@ -12,12 +12,17 @@ const view=()=>{
   if((h==="checkout"||h==="orders"||h==="account")&&!Auth.isIn()){lgNext=h;location.replace("#login");return}
   if(h==="login"&&Auth.isIn()){location.replace("#"+(lgNext||"account"));return}
   const isL=h==="login";$("vLog").hidden=!isL;if(isL)drawLogin();
-  const isP=h==="products"||h==="offers", isK=h==="pack", isC=h==="checkout", isD=h==="done", isA=h==="account", isM=h==="admin/packs", isMP=h==="admin/products", isO=h==="orders", isAO=h==="admin/orders", isAD=h==="admin/delivery", isADr=h==="admin/drivers", isDr=h==="driver"||h.startsWith("driver/"), isAH=h==="admin/home", adm=isM||isMP||isAO||isAD||isADr||isAH;
+  let isP=h==="products"||h==="offers", isK=h==="pack", isC=h==="checkout", isD=h==="done", isA=h==="account", isM=h==="admin/packs", isMP=h==="admin/products", isO=h==="orders", isAO=h==="admin/orders", isAD=h==="admin/delivery", isADr=h==="admin/drivers", isDr=h==="driver"||h.startsWith("driver/"), isAH=h==="admin/home", adm=isM||isMP||isAO||isAD||isADr||isAH;
+  // the real shop: drivers come later; admin pages only after the admin login
+  if(LIVE&&(isADr||isDr)){location.replace(isDr?"#home":"#admin/orders");return}
+  const gate=adm&&(LIVE?!admWho:livePending());
+  if(gate)isM=isMP=isAO=isAD=isADr=isAH=false;
+  $("vAdmL").hidden=!gate;if(gate)drawAdmL();$("aTop").classList.toggle("gate",gate);$("admOut").hidden=!(LIVE&&admWho);
   document.body.classList.toggle("is-admin",adm);$("aTop").hidden=!adm;$("admNote").hidden=!adm;$("vAdmP").hidden=!isMP;if(isMP){pDel=null;drawAP()}
-  $("vAdmO").hidden=!isAO;if(isAO)drawAO();$("vAdmD").hidden=!isAD;if(isAD){if(!dvDirty){dvA=clone(areas);dvS=clone(slots);$("dvMsg").textContent=""}drawDV()}
+  $("vAdmO").hidden=!isAO;if(isAO){aoCx=null;drawAO();if(LIVE&&admO)loadAdmO()}$("vAdmD").hidden=!isAD;if(isAD){if(!dvDirty){dvA=clone(areas);dvS=clone(slots);$("dvMsg").textContent=""}drawDV()}
   $("vAdmDr").hidden=!isADr;if(isADr)drawADr();$("vAdmH").hidden=!isAH;if(isAH)drawAH();
   document.body.classList.toggle("is-driver",isDr);$("dTop").hidden=!isDr;$("vDrv").hidden=!isDr;if(isDr){dHtml="";drawDrv(h.slice(7))}
-  $("vOrd").hidden=!isO;if(isO)drawOrd();aoBadge();
+  $("vOrd").hidden=!isO;if(isO){drawOrd();if(LIVE&&mineO)loadMine()}aoBadge();
   document.querySelectorAll("[data-av]").forEach(a=>a.toggleAttribute("aria-current",adm&&h==="admin/"+a.dataset.av));
   if(dlg.open)dlg.close();
   if(h==="offers"){st.offers=true;st.cat="all"}
@@ -60,16 +65,41 @@ $("coForm").addEventListener("submit",e=>{
   const d=fee();const day=DAYS.find(x=>x.v===document.querySelector("[name=day]:checked").value);const sl=slots[document.querySelector("[name=slot]:checked").value];const ar=areas[$("cArea").value];
   const card=document.querySelector("[name=pay]:checked").value==="card";
   const sel=addrs.find(a=>a.id===coSel);
-  if(!sel&&$("cSave").checked&&addrs.length<MAXA){const id=Date.now();addrs.push({id,lbl:addrs.some(a=>a.lbl==="Home")?"Other":"Home",addr:$("cAddr").value.trim(),area:+$("cArea").value,note:$("cNote").value.trim(),def:!addrs.length});store(aKey(),addrs);coSel=id}
+  const saveAddr=()=>{if(!sel&&$("cSave").checked&&addrs.length<MAXA){const id=Date.now();addrs.push({id,lbl:addrs.some(a=>a.lbl==="Home")?"Other":"Home",addr:$("cAddr").value.trim(),area:+$("cArea").value,note:$("cNote").value.trim(),def:!addrs.length});store(aKey(),addrs);coSel=id}};
+  if(LIVE){coSend(day,sl,ar,n,saveAddr);return}
+  saveAddr();
   const o={no:"SN"+String(Date.now()).slice(-6),date:Date.now(),name:$("cName").value.trim(),phone:$("cPhone").value.trim(),
     items:Object.entries(cart).map(([id,q])=>{const p=byId(id);return p?[p.id,p.name,p.size,q,p.price]:null}).filter(Boolean),
     sub:t,fee:d,total:t+d,area:ar.name,addr:$("cAddr").value.trim(),note:$("cNote").value.trim(),day:day.v,slot:sl.name+" "+sl.time,
     pay:card?"Card (PayHere)":"Cash on delivery",status:0,hist:[[0,Date.now()]]};
   orders.unshift(o);saveO();lastOrder=o;
   $("dLead").textContent="We sent your order details to "+o.phone+" on WhatsApp (demo). You can follow your order in My orders.";
-  $("dInfo").innerHTML=[["Order number",o.no],["Items",n+""],["Delivery",fmtDay(o.day)+", "+esc(o.slot)],["Address",esc(o.addr)+", "+esc(o.area)],["Payment",o.pay],["Total",rs(o.total)]].map(([a,b])=>`<div><span>${a}</span><b>${b}</b></div>`).join("");
-  $("coMsg").textContent="";cart={};drawCart();location.hash="done";
+  coDone(o,n);
 });
+// the order is placed: show the "thank you" page and empty the pack
+const coDone=(o,n)=>{
+  $("dInfo").innerHTML=[["Order number",esc(o.no)],["Items",n+""],["Delivery",fmtDay(o.day)+", "+esc(o.slot)],["Address",esc(o.addr)+", "+esc(o.area)],["Payment",esc(o.pay)],["Total",rs(o.total)]].map(([a,b])=>`<div><span>${a}</span><b>${b}</b></div>`).join("");
+  $("coMsg").textContent="";cart={};drawCart();location.hash="done";
+};
+// the real shop: the server checks the prices and saves the order
+let coBusy=false;
+const coSend=async(day,sl,ar,n,saveAddr)=>{
+  if(coBusy)return;coBusy=true;
+  const b=$("placeBtn"),was=b.textContent,m=$("coMsg");b.disabled=true;b.textContent="Sending your order…";m.textContent="";m.classList.remove("ok");
+  const j=await sapi("/order",{items:Object.entries(cart).map(([id,q])=>[+id,q]),name:$("cName").value.trim(),addr:$("cAddr").value.trim(),note:$("cNote").value.trim(),
+    area:ar.name,day:day.v,slot:sl.name+" "+sl.time,pay:"Cash on delivery"});
+  coBusy=false;b.disabled=false;b.textContent=was;
+  if(j.ok){
+    saveAddr();lastOrder=j.order;if(mineO)mineO.unshift(j.order);
+    $("dLead").textContent="We got your order. You can follow it in My orders.";
+    coDone(j.order,n);return;
+  }
+  if(j.restart){await Auth.out();lgNext="checkout";toast("Please log in again.");location.hash="login";return}
+  m.textContent=j.err;
+  const fe={name:"cName",addr:"cAddr",note:"cNote",area:"cArea"}[j.field];
+  if(fe){$(fe).closest(".f")?.classList.add("bad");$(fe).focus()}
+  if(j.reload)liveLoad().then(()=>{if(!$("vCo").hidden)drawCo()});
+};
 $("offerBtn").addEventListener("click",()=>{st.offers=!st.offers;$("offerBtn").setAttribute("aria-pressed",st.offers);drawGrid()});
 $("sort").addEventListener("change",e=>{st.sort=e.target.value;drawGrid()});
 $("q").addEventListener("input",e=>{st.q=e.target.value.trim().toLowerCase();if(st.q&&location.hash!=="#products"){st.cat="all";location.hash="products"}else drawGrid()});
@@ -99,4 +129,4 @@ addEventListener("scroll",()=>{
 },{passive:true});
 hdr.addEventListener("focusin",()=>document.body.classList.remove("sdown"));
 
-lgApply();drawHP();drawSite();drawTh();view();drawCart();
+liveStart();lgApply();drawHP();drawSite();drawTh();view();drawCart();

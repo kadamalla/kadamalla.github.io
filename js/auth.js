@@ -125,6 +125,7 @@ const Auth=(()=>{
   // Google's sign-in script (server mode only). Google draws its own button;
   // when the customer picks an account, gGot gets the sign-in token.
   let gLoad=null,gCb=null;
+  let gHook=null;           // admin login: gets the Google token instead of gGot
   let gOn=false,gName="";   // came from "Continue with Google" and still needs the number
   const gPrep=()=>{
     if(!srvGoogle)return Promise.resolve(false);
@@ -133,7 +134,7 @@ const Auth=(()=>{
       let over=false;
       const start=()=>{
         if(over)return;over=true;clearTimeout(slow);
-        try{google.accounts.id.initialize({client_id:srvGoogle,callback:gGot,ux_mode:"popup",auto_select:false,cancel_on_tap_outside:true});ok(true)}
+        try{google.accounts.id.initialize({client_id:srvGoogle,callback:res=>gHook?gHook(res):gGot(res),ux_mode:"popup",auto_select:false,cancel_on_tap_outside:true});ok(true)}
         catch(e){console.error(e);gLoad=null;ok(false)}
       };
       const stop=()=>{if(over)return;over=true;clearTimeout(slow);gLoad=null;ok(false)};
@@ -292,12 +293,22 @@ const Auth=(()=>{
     // "Continue with Google" (server mode): draws Google's button in el.
     // cb gets {busy:true} while the server checks, then the answer (see gAnswer).
     async googleButton(el,cb){
-      gCb=cb;
+      gCb=cb;gHook=null;
       if(!srv()||!srvGoogle||!(await gPrep()))return false;
       if(!el.firstChild){
         const w=Math.max(200,Math.min(400,Math.round(el.clientWidth||320)));
         google.accounts.id.renderButton(el,{type:"standard",theme:"outline",size:"large",text:"continue_with",shape:"rectangular",logo_alignment:"center",width:w});
       }
+      return true;
+    },
+    // shop admin login (server mode): Google's "Sign in" button in el.
+    // cb gets Google's sign-in token; live.js sends it to /api/admin/login.
+    async adminButton(el,cb){
+      gHook=res=>cb(String(res&&res.credential||""));
+      if(!srv()||!srvGoogle||!(await gPrep()))return false;
+      el.innerHTML="";
+      const w=Math.max(200,Math.min(400,Math.round(el.clientWidth||320)));
+      google.accounts.id.renderButton(el,{type:"standard",theme:"outline",size:"large",text:"signin_with",shape:"rectangular",logo_alignment:"center",width:w});
       return true;
     },
     // the demo's own "Continue with Google" button (no Google, nothing is sent)

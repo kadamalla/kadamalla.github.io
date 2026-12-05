@@ -1,4 +1,4 @@
-/* 2/11  js/shop.js
+/* 2/12  js/shop.js
    Product list, cart, "My pack" and checkout (delivery areas, days, time slots).
    All js files share the same names, so keep the order in index.html. */
 

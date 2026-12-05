@@ -1,6 +1,7 @@
-/* 10/11  js/admin-home.js
+/* 10/12  js/admin-home.js
    Admin: home page (#admin/home). Big green box (hero)
    text and photo, and the free delivery amount.
+   Demo site: saved in this browser. Real shop (LIVE): saved on the shop server.
    All js files share the same names, so keep the order in index.html. */
 
 let ahD=clone(site),ahDirty=false;
@@ -46,13 +47,26 @@ $("ahPicRm").addEventListener("click",()=>{ahD.heroImg="";drawAHPic();ahEdit();a
 
 $("ahUndo").addEventListener("click",()=>{ahDirty=false;drawAH();ahMsg("Changes undone.")});
 
-$("ahSave").addEventListener("click",()=>{
+let ahBusy=false;
+$("ahSave").addEventListener("click",async()=>{
+  if(ahBusy)return;
   const h=$("ahH"),fr=$("ahFree"),fv=Number(fr.value);let bad=null;
   h.closest(".f").classList.toggle("bad",!h.value.trim());if(!h.value.trim())bad=h;
   const fOk=fr.value.trim()!==""&&Number.isInteger(fv)&&fv>=0&&fv<=1e6;
   fr.closest(".f").classList.toggle("bad",!fOk);if(!fOk&&!bad)bad=fr;
   if(bad){ahMsg("Please fix the fields marked in red.");bad.focus();return}
   const next={heroH:ahD.heroH.trim(),heroP:ahD.heroP.trim(),heroImg:ahD.heroImg||"",freeOver:fv};
+  if(LIVE){
+    ahBusy=true;$("ahSave").disabled=true;ahMsg("Saving…");
+    const j=await sapi("/admin/site",{site:next});ahBusy=false;$("ahSave").disabled=false;
+    if(j.ok){site=Object.assign({},SITE_DEF,j.site);ahD=clone(site);ahDirty=false;drawAH();drawSite();if(!$("vCo").hidden)drawCo();
+      ahMsg("Saved. The shop home page is updated.",true);toast("Home page saved ✓");return}
+    if(admFail(j))return;
+    ahMsg(j.err);
+    const el={heroH:h,freeOver:fr,heroP:$("ahP"),heroImg:$("ahPic")}[j.field];
+    if(el){if(el!==$("ahPic"))el.closest(".f")?.classList.add("bad");el.focus()}
+    return;
+  }
   try{localStorage.setItem("site",JSON.stringify(next))}
   catch(err){ahMsg("Not enough space to save this photo. Try a smaller photo, or remove it.");return}
   site=next;ahD=clone(site);ahDirty=false;

@@ -56,3 +56,48 @@ CREATE TABLE IF NOT EXISTS google_links (
   created INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS google_links_phone ON google_links (phone);
+
+-- ---------- the shop (server/src/shop.js) ----------
+
+-- products (the first 21 come from src/seed.js the first time the server runs)
+CREATE TABLE IF NOT EXISTS products (
+  id      INTEGER PRIMARY KEY,
+  name    TEXT NOT NULL,
+  size    TEXT NOT NULL DEFAULT '',     -- "1 kg"
+  cat     TEXT NOT NULL,                -- category key, see CATS in js/data.js
+  price   INTEGER NOT NULL,             -- Rs
+  old     INTEGER NOT NULL DEFAULT 0,   -- old price, shown crossed out when higher
+  shape   TEXT NOT NULL DEFAULT 'bag',  -- drawing when there is no photo
+  pop     INTEGER NOT NULL DEFAULT 5,   -- popularity (sort order)
+  descr   TEXT NOT NULL DEFAULT '',
+  out     INTEGER NOT NULL DEFAULT 0,   -- 1 = out of stock
+  fav     INTEGER NOT NULL DEFAULT 0,   -- 1 = admin favorite
+  isnew   INTEGER NOT NULL DEFAULT 0,   -- 1 = added by the admin ("New")
+  pic     INTEGER NOT NULL DEFAULT 0,   -- photo version (0 = no photo)
+  changed INTEGER NOT NULL DEFAULT 0    -- when the price was last changed (ms)
+);
+
+-- shop settings as JSON: packs, site (home page), areas, slots
+CREATE TABLE IF NOT EXISTS kv (k TEXT PRIMARY KEY, v TEXT NOT NULL);
+
+-- photos (data: URL), served by GET /api/pic/<key>
+CREATE TABLE IF NOT EXISTS pics (k TEXT PRIMARY KEY, data TEXT NOT NULL, v INTEGER NOT NULL);
+
+-- orders (prices are worked out on the server)
+CREATE TABLE IF NOT EXISTS orders (
+  no      TEXT PRIMARY KEY,             -- "KD123456"
+  phone   TEXT NOT NULL,                -- "0771234567"
+  created INTEGER NOT NULL,             -- ms
+  status  INTEGER NOT NULL DEFAULT 0,   -- 0 Placed, 1 Packing, 2 On the way, 3 Delivered, 4 Cancelled
+  data    TEXT NOT NULL                 -- the whole order as JSON
+);
+CREATE INDEX IF NOT EXISTS orders_phone ON orders (phone, created);
+CREATE INDEX IF NOT EXISTS orders_created ON orders (created);
+
+-- shop admin logins (Google accounts listed in the ADMIN_EMAILS secret)
+CREATE TABLE IF NOT EXISTS admin_sessions (
+  token   TEXT PRIMARY KEY,             -- hash of the cookie
+  email   TEXT NOT NULL,
+  exp     INTEGER NOT NULL,
+  created INTEGER NOT NULL
+);

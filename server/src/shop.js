@@ -1,0 +1,431 @@
+/* server/src/shop.js
+   The shop: products, ready packs, home page, delivery areas and times, photos,
+   orders, and the shop admin (owner) pages.
+
+   Customer and shop page:
+     GET  /api/shop              products and settings      -> {ok, products, packs, site, areas, slots}
+     GET  /api/pic/<key>?v=..    a photo (product, pack, home page)
+     POST /api/order             {items:[[id,qty]], area, addr, note, day, slot, name, pay}
+                                 -> {ok, order}   (logged in only; prices come from the database)
+     GET  /api/orders/mine       -> {ok, orders}  (logged in only)
+
+   Shop admin (only Google accounts in the ADMIN_EMAILS secret):
+     GET  /api/admin/me          -> {ok, admin: email|null, google}
+     POST /api/admin/login       {credential} (Google) -> {ok, admin} + admin cookie
+     POST /api/admin/logout
+     POST /api/admin/product     {id?, name, size, cat, price, desc, out, fav, img?} -> {ok, product}
+     POST /api/admin/product/delete {id}
+     POST /api/admin/packs       {packs}
+     POST /api/admin/site        {site}
+     POST /api/admin/delivery    {areas, slots}
+     GET  /api/admin/orders      -> {ok, orders}  (newest 300)
+     POST /api/admin/order/status {no, from, status}  0 Placed, 1 Packing, 2 On the way,
+                                                      3 Delivered, 4 Cancelled
+
+   Photos are made small in the browser and kept in the database (table pics). */
+
+import { checkGoogleToken } from "./google.js";
+import { now, key, fmt, json, fail, sha256, randomToken, googleId, readHexCookie } from "./util.js";
+import { CATS, SHAPES, PRODUCTS, PACKS, SITE, AREAS, SLOTS } from "./seed.js";
+
+// same numbers as the shop pages (js/data.js, js/home.js)
+const MIN = 5000, MAXQ = 99, MAXP = 6, MAX_SLOTS = 6, MAX_AREAS = 30;
+const MAX_ITEMS = 60;                     // different products in one order
+const ORDERS_PER_DAY = 20;                // per customer
+const PAY = "Cash on delivery";
+const ADM_COOKIE = "kd_adm", ADM_LIFE = 7 * 86400;
+const PIC_MAX = 1500000;                  // characters of one photo (about 1.1 MB)
+const PIC_RE = /^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/]+=*)$/;
+const PIC_KEY = /^(p-\d{1,15}|k-\d{1,15}|hero)$/;
+const SH = { hal: "sack", oil: "bottle", tea: "box", noodles: "box", biscuits: "box" };
+
+// ---------- the first products and settings (once) ----------
+let seeded = null;
+function ensureShop(db) {
+  if (!seeded) seeded = (async () => {
+    if (await db.prepare("SELECT v FROM kv WHERE k = 'seeded'").first()) return;
+    const t = Date.now();
+    await db.batch([
+      ...PRODUCTS.map(([id, name, size, cat, price, old, shape, pop, descr]) => db.prepare(
+        "INSERT OR IGNORE INTO products (id, name, size, cat, price, old, shape, pop, descr) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)"
+      ).bind(id, name, size, cat, price, old, shape, pop, descr)),
+      ...[["packs", PACKS], ["site", SITE], ["areas", AREAS], ["slots", SLOTS], ["seeded", t]].map(([k, v]) =>
+        db.prepare("INSERT OR IGNORE INTO kv (k, v) VALUES (?, ?)").bind(k, JSON.stringify(v)))
+    ]);
+  })().catch(e => { seeded = null; throw e; });
+  return seeded;
+}
+
+const getKv = async (db, k, d) => {
+  const r = await db.prepare("SELECT v FROM kv WHERE k = ?").bind(k).first();
+  try { return r ? JSON.parse(r.v) : d; } catch (e) { return d; }
+};
+const putKv = (db, k, v) => db.prepare("INSERT INTO kv (k, v) VALUES (?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v").bind(k, JSON.stringify(v));
+
+// ---------- text ----------
+// admin text is shown on the shop pages, so no < > " ` & in it
+const clean = (v, max) => {
+  const s = String(v ?? "").replace(/[\u0000-\u001f\u007f<>"`&]/g, " ").replace(/\s+/g, " ").trim();
+  return s.length <= max ? s : null;
+};
+// customer text (address, note): keep & and quotes, drop < >
+const cleanC = (v, max) => {
+  const s = String(v ?? "").replace(/[\u0000-\u0009\u000b-\u001f\u007f<>]/g, " ").replace(/[ \t]+/g, " ").replace(/\n{3,}/g, "\n\n").trim();
+  return s.length <= max ? s : null;
+};
+const int = (v, lo, hi) => { const n = Number(v); return Number.isInteger(n) && n >= lo && n <= hi ? n : null; };
+
+// ---------- photos ----------
+const picUrl = (k, v) => v ? `/api/pic/${k}?v=${v}` : "";
+const isPic = v => typeof v === "string" && v.length <= PIC_MAX && PIC_RE.test(v);
+const putPic = (db, k, data, v) => db.prepare(
+  "INSERT INTO pics (k, data, v) VALUES (?, ?, ?) ON CONFLICT(k) DO UPDATE SET data = excluded.data, v = excluded.v"
+).bind(k, data, v);
+
+async function servePic(env, url) {
+  const k = url.pathname.slice("/api/pic/".length);
+  if (!PIC_KEY.test(k)) return fail("Not found.", 404);
+  const row = await env.DB.prepare("SELECT data, v FROM pics WHERE k = ?").bind(k).first();
+  const m = row && PIC_RE.exec(row.data);
+  if (!m) return fail("Not found.", 404);
+  const bin = atob(m[2]), bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  const fresh = url.searchParams.get("v") === String(row.v);
+  return new Response(bytes, { headers: {
+    "content-type": "image/" + m[1],
+    "cache-control": fresh ? "public, max-age=31536000, immutable" : "no-cache",
+    "x-content-type-options": "nosniff"
+  } });
+}
+
+// ---------- products ----------
+const prodOut = p => ({
+  id: p.id, name: p.name, size: p.size, cat: p.cat, price: p.price,
+  old: p.old > p.price ? p.old : 0, old0: p.old, shape: p.shape, pop: p.pop, desc: p.descr,
+  out: !!p.out, fav: !!p.fav, isnew: !!p.isnew, img: picUrl("p-" + p.id, p.pic), changed: p.changed || 0
+});
+const allProducts = async db => (await db.prepare("SELECT * FROM products ORDER BY id").all()).results;
+
+async function shopData(db) {
+  const [products, packs, site, areas, slots] = await Promise.all([
+    allProducts(db), getKv(db, "packs", []), getKv(db, "site", SITE), getKv(db, "areas", AREAS), getKv(db, "slots", SLOTS)
+  ]);
+  return { ok: true, products: products.map(prodOut), packs, site: { ...SITE, ...site }, areas, slots };
+}
+
+// ---------- Sri Lanka dates (UTC + 5:30) ----------
+const slDay = (ms, add) => new Date(ms + 5.5 * 3600000 + add * 86400000).toISOString().slice(0, 10);
+const okDays = lead => {
+  const t = Date.now(), set = new Set();
+  // also the date 10 minutes ago, for an order started just before midnight
+  for (const ms of [t, t - 600000]) for (let i = lead; i <= 3; i++) set.add(slDay(ms, i));
+  return set;
+};
+
+// ---------- orders ----------
+const newOrderNo = () => {
+  const a = new Uint32Array(1); crypto.getRandomValues(a);
+  return "KD" + String(a[0] % 1000000).padStart(6, "0");
+};
+const orderOut = r => { try { const o = JSON.parse(r.data); o.status = r.status; return o; } catch (e) { return null; } };
+
+async function placeOrder(env, me, body) {
+  const db = env.DB;
+  const name = clean(body.name, 60), addr = cleanC(body.addr, 300), note = cleanC(body.note || "", 300);
+  if (!name || name.length < 2) return fail("Enter your name.", 400, { field: "name" });
+  if (!addr || addr.length < 5) return fail("Enter your full address.", 400, { field: "addr" });
+  if (note === null) return fail("Please use a shorter note (300 letters).", 400, { field: "note" });
+  if (body.pay !== PAY) return fail("Only cash on delivery is ready now.", 400, { field: "pay" });
+
+  // items: [[id, qty], ...] (the same product twice is added together)
+  if (!Array.isArray(body.items) || !body.items.length) return fail("Your pack is empty.");
+  const want = new Map();
+  for (const it of body.items) {
+    const id = Array.isArray(it) ? int(it[0], 1, 1e15) : null, q = Array.isArray(it) ? int(it[1], 1, MAXQ) : null;
+    if (id === null || q === null) return fail("Please check the quantities in your pack.");
+    want.set(id, Math.min(MAXQ, (want.get(id) || 0) + q));
+  }
+  if (want.size > MAX_ITEMS) return fail("Too many different products in one order.");
+
+  const byId = new Map((await allProducts(db)).map(p => [p.id, p]));
+  const items = [];
+  let sub = 0;
+  for (const [id, q] of want) {
+    const p = byId.get(id);
+    if (!p) return fail("A product in your pack is no longer sold. Please check your pack.", 409, { reload: true });
+    if (p.out) return fail(`Sorry, ${p.name} is out of stock. Please remove it from your pack.`, 409, { reload: true });
+    items.push([p.id, p.name, p.size, q, p.price]);
+    sub += q * p.price;
+  }
+  if (sub < MIN) return fail(`The minimum order is Rs ${MIN.toLocaleString("en-US")}.`);
+
+  const [areas, slots, site] = await Promise.all([getKv(db, "areas", AREAS), getKv(db, "slots", SLOTS), getKv(db, "site", SITE)]);
+  const area = areas.find(a => a.on && a.name === body.area);
+  if (!area) return fail("Please choose your area again.", 400, { field: "area", reload: true });
+  const slot = slots.find(s => s.on && (s.name + " " + s.time === body.slot || s.name === body.slot));
+  if (!slot) return fail("Please choose a delivery time again.", 400, { field: "slot", reload: true });
+  if (!okDays(int(area.days, 1, 3) || 1).has(String(body.day))) return fail("Please choose the delivery day again.", 400, { field: "day" });
+
+  const free = int(site.freeOver, 0, 1e6) || 0;
+  const fee = free > 0 && sub >= free ? 0 : area.fee;
+
+  const ms = Date.now();
+  const recent = await db.prepare("SELECT COUNT(*) AS n FROM orders WHERE phone = ? AND created > ?").bind(me.key, ms - 86400000).first();
+  if (recent.n >= ORDERS_PER_DAY) return fail("Too many orders today. Please call the shop.", 429);
+
+  const o = {
+    no: "", date: ms, name, phone: fmt(me.key), items, sub, fee, total: sub + fee,
+    area: area.name, addr, note, day: String(body.day), slot: slot.name + " " + slot.time,
+    pay: PAY, status: 0, hist: [[0, ms]]
+  };
+  for (let i = 0; i < 8; i++) {
+    o.no = newOrderNo();
+    const r = await db.prepare("INSERT OR IGNORE INTO orders (no, phone, created, status, data) VALUES (?, ?, ?, 0, ?)")
+      .bind(o.no, me.key, ms, JSON.stringify(o)).run();
+    if (r.meta.changes) return json({ ok: true, order: o });
+  }
+  return fail("Something went wrong. Please try again.", 500);
+}
+
+// ---------- shop admin ----------
+const adminList = env => String(env.ADMIN_EMAILS || "").toLowerCase().split(/[\s,;]+/).filter(Boolean);
+const admCookie = (v, age) => `${ADM_COOKIE}=${v}; Path=/api/; Max-Age=${age}; HttpOnly; Secure; SameSite=Strict`;
+
+// the admin's email, or null. The email must still be in ADMIN_EMAILS (remove it there to lock someone out).
+async function currentAdmin(req, env) {
+  const token = readHexCookie(req, ADM_COOKIE);
+  if (!token) return null;
+  const row = await env.DB.prepare("SELECT email, exp FROM admin_sessions WHERE token = ?").bind(await sha256(token)).first();
+  if (!row || row.exp < now() || !adminList(env).includes(row.email)) return null;
+  return row.email;
+}
+
+async function adminLogin(env, body) {
+  if (!googleId(env)) return fail("Google login is not ready yet.");
+  if (!adminList(env).length) return fail("The admin is not set up yet (ADMIN_EMAILS).", 500);
+  const g = await checkGoogleToken(env, String(body.credential || ""));
+  if (!g) return fail("We couldn't log you in with Google. Please try again.");
+  if (!g.emailOk || !adminList(env).includes(g.email)) return fail("This Google account is not a shop admin.", 403);
+  const db = env.DB, t = now(), token = randomToken();
+  await db.batch([
+    db.prepare("DELETE FROM admin_sessions WHERE exp < ?").bind(t),
+    db.prepare("INSERT INTO admin_sessions (token, email, exp, created) VALUES (?, ?, ?, ?)").bind(await sha256(token), g.email, t + ADM_LIFE, t)
+  ]);
+  return json({ ok: true, admin: g.email }, 200, { "set-cookie": admCookie(token, ADM_LIFE) });
+}
+
+async function adminLogout(req, env) {
+  const token = readHexCookie(req, ADM_COOKIE);
+  if (token) await env.DB.prepare("DELETE FROM admin_sessions WHERE token = ?").bind(await sha256(token)).run();
+  return json({ ok: true }, 200, { "set-cookie": admCookie("", 0) });
+}
+
+// add a product (no id) or change one (only the fields sent)
+async function saveProduct(env, b) {
+  const db = env.DB, isNew = b.id === undefined || b.id === null;
+  let p;
+  if (isNew) p = { name: "", size: "", cat: "", price: 0, old: 0, shape: "", pop: 5, descr: "", out: 0, fav: 0, isnew: 1, pic: 0, changed: 0 };
+  else {
+    const id = int(b.id, 1, 1e15);
+    p = id && await db.prepare("SELECT * FROM products WHERE id = ?").bind(id).first();
+    if (!p) return fail("This product is not in the list any more.", 404, { reload: true });
+  }
+  const bad = f => fail("Please check: " + f, 400, { field: f });
+  if (isNew || "name" in b) { const v = clean(b.name, 60); if (!v || v.length < 2) return bad("name"); p.name = v; }
+  if (isNew || "size" in b) { const v = clean(b.size, 30); if (!v) return bad("size"); p.size = v; }
+  if (isNew || "cat" in b) { if (!CATS.includes(b.cat)) return bad("cat"); p.cat = b.cat; }
+  if (isNew || "price" in b) {
+    const v = int(b.price, 1, 1e6); if (v === null) return bad("price");
+    if (v !== p.price) { p.price = v; p.changed = Date.now(); }
+  }
+  if ("old" in b) { const v = int(b.old, 0, 1e6); if (v === null) return bad("old"); p.old = v; }
+  if ("desc" in b) { const v = clean(b.desc, 300); if (v === null) return bad("desc"); p.descr = v; }
+  if ("shape" in b) { if (!SHAPES.includes(b.shape)) return bad("shape"); p.shape = b.shape; }
+  if ("out" in b) p.out = b.out ? 1 : 0;
+  if ("fav" in b) p.fav = b.fav ? 1 : 0;
+  if (isNew) {
+    p.shape = SHAPES.includes(b.shape) ? b.shape : SH[p.cat] || "bag";
+    p.changed = 0;
+    const same = await db.prepare("SELECT id FROM products WHERE lower(name) = lower(?) AND lower(size) = lower(?)").bind(p.name, p.size).first();
+    if (same) return fail("This product is already in the list.", 409, { field: "name" });
+  }
+  let pic = null;
+  if ("img" in b) {
+    if (b.img === "") pic = "";
+    else if (isPic(b.img)) pic = b.img;
+    else return fail("This photo could not be saved. Please try another photo.", 400, { field: "img" });
+  }
+
+  if (isNew) {
+    const r = await db.prepare(
+      "INSERT INTO products (id, name, size, cat, price, old, shape, pop, descr, out, fav, isnew, pic, changed) " +
+      "VALUES ((SELECT MAX(IFNULL(MAX(id), 0), 999) + 1 FROM products), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 0, 0) RETURNING id"
+    ).bind(p.name, p.size, p.cat, p.price, p.old, p.shape, p.pop, p.descr, p.out, p.fav).first();
+    p.id = r.id;
+  }
+  const steps = [];
+  if (pic === "") { p.pic = 0; steps.push(env.DB.prepare("DELETE FROM pics WHERE k = ?").bind("p-" + p.id)); }
+  else if (pic) { p.pic = Date.now(); steps.push(putPic(db, "p-" + p.id, pic, p.pic)); }
+  steps.push(db.prepare(
+    "UPDATE products SET name = ?, size = ?, cat = ?, price = ?, old = ?, shape = ?, descr = ?, out = ?, fav = ?, pic = ?, changed = ? WHERE id = ?"
+  ).bind(p.name, p.size, p.cat, p.price, p.old, p.shape, p.descr, p.out, p.fav, p.pic, p.changed, p.id));
+  await db.batch(steps);
+  return json({ ok: true, product: prodOut(p) });
+}
+
+async function deleteProduct(env, b) {
+  const id = int(b.id, 1, 1e15), db = env.DB;
+  if (id === null) return fail("Not found.", 404);
+  await db.batch([
+    db.prepare("DELETE FROM products WHERE id = ?").bind(id),
+    db.prepare("DELETE FROM pics WHERE k = ?").bind("p-" + id)
+  ]);
+  return json({ ok: true });
+}
+
+// a photo field of a pack or the home page: the same photo (its /api/pic url), a new photo, or "" (none)
+async function picField(db, k, v, steps) {
+  if (v === "" || v === undefined || v === null) { steps.push(db.prepare("DELETE FROM pics WHERE k = ?").bind(k)); return ""; }
+  if (isPic(v)) { const ver = Date.now(); steps.push(putPic(db, k, v, ver)); return picUrl(k, ver); }
+  const m = typeof v === "string" && v.match(/^\/api\/pic\/([a-z0-9-]+)\?v=(\d{1,15})$/);
+  if (m && m[1] === k) {
+    const row = await db.prepare("SELECT v FROM pics WHERE k = ?").bind(k).first();
+    if (row) return picUrl(k, row.v);
+    return "";
+  }
+  return false;
+}
+
+async function savePacks(env, b) {
+  const db = env.DB, list = b.packs;
+  if (!Array.isArray(list) || list.length > MAXP) return fail(`You can have up to ${MAXP} packs.`);
+  const ids = new Set((await db.prepare("SELECT id FROM products").all()).results.map(r => r.id));
+  const out = [], steps = [], seen = new Set();
+  for (const [i, pk] of list.entries()) {
+    const id = int(pk && pk.id, 1, 1e15), name = clean(pk && pk.name, 60), desc = clean(pk && pk.desc, 200);
+    if (id === null || seen.has(id)) return fail("Please check the packs.", 400, { pack: i });
+    seen.add(id);
+    if (!name) return fail("Each pack needs a name.", 400, { pack: i, field: "name" });
+    if (desc === null) return fail("Please use a shorter pack text.", 400, { pack: i, field: "desc" });
+    if (!Array.isArray(pk.items) || !pk.items.length || pk.items.length > 40) return fail("Each pack needs at least one product.", 400, { pack: i });
+    const items = [];
+    for (const it of pk.items) {
+      const pid = Array.isArray(it) ? int(it[0], 1, 1e15) : null, q = Array.isArray(it) ? int(it[1], 1, MAXQ) : null;
+      if (pid === null || q === null || !ids.has(pid)) return fail("A product in a pack is not in the list any more.", 400, { pack: i, reload: true });
+      if (!items.some(x => x[0] === pid)) items.push([pid, q]);
+    }
+    const img = await picField(db, "k-" + id, pk.img, steps);
+    if (img === false) return fail("This photo could not be saved. Please try another photo.", 400, { pack: i, field: "img" });
+    out.push({ id, name, desc, items, img });
+  }
+  // photos of packs that were removed
+  const old = await getKv(db, "packs", []);
+  for (const pk of old) if (!seen.has(pk.id)) steps.push(db.prepare("DELETE FROM pics WHERE k = ?").bind("k-" + pk.id));
+  steps.push(putKv(db, "packs", out));
+  await db.batch(steps);
+  return json({ ok: true, packs: out });
+}
+
+async function saveSite(env, b) {
+  const db = env.DB, s = b.site || {}, steps = [];
+  const heroH = clean(s.heroH, 120), heroP = clean(s.heroP || "", 300), freeOver = int(s.freeOver, 0, 1e6);
+  if (!heroH) return fail("Enter the big title.", 400, { field: "heroH" });
+  if (heroP === null) return fail("Please use a shorter text.", 400, { field: "heroP" });
+  if (freeOver === null) return fail("Free delivery amount: 0 to 1,000,000.", 400, { field: "freeOver" });
+  const heroImg = await picField(db, "hero", s.heroImg, steps);
+  if (heroImg === false) return fail("This photo could not be saved. Please try another photo.", 400, { field: "heroImg" });
+  const site = { heroH, heroP, heroImg, freeOver };
+  steps.push(putKv(db, "site", site));
+  await db.batch(steps);
+  return json({ ok: true, site });
+}
+
+async function saveDelivery(env, b) {
+  const A = b.areas, S = b.slots;
+  if (!Array.isArray(A) || !A.length || A.length > MAX_AREAS) return fail("Please check the delivery areas.");
+  if (!Array.isArray(S) || !S.length || S.length > MAX_SLOTS) return fail(`You can have up to ${MAX_SLOTS} time slots.`);
+  const areas = [], slots = [];
+  for (const [i, a] of A.entries()) {
+    const name = clean(a && a.name, 40), fee = int(a && a.fee, 0, 1e5), days = int(a && a.days, 1, 3);
+    if (!name || fee === null || days === null) return fail("Please check the delivery areas.", 400, { area: i });
+    if (areas.some(x => x.name === name)) return fail("Two areas have the same name.", 400, { area: i });
+    areas.push({ name, fee, days, on: !!a.on });
+  }
+  for (const [i, s] of S.entries()) {
+    const name = clean(s && s.name, 40), time = clean(s && s.time, 30);
+    if (!name || !time) return fail("Please check the time slots.", 400, { slot: i });
+    if (slots.some(x => x.name === name)) return fail("Two time slots have the same name.", 400, { slot: i });
+    slots.push({ name, time, on: !!s.on });
+  }
+  if (!areas.some(x => x.on) || !slots.some(x => x.on)) return fail("Keep at least one area and one time slot On, so customers can order.");
+  await env.DB.batch([putKv(env.DB, "areas", areas), putKv(env.DB, "slots", slots)]);
+  return json({ ok: true, areas, slots });
+}
+
+async function setStatus(env, b) {
+  const db = env.DB, no = String(b.no || ""), to = int(b.status, 0, 4), from = int(b.from, 0, 4);
+  if (!/^KD\d{6}$/.test(no) || to === null) return fail("Not found.", 404);
+  const row = await db.prepare("SELECT no, status, data FROM orders WHERE no = ?").bind(no).first();
+  const o = row && orderOut(row);
+  if (!o) return fail("This order was not found.", 404);
+  if (from !== null && from !== row.status) return fail("This order was changed on another phone. Showing the latest.", 409, { reload: true });
+  const ms = Date.now();
+  if (to === 4) { if (row.status !== 4) o.hist.push([4, ms]); }
+  else if (row.status === 4) o.hist = o.hist.filter(([x]) => x <= to);
+  else if (to > row.status) for (let s = row.status + 1; s <= to; s++) o.hist.push([s, ms]);
+  else o.hist = o.hist.filter(([x]) => x <= to);
+  o.status = to;
+  const r = await db.prepare("UPDATE orders SET status = ?, data = ? WHERE no = ? AND status = ?").bind(to, JSON.stringify(o), no, row.status).run();
+  if (!r.meta.changes) return fail("This order was changed on another phone. Showing the latest.", 409, { reload: true });
+  return json({ ok: true, order: o });
+}
+
+// ---------- routes ----------
+// GET requests. me() gives the logged-in customer or null.
+export async function shopGet(req, env, url, me) {
+  const p = url.pathname, db = env.DB;
+  if (p.startsWith("/api/pic/")) return servePic(env, url);
+  await ensureShop(db);
+  if (p === "/api/shop") return json(await shopData(db));
+  if (p === "/api/orders/mine") {
+    const u = await me();
+    if (!u) return fail("Please log in again.", 401, { restart: true });
+    const rows = (await db.prepare("SELECT no, status, data FROM orders WHERE phone = ? ORDER BY created DESC LIMIT 50").bind(u.key).all()).results;
+    return json({ ok: true, orders: rows.map(orderOut).filter(Boolean) });
+  }
+  if (p === "/api/admin/me") return json({ ok: true, admin: await currentAdmin(req, env), google: googleId(env) });
+  if (p === "/api/admin/orders") {
+    if (!await currentAdmin(req, env)) return fail("Please log in as the shop admin.", 401, { admin: true });
+    const rows = (await db.prepare("SELECT no, status, data FROM orders ORDER BY created DESC LIMIT 300").all()).results;
+    return json({ ok: true, orders: rows.map(orderOut).filter(Boolean) });
+  }
+  return null;
+}
+
+// POST requests (the body is already read)
+export async function shopPost(req, env, url, body, me) {
+  const p = url.pathname;
+  if (p === "/api/order") {
+    await ensureShop(env.DB);
+    const u = await me();
+    if (!u) return fail("Please log in again.", 401, { restart: true });
+    return placeOrder(env, u, body);
+  }
+  if (!p.startsWith("/api/admin/")) return null;
+  if (p === "/api/admin/login") return adminLogin(env, body);
+  if (p === "/api/admin/logout") return adminLogout(req, env);
+  if (!await currentAdmin(req, env)) return fail("Please log in as the shop admin.", 401, { admin: true });
+  await ensureShop(env.DB);
+  if (p === "/api/admin/product") return saveProduct(env, body);
+  if (p === "/api/admin/product/delete") return deleteProduct(env, body);
+  if (p === "/api/admin/packs") return savePacks(env, body);
+  if (p === "/api/admin/site") return saveSite(env, body);
+  if (p === "/api/admin/delivery") return saveDelivery(env, body);
+  if (p === "/api/admin/order/status") return setStatus(env, body);
+  return null;
+}
+
+// "Delete my account": the customer's orders lose the name, number and address
+export function forgetOrders(db, phone) {
+  return db.prepare("UPDATE orders SET phone = 'deleted', data = json_set(data, '$.name', 'Deleted', '$.phone', '', '$.addr', '', '$.note', '') WHERE phone = ?").bind(phone);
+}

@@ -71,6 +71,27 @@ Secrets → Add**:
 **Deploy** when it asks. (Keep this text the same forever: if it changes,
 all codes stop working and half-done Google or Facebook logins must start again.)
 
+### 1.5 The shop admin (who can open `#admin`)
+
+Only the Google accounts you name here can open the shop admin. Nobody
+else can, even with the link. The email is **not** kept in GitHub.
+
+Dashboard → **Workers & Pages → kadamalla → Settings → Variables and
+Secrets → Add**:
+
+| Type   | Name           | Value                                   |
+|--------|----------------|-----------------------------------------|
+| Secret | `ADMIN_EMAILS` | your Google email, e.g. `me@gmail.com`  |
+
+More than one admin: put a comma between them
+(`me@gmail.com, helper@gmail.com`). **Deploy** when it asks.
+
+Then open `https://kadamalla.<your-name>.workers.dev/#admin` and tap
+**Sign in with Google** with that account. To lock someone out, take
+their email out of the secret and Deploy again (they are out at once).
+
+Google login (Part 2) must be set up first.
+
 ---
 
 ## Part 2 – Google login (works without WhatsApp)
@@ -306,6 +327,8 @@ path is too long. Move the project to a short folder like `C:\kadamalla`.
 ```
 server/wrangler.toml       Cloudflare settings (database id, WhatsApp phone id, FB App ID, Google Client ID)
 server/src/index.js        The login server (/api/...)
+server/src/shop.js         The shop: products, packs, home page, delivery, orders, shop admin
+server/src/seed.js         The first products and settings (copied into the database once)
 server/src/whatsapp.js     Sends the code with the WhatsApp Cloud API
 server/src/facebook.js     Checks the Facebook login with Facebook
 server/src/google.js       Checks the Google login (Google's signature on it)
@@ -314,6 +337,7 @@ server/.dev.vars.example   Settings for testing on a PC
 .assetsignore              Files Cloudflare must not put online
 js/auth.js                 Login in the browser: uses the server, or the demo
 js/login.js                The login page
+js/live.js                 Gets the shop data and orders from the server (the demo site skips it)
 privacy.html               Privacy policy (Meta needs it)
 delete-data.html           How to delete your data (Meta needs it)
 ```
@@ -333,9 +357,19 @@ delete-data.html           How to delete your data (Meta needs it)
   was made for **our** Client ID and has not expired. A Google account is
   linked to one number, and only to a number that has no account yet.
 - Customers can delete their account themselves (Account → Delete my account).
+- Shop admin: only a verified Google email that is in `ADMIN_EMAILS`. The
+  server checks it on every admin action, not only on the login page.
+- Orders: the server works out the prices and the total itself (from the
+  database), so a changed page cannot make an order cheaper. Cash on delivery only.
+
+### On the server now
+
+Products (price, old price, stock, favorites, photos), ready packs, the
+home page, delivery areas, fees and time slots, and orders. The tables and
+the first products are made by themselves the first time the server runs.
 
 ### Still in the browser only (next steps)
 
-Orders, addresses, profile photos, products and the admin and driver pages
-still save in the browser (localStorage). Moving them to the D1 database
-(and photos to Cloudflare R2) is the next step.
+Saved addresses and profile photos. Drivers and the driver page come
+later (the Drivers tab is hidden on the real shop for now). Order updates
+to the customer: the admin taps **WhatsApp** on the order (nothing is sent by itself).

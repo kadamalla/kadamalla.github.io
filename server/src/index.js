@@ -1,6 +1,7 @@
 /* server/src/index.js
    Kadamalla server (Cloudflare Worker).
    - /api/...  login with a WhatsApp code, Google or Facebook (this file)
+               the shop, orders and the shop admin (shop.js)
    - anything else: the shop files (index.html, css, js, img) from the folder above
 
    API (all answers are JSON: {ok:true,...} or {ok:false, err:"text for the customer"})
@@ -15,6 +16,7 @@
      POST /api/profile         {name}                  -> {ok, user}   (logged in only)
      POST /api/account/delete                          -> {ok}         (logged in only)
      POST /api/logout                                  -> {ok}
+     /api/shop, /api/pic/.., /api/order, /api/orders/mine, /api/admin/..  -> see shop.js
 
    Facebook: Facebook does not give us the phone number. The first time, the
    customer also checks the WhatsApp number with a code, and we keep the link
@@ -27,12 +29,15 @@
    (When WhatsApp works, a WhatsApp code for a number logs in to that account.)
 
    Settings: see wrangler.toml and SETUP.md.
-   Secrets: WA_TOKEN, OTP_SECRET, FB_APP_SECRET (Google needs no secret). */
+   Secrets: WA_TOKEN, OTP_SECRET, FB_APP_SECRET (Google needs no secret),
+   ADMIN_EMAILS (the Google email(s) of the shop admin). */
 
 import { sendWhatsAppCode } from "./whatsapp.js";
 import { checkFacebookToken } from "./facebook.js";
 import { checkGoogleToken } from "./google.js";
 import { ensureTables } from "./tables.js";
+import { now, key, fmt, json, fail, enc, sha256, hmac, randomToken, sameText, googleId, readHexCookie } from "./util.js";
+import { shopGet, shopPost, forgetOrders } from "./shop.js";
 
 // limits (js/auth.js shows the same numbers to the customer)
 const CODE_LEN = 6;
@@ -48,52 +53,14 @@ const FB_LIFE = 15 * 60;            // 15 minutes to check the number
 const G_COOKIE = "kd_g";            // Google account waiting for its number (signed)
 const LINK_LIFE = 15 * 60;          // 15 minutes to add the number
 
-const now = () => Math.floor(Date.now() / 1000);
-
-// phone numbers: "077 123 4567", "+94 77 123 4567" -> "0771234567" ("" if not valid)
-const key = v => {
-  let d = String(v || "").replace(/\D/g, "");
-  if (d.startsWith("94") && d.length === 11) d = "0" + d.slice(2);
-  else if (d.length === 9 && d[0] === "7") d = "0" + d;
-  return /^07\d{8}$/.test(d) ? d : "";
-};
-const fmt = k => k.slice(0, 3) + " " + k.slice(3, 6) + " " + k.slice(6);
-
-// headers: {name: value} or a Headers object (for two set-cookie lines)
-const json = (data, status = 200, headers = {}) => {
-  const h = new Headers(headers);
-  h.set("content-type", "application/json; charset=utf-8");
-  h.set("cache-control", "no-store");
-  return new Response(JSON.stringify(data), { status, headers: h });
-};
-const fail = (err, status = 400, extra = {}) => json({ ok: false, err, ...extra }, status);
-
-// small crypto helpers
-const enc = s => new TextEncoder().encode(s);
-const hex = buf => [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, "0")).join("");
-const sha256 = async s => hex(await crypto.subtle.digest("SHA-256", enc(s)));
-const hmac = async (secret, s) => {
-  const k = await crypto.subtle.importKey("raw", enc(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
-  return hex(await crypto.subtle.sign("HMAC", k, enc(s)));
-};
-const randomToken = () => { const a = new Uint8Array(32); crypto.getRandomValues(a); return hex(a); };
 const makeCode = () => {            // 6 random digits, every code equally likely
   const max = 10 ** CODE_LEN, limit = Math.floor(2 ** 32 / max) * max, a = new Uint32Array(1);
   do crypto.getRandomValues(a); while (a[0] >= limit);
   return String(a[0] % max).padStart(CODE_LEN, "0");
 };
-const sameText = (a, b) => {        // compare without leaking time
-  if (a.length !== b.length) return false;
-  let d = 0;
-  for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i);
-  return d === 0;
-};
 
 // login cookie
-const readCookie = req => {
-  const m = (req.headers.get("cookie") || "").match(new RegExp("(?:^|;\\s*)" + COOKIE + "=([a-f0-9]{64})"));
-  return m ? m[1] : "";
-};
+const readCookie = req => readHexCookie(req, COOKIE);
 const setCookie = (token, maxAge) =>
   `${COOKIE}=${token}; Path=/; Max-Age=${maxAge}; HttpOnly; Secure; SameSite=Lax`;
 const setFbCookie = (value, maxAge) =>
@@ -159,6 +126,8 @@ async function api(req, env, url) {
     const fb = wa && env.FB_APP_ID && env.FB_APP_SECRET ? String(env.FB_APP_ID) : "";
     return json({ ok: true, user: await currentUser(req, env), wa, sms: false, fb, google: googleId(env) });
   }
+  const me = () => currentUser(req, env);
+  if (m === "GET") { const g = await shopGet(req, env, url, me); if (g) return g; }
   if (m !== "POST") return fail("Not found.", 404);
 
   // only our own pages may call the API (stops other sites using the cookie)
@@ -167,6 +136,10 @@ async function api(req, env, url) {
 
   let body = {};
   try { body = await req.json(); } catch (e) { /* empty body */ }
+  if (!body || typeof body !== "object" || Array.isArray(body)) body = {};
+
+  const r = await shopPost(req, env, url, body, me);
+  if (r) return r;
 
   if (p === "/api/login/send") return send(req, env, body);
   if (p === "/api/login/check") return check(req, env, body);
@@ -314,7 +287,6 @@ async function facebook(env, body) {
 }
 
 // "Continue with Google": the page sends the ID token from Google's button
-const googleId = env => /^[\w.-]{10,120}\.apps\.googleusercontent\.com$/.test(env.GOOGLE_CLIENT_ID || "") ? env.GOOGLE_CLIENT_ID : "";
 
 async function google(env, body) {
   if (!googleId(env)) return fail("Google login is not ready yet.");
@@ -398,7 +370,8 @@ const clearCookies = () => {
 };
 
 // "Delete my account" in My profile: removes the customer, the Facebook and Google links
-// and every login (see privacy.html and delete-data.html)
+// and every login, and takes the name, number and address off old orders
+// (the shop keeps only what was sold, for its accounts). See privacy.html and delete-data.html
 async function deleteAccount(req, env) {
   const me = await currentUser(req, env);
   if (!me) return fail("Please log in again.", 401, { restart: true });
@@ -408,7 +381,8 @@ async function deleteAccount(req, env) {
     db.prepare("DELETE FROM fb_links WHERE phone = ?").bind(me.key),
     db.prepare("DELETE FROM google_links WHERE phone = ?").bind(me.key),
     db.prepare("DELETE FROM codes WHERE phone = ?").bind(me.key),
-    db.prepare("DELETE FROM users WHERE phone = ?").bind(me.key)
+    db.prepare("DELETE FROM users WHERE phone = ?").bind(me.key),
+    forgetOrders(db, me.key)
   ]);
   return json({ ok: true }, 200, clearCookies());
 }

@@ -19,7 +19,15 @@ const SQL = [
   `CREATE INDEX IF NOT EXISTS fb_links_phone ON fb_links (phone)`,
   // Google account -> phone number (typed once, see index.js)
   `CREATE TABLE IF NOT EXISTS google_links (g_id TEXT PRIMARY KEY, phone TEXT NOT NULL, created INTEGER NOT NULL)`,
-  `CREATE INDEX IF NOT EXISTS google_links_phone ON google_links (phone)`
+  `CREATE INDEX IF NOT EXISTS google_links_phone ON google_links (phone)`,
+  // the shop (see shop.js): products, settings, photos, orders, admin logins
+  `CREATE TABLE IF NOT EXISTS products (id INTEGER PRIMARY KEY, name TEXT NOT NULL, size TEXT NOT NULL DEFAULT '', cat TEXT NOT NULL, price INTEGER NOT NULL, old INTEGER NOT NULL DEFAULT 0, shape TEXT NOT NULL DEFAULT 'bag', pop INTEGER NOT NULL DEFAULT 5, descr TEXT NOT NULL DEFAULT '', out INTEGER NOT NULL DEFAULT 0, fav INTEGER NOT NULL DEFAULT 0, isnew INTEGER NOT NULL DEFAULT 0, pic INTEGER NOT NULL DEFAULT 0, changed INTEGER NOT NULL DEFAULT 0)`,
+  `CREATE TABLE IF NOT EXISTS kv (k TEXT PRIMARY KEY, v TEXT NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS pics (k TEXT PRIMARY KEY, data TEXT NOT NULL, v INTEGER NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS orders (no TEXT PRIMARY KEY, phone TEXT NOT NULL, created INTEGER NOT NULL, status INTEGER NOT NULL DEFAULT 0, data TEXT NOT NULL)`,
+  `CREATE INDEX IF NOT EXISTS orders_phone ON orders (phone, created)`,
+  `CREATE INDEX IF NOT EXISTS orders_created ON orders (created)`,
+  `CREATE TABLE IF NOT EXISTS admin_sessions (token TEXT PRIMARY KEY, email TEXT NOT NULL, exp INTEGER NOT NULL, created INTEGER NOT NULL)`
 ];
 
 let done = null;   // once per server start

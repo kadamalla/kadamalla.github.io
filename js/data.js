@@ -1,4 +1,4 @@
-/* 1/11  js/data.js
+/* 1/12  js/data.js
    Products, categories, saved settings and small helpers.
    Change product names, sizes and prices in the list P below.
    All js files share the same names, so keep the order in index.html. */
@@ -34,7 +34,8 @@ const MIN=5000, MAXQ=99; // minimum pack total and max quantity per item
 const $=id=>document.getElementById(id);
 const rs=n=>"Rs "+n.toLocaleString("en-LK");
 let cart={};try{cart=JSON.parse(localStorage.getItem("cart")||"{}")||{}}catch(e){cart={}}
-if(!Object.keys(cart).length)cart={6:1,13:2};
+let cartDemo=false;
+if(!Object.keys(cart).length&&ldj("authMode","")!=="server"){cart={6:1,13:2};cartDemo=true} // demo only: a sample pack
 const st={cat:"all",offers:false,sort:"pop",q:""};
 
 const pack=(shape,c)=>{

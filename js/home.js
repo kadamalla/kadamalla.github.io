@@ -1,4 +1,4 @@
-/* 4/11  js/home.js
+/* 4/12  js/home.js
    Ready packs, saved orders, WhatsApp message texts, home page packs,
    toast messages and the product / pack popup.
    All js files share the same names, so keep the order in index.html. */
@@ -18,7 +18,7 @@ const pTot=pk=>pIts(pk).reduce((s,{p,q})=>s+p.price*q,0);
 const pN=pk=>pIts(pk).reduce((s,{q})=>s+q,0);
 
 // orders (saved in this browser for the demo; on the real site they go to the shop server)
-const ST=["Placed","Packing","On the way","Delivered"];
+const ST=["Placed","Packing","On the way","Delivered","Cancelled"];   // 4 = cancelled by the shop
 const ymd=d=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
 const fmtDay=v=>new Date(v+"T12:00").toLocaleDateString("en-GB",{weekday:"short",day:"numeric",month:"short"});
 const fmtT=ts=>new Date(ts).toLocaleString("en-GB",{day:"numeric",month:"short",hour:"numeric",minute:"2-digit",hour12:true});
@@ -42,8 +42,11 @@ const WA=o=>{const fn=(o.name||"").split(" ")[0];return[
   `Hi ${fn}, thank you for your order ${o.no}! Total ${rs(o.total)}. We will deliver on ${fmtDay(o.day)}, ${o.slot}.`,
   `Your order ${o.no} is being packed now.`,
   `Your order ${o.no} is on the way to you${(d=>d&&o.sent?" with "+d.name+" ("+d.phone+")":"")(typeof drvBy==="function"&&drvBy(o.drv))}.${o.pay==="Cash on delivery"?" Please keep "+rs(o.total)+" ready.":""}`,
-  `Your order ${o.no} was delivered. Thank you for shopping with Kadamalla!`]};
-const steps=o=>`<ol class="steps" aria-label="Order status">${ST.map((x,i)=>{const h=o.hist.find(([s])=>s===i);return`<li class="${i<=o.status?"dn":""}${i===o.status?" cur":""}"${i===o.status?' aria-current="step"':""}><i aria-hidden="true"></i><span>${x}</span><small>${h?fmtS(h[1]):""}</small></li>`}).join("")}</ol>`;
+  `Your order ${o.no} was delivered. Thank you for shopping with Kadamalla!`,
+  `Sorry, your order ${o.no} was cancelled. Please contact us if you have any questions.`]};
+// a cancelled order shows the steps it reached before it was cancelled (no current step)
+const steps=o=>{const c=o.status===4?-1:o.status,top=o.status===4?Math.max(-1,...o.hist.filter(([s])=>s<4).map(([s])=>s)):o.status;
+  return`<ol class="steps" aria-label="Order status">${ST.slice(0,4).map((x,i)=>{const h=o.hist.find(([s])=>s===i);return`<li class="${i<=top?"dn":""}${i===c?" cur":""}"${i===c?' aria-current="step"':""}><i aria-hidden="true"></i><span>${x}</span><small>${h?fmtS(h[1]):""}</small></li>`}).join("")}</ol>`};
 const solid=c=>`background:color-mix(in srgb,${c} 16%,var(--bg))`;
 const drawHP=()=>{
   $("hpSec").hidden=!packs.length;

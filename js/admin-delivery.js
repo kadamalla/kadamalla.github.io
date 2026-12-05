@@ -1,5 +1,6 @@
-/* 7/11  js/admin-delivery.js
+/* 7/12  js/admin-delivery.js
    Admin: delivery areas, delivery fee, delivery time and time slots.
+   Demo site: saved in this browser. Real shop (LIVE): saved on the shop server.
    All js files share the same names, so keep the order in index.html. */
 
 // admin: delivery areas and time slots
@@ -30,7 +31,9 @@ $("vAdmD").addEventListener("click",e=>{const b=e.target.closest("[data-dvrm]");
 $("dvAAdd").addEventListener("click",()=>{dvA.push({name:"",fee:300,days:1,on:true,nw:true});dvChanged();drawDV();$("dvA").lastElementChild.querySelector('[data-k="name"]').focus()});
 $("dvSAdd").addEventListener("click",()=>{if(dvS.length>=6)return;dvS.push({name:"",time:"",on:true,nw:true});dvChanged();drawDV();$("dvS").lastElementChild.querySelector('[data-k="name"]').focus()});
 $("dvUndo").addEventListener("click",()=>{dvA=clone(areas);dvS=clone(slots);dvDirty=false;drawDV();dvSt("Changes removed. Showing the saved areas and times.")});
-$("dvSave").addEventListener("click",()=>{
+let dvBusy=false;
+$("dvSave").addEventListener("click",async()=>{
+  if(dvBusy)return;
   let bad=null;
   const chk=(t,i,k,ok)=>{const el=$("vAdmD").querySelector(`.dvrow[data-t="${t}"][data-i="${i}"] [data-k="${k}"]`);el.closest(".f").classList.toggle("bad",!ok);el.setAttribute("aria-invalid",!ok);if(!ok&&!bad)bad=el};
   dvA.forEach((x,i)=>{x.name=String(x.name).trim();const f=Number(x.fee);chk("a",i,"name",!!x.name);chk("a",i,"fee",String(x.fee).trim()!==""&&Number.isInteger(f)&&f>=0&&f<=1e5)});
@@ -38,6 +41,17 @@ $("dvSave").addEventListener("click",()=>{
   if(bad){dvSt("Please fix the boxes marked in red.","bad");bad.focus();return}
   if(!dvA.some(x=>x.on)||!dvS.some(x=>x.on)){dvSt("Keep at least one area and one time slot On, so customers can order.","bad");return}
   dvA.forEach(x=>{x.fee=+x.fee;delete x.nw});dvS.forEach(x=>{delete x.nw});
+  if(LIVE){
+    dvBusy=true;$("dvSave").disabled=true;dvSt("Saving…");
+    const j=await sapi("/admin/delivery",{areas:dvA,slots:dvS});dvBusy=false;$("dvSave").disabled=false;
+    if(j.ok){areas=j.areas;slots=j.slots;dvA=clone(areas);dvS=clone(slots);fillAreas();dvDirty=false;drawDV();if(!$("vCo").hidden)drawCo();
+      dvSt("Saved ✓ Checkout now uses these areas, fees and times.","ok");return}
+    if(admFail(j))return;
+    dvSt(j.err,"bad");
+    const t=j.area!==undefined?"a":j.slot!==undefined?"s":null;
+    if(t)chk(t,t==="a"?j.area:j.slot,"name",false),bad?.focus();
+    return;
+  }
   areas=clone(dvA);slots=clone(dvS);svj("areas",areas);svj("slots",slots);fillAreas();dvDirty=false;drawDV();
   dvSt("Saved ✓ Checkout now uses these areas, fees and times.","ok");
 });
