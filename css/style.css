@@ -729,11 +729,26 @@ body.is-driver .toast{bottom:24px}
  .cartbar .meter i{background:var(--green)}
 }
 .cta{white-space:nowrap}
-/* small phones: smaller logo, and the hero text gets the whole width */
+/* phone hero: same look as on PC (text left, basket right), just smaller */
+@media(max-width:599px){
+ .hero{padding:18px 14px 18px 18px;gap:8px;border-radius:20px}
+ .hero h1{font-size:clamp(19px,5.8vw,25px);max-width:none}
+ .hero p{font-size:13px;line-height:1.45;margin:6px 0 12px}
+ .hero .cta{height:40px;padding:0 15px;font-size:14px;border-radius:11px;gap:6px}
+ .hero .cta svg{width:16px;height:16px}
+ .hpts{margin-top:12px;gap:4px 12px;font-size:12px}
+ .hpts li{gap:6px}
+ .hpts li::before{width:7px;height:7px}
+ .hart svg{width:clamp(78px,25vw,120px)}
+ .himg{width:clamp(84px,27vw,140px)}
+}
+/* small phones: smaller logo */
 @media(max-width:379px){
  header.top .logo img{height:38px}
  header.top .logo .lname{font-size:18px}
+}
+/* very small phones: no room for the basket, the text takes the whole width */
+@media(max-width:309px){
  .hero{grid-template-columns:minmax(0,1fr)}
  .hero .hart{display:none}
- .hero h1{max-width:none}
 }
