@@ -16,7 +16,7 @@ database_name = "kadamalla"
 database_id = "PUT-YOUR-DATABASE-ID-HERE"   # from: npx wrangler d1 create kadamalla
 
 [vars]
-WA_PHONE_ID = ""                  # WhatsApp > API Setup > "Phone number ID"
+WA_PHONE_ID = "1513279781862366"  # WhatsApp > API Setup > "Phone number ID"
 WA_TEMPLATE = "kadamalla_login"   # your approved Authentication template
 WA_LANG = "en"                    # the template language code (en, en_US, ...)
 WA_API_VERSION = "v23.0"
