@@ -714,3 +714,26 @@ body.is-driver .toast{bottom:24px}
 @media(min-width:900px){#vAdmL:not([hidden]){padding-top:32px}}
 /* real shop: "Log out" makes the admin top bar longer: keep the menu on its own row until it all fits */
 @media(min-width:900px) and (max-width:1099px){.is-live .anav{order:3;width:100%;margin-right:0}.is-live .atop .logo{margin-right:auto}}
+
+/* ===== phone fixes (2026-12-05) ===== */
+@media(max-width:899px){
+ /* top bar: menu, logo and pack always on one row; search on the row under it */
+ header.top .bar{display:grid;grid-template-columns:auto minmax(0,1fr) auto;column-gap:6px}
+ header.top .logo{min-width:0;margin-right:0}
+ header.top .logo .lname{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+ header.top .hsearch{grid-column:1/-1}
+ /* the "View pack" bar: white card, so it stands out from the green parts of the page */
+ .cartbar{background:var(--bg);color:var(--ink);border:1px solid var(--line);box-shadow:0 8px 24px rgb(0 0 0/.18)}
+ .cartbar div span{color:var(--mute);font-weight:600}
+ .cartbar .meter{background:var(--soft)}
+ .cartbar .meter i{background:var(--green)}
+}
+.cta{white-space:nowrap}
+/* small phones: smaller logo, and the hero text gets the whole width */
+@media(max-width:379px){
+ header.top .logo img{height:38px}
+ header.top .logo .lname{font-size:18px}
+ .hero{grid-template-columns:minmax(0,1fr)}
+ .hero .hart{display:none}
+ .hero h1{max-width:none}
+}
