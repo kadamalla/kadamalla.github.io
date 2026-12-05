@@ -1,0 +1,271 @@
+# Kadamalla – real login with WhatsApp and Facebook
+
+This guide puts the shop on **Cloudflare (free plan)**, straight from the
+GitHub repo `kadamalla/kadamalla.github.io`. The login code goes to the
+customer's **WhatsApp**, and people can also **Continue with Facebook**.
+
+- Cloudflare Workers: runs the site and the login server (free: 100,000 requests a day)
+- Cloudflare D1: the database for customers and logins (free: 5 GB)
+- Meta WhatsApp Cloud API: sends the 6-digit code
+- Meta Facebook Login: "Continue with Facebook"
+
+You only need a browser. Everything below is done on websites
+(Cloudflare, GitHub, Meta). No commands on your PC.
+
+The GitHub Pages site (https://kadamalla.github.io/) stays as it is: a demo
+that shows the code on the screen. The real login runs on the Cloudflare
+address.
+
+**Never** paste a token or secret into a file on GitHub, into a chat, or
+anywhere online. Secrets go only into Cloudflare's "Secret" boxes.
+
+---
+
+## Part 1 – Cloudflare
+
+### 1.1 Account
+
+Make a free account at https://dash.cloudflare.com/sign-up
+(the Kadamalla Gmail is fine) and confirm the email.
+
+### 1.2 The database
+
+1. Cloudflare dashboard → **Storage & Databases → D1 SQL Database → Create**.
+2. Name: `kadamalla` → **Create**.
+3. Copy the **Database ID** (a long code like `a1b2c3d4-...`).
+4. On GitHub, open the repo → `server/wrangler.toml` → the pencil
+   (**Edit this file**).
+5. Replace `PUT-YOUR-DATABASE-ID-HERE` with the Database ID.
+6. **Commit changes**.
+
+The tables are made by the server itself the first time it runs.
+
+### 1.3 Connect GitHub (the site goes online)
+
+1. Dashboard → **Workers & Pages → Create → Workers → Import a repository**.
+2. Connect your GitHub account `kadamalla` and pick
+   `kadamalla.github.io`.
+3. Settings:
+   - Project name: `kadamalla` (must match `name` in `wrangler.toml`)
+   - **Root directory** (under Advanced / Build settings): `server`
+   - Build command: leave empty
+   - Deploy command: `npx wrangler deploy`
+4. **Save and Deploy**. Wait for the green tick.
+
+You get an address like `https://kadamalla.<your-name>.workers.dev`.
+Write it down: Meta needs it later.
+
+From now on, every change you push to GitHub goes online by itself.
+
+### 1.4 The first secret
+
+Dashboard → **Workers & Pages → kadamalla → Settings → Variables and
+Secrets → Add**:
+
+| Type   | Name         | Value                                         |
+|--------|--------------|-----------------------------------------------|
+| Secret | `OTP_SECRET` | any long random text (40+ letters and numbers) |
+
+**Deploy** when it asks. (Keep this text the same forever: if it changes,
+all codes and Facebook links stop working.)
+
+---
+
+## Part 2 – WhatsApp (Meta)
+
+### 2.1 Make the app
+
+1. Go to https://developers.facebook.com → **My Apps** → **Create app**.
+2. Pick the use case **Connect with customers through WhatsApp**
+   (and later also Facebook Login, see Part 3). Name it "Kadamalla".
+3. Make or pick a **Meta Business account** when it asks.
+
+### 2.2 The test number (free, for trying it)
+
+1. Open **WhatsApp → API Setup**.
+2. Meta gives you a **test phone number**. Copy the **Phone number ID**
+   (a long number, not the phone number itself).
+3. On GitHub edit `server/wrangler.toml`:
+   ```
+   WA_PHONE_ID = "123456789012345"
+   ```
+   and commit.
+4. Under **To**, add your own WhatsApp number and confirm it with the code
+   Meta sends. The test number can send to **5 numbers only**.
+
+### 2.3 The login message (template)
+
+WhatsApp only lets a business start a chat with an approved template.
+
+1. **WhatsApp Manager → Message templates → Create template**.
+2. Category: **Authentication**.
+3. Name: `kadamalla_login`. Language: **English** (code `en`).
+   If you pick "English (US)", set `WA_LANG = "en_US"` in `wrangler.toml`.
+4. Code delivery: **Copy code**.
+5. You can tick "Add security recommendation" and
+   "Add expiry time" → 5 minutes.
+6. Submit. Authentication templates are usually approved in a few minutes.
+
+The message looks like: "*123456* is your verification code." with a
+**Copy code** button.
+
+### 2.4 A token that does not expire
+
+The token on the API Setup page stops working after 24 hours.
+Make a permanent one:
+
+1. https://business.facebook.com → **Settings → Users → System users → Add**.
+   Role: **Admin**.
+2. **Assign assets** → your app → full control.
+   Also your **WhatsApp account** → full control.
+3. **Generate new token** → pick your app → tick
+   `whatsapp_business_messaging` and `whatsapp_business_management`
+   → expiry **Never**.
+4. Copy the token (you see it only once). In Cloudflare
+   (**kadamalla → Settings → Variables and Secrets → Add**):
+
+   | Type   | Name       | Value       |
+   |--------|------------|-------------|
+   | Secret | `WA_TOKEN` | the token   |
+
+If it ever leaks, delete it in Meta and make a new one.
+
+**Try it:** open your workers.dev address → **Log in** → your WhatsApp
+number → the code arrives on WhatsApp.
+
+---
+
+## Part 3 – Facebook login
+
+Facebook does not give us the phone number. So the first time someone
+uses Facebook, the site asks for their WhatsApp number once (with a code).
+After that, "Continue with Facebook" logs them in straight away.
+
+### 3.1 Add Facebook Login to the same app
+
+1. https://developers.facebook.com → your Kadamalla app →
+   **Use cases → Add use case → Authenticate and request data from users
+   with Facebook Login**.
+2. Open that use case → **Customize** → keep only `public_profile`
+   (we need nothing else).
+3. **Settings** of Facebook Login:
+   - **Login with the JavaScript SDK**: Yes
+   - **Allowed Domains for the JavaScript SDK**:
+     `https://kadamalla.<your-name>.workers.dev`
+   - **Valid OAuth Redirect URIs**: the same address with `/` at the end
+   - Save.
+
+### 3.2 App settings → Basic
+
+| Field                            | What to put                                                   |
+|----------------------------------|---------------------------------------------------------------|
+| App domains                      | `kadamalla.<your-name>.workers.dev`                           |
+| Privacy Policy URL               | `https://kadamalla.<your-name>.workers.dev/privacy.html`      |
+| User data deletion → Instructions URL | `https://kadamalla.<your-name>.workers.dev/delete-data.html` |
+| Category                         | Shopping                                                      |
+| App icon                         | `img/icon-512.png` from the repo                             |
+
+Save.
+
+### 3.3 Give the App ID and App secret to Cloudflare
+
+1. Copy the **App ID** (top of App settings → Basic). It is public.
+   On GitHub edit `server/wrangler.toml`:
+   ```
+   FB_APP_ID = "1234567890123456"
+   ```
+   and commit.
+2. Next to **App secret** press **Show**, copy it. In Cloudflare add:
+
+   | Type   | Name            | Value          |
+   |--------|-----------------|----------------|
+   | Secret | `FB_APP_SECRET` | the App secret |
+
+The Facebook button shows only when both are set.
+
+### 3.4 Go live
+
+While the app is in **Development** mode, only you (and people you add
+under **App roles**) can log in with Facebook. When it works:
+top of the app page → **App Mode: Live** (or **Publish**).
+`public_profile` needs no App Review.
+
+**Try it:** Log in → **Continue with Facebook** → it asks your WhatsApp
+number once → code on WhatsApp → done. Log out, then Facebook again:
+you are in at once.
+
+---
+
+## Part 4 – Before real customers use it
+
+- **Your own WhatsApp number**: in WhatsApp Manager add a real business
+  number (one that is not used on the WhatsApp app), verify it, and put
+  its new **Phone number ID** in `wrangler.toml`.
+- **Verify the business** in Meta Business settings, so you can send to
+  more people each day.
+- **Cost**: Meta charges a small fee for each login message once you go
+  live. Add a payment method in WhatsApp Manager. See Meta's
+  "WhatsApp Business Platform pricing" page for the Sri Lanka price.
+- **Your own domain** later (for example kadamalla.lk): Cloudflare →
+  **kadamalla → Settings → Domains & Routes**. Then add the new address in
+  Facebook Login (3.1, 3.2) too.
+- **Never** set `DEV_SHOW_CODE` in Cloudflare. It is only for testing on a PC.
+
+To see errors: Cloudflare → **kadamalla → Logs** (turn on "Workers Logs").
+
+---
+
+## Part 5 – Test on a PC (optional, for a developer)
+
+Needs Node.js 18+. In the `server` folder:
+
+```
+npm install
+copy .dev.vars.example .dev.vars
+npm run db:local
+npm run dev
+```
+
+Open http://localhost:8787. `.dev.vars` has `DEV_SHOW_CODE=1`, so the code
+is shown on the page and nothing is sent. Facebook only works on an
+address you added in 3.1.
+
+**Tip (Windows):** if `npm run db:local` says "internal error", the folder
+path is too long. Move the project to a short folder like `C:\kadamalla`.
+
+---
+
+## What is where
+
+```
+server/wrangler.toml       Cloudflare settings (database id, WhatsApp phone id, FB App ID)
+server/src/index.js        The login server (/api/...)
+server/src/whatsapp.js     Sends the code with the WhatsApp Cloud API
+server/src/facebook.js     Checks the Facebook login with Facebook
+server/src/tables.js       Makes the database tables (also in schema.sql)
+server/.dev.vars.example   Settings for testing on a PC
+.assetsignore              Files Cloudflare must not put online
+js/auth.js                 Login in the browser: uses the server, or the demo
+js/login.js                The login page
+privacy.html               Privacy policy (Meta needs it)
+delete-data.html           How to delete your data (Meta needs it)
+```
+
+### Safety built in
+
+- The code is made on the server and only a hash of it is kept.
+- A code works for 5 minutes and for 5 tries.
+- Max 5 codes for one number in 15 minutes, 20 codes from one network in an hour,
+  and 30 seconds between codes.
+- The login is an HttpOnly cookie (page scripts cannot read it), kept for 30 days.
+- Other websites cannot call the login server (it checks where the request comes from).
+- Facebook: the server asks Facebook if the login is real and made for
+  **our** app, using the App secret. A Facebook account is linked to a
+  number only after a WhatsApp code for that number.
+- Customers can delete their account themselves (Account → Delete my account).
+
+### Still in the browser only (next steps)
+
+Orders, addresses, profile photos, products and the admin and driver pages
+still save in the browser (localStorage). Moving them to the D1 database
+(and photos to Cloudflare R2) is the next step.

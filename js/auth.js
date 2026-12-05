@@ -6,6 +6,8 @@
    - SERVER: the site runs on the Cloudflare Worker (folder server/, see SETUP.md).
      The server makes the code, sends it on WhatsApp, checks it and gives a
      login cookie (HttpOnly, the browser JS never sees it).
+     "Continue with Facebook" works when the server sends its Facebook App ID:
+     Facebook's own script opens the Facebook login, the server checks it.
    - DEMO: no server (python http.server, the claude.ai preview). The code is
      made here in the browser and shown on the screen. Nothing is sent.
 
@@ -39,7 +41,7 @@ const Auth=(()=>{
   // logged in; the server then checks it.
   let mode=rd("authMode","demo")==="server"?"server":"demo";
   let srvMe=mode==="server"?rd("authMe",null):null;   // {key,name,phone} from the server
-  let srvSms=false;
+  let srvSms=false,srvFb="";   // srvFb: Facebook App ID from the server ("" = no Facebook)
   const subs=[];
   const changed=()=>subs.forEach(f=>{try{f()}catch(e){console.error(e)}});
   const setMe=u=>{srvMe=u&&key(u.key)?{key:key(u.key),name:u.name||"",phone:fmt(u.key)}:null;srvMe?wr("authMe",srvMe):rm("authMe")};
@@ -62,7 +64,7 @@ const Auth=(()=>{
     try{res=await fetch(API+"/me",{credentials:"same-origin",cache:"no-store"})}catch(e){}
     const j=res&&(res.headers.get("content-type")||"").includes("json")?await res.json().catch(()=>null):null;
     const before=JSON.stringify([mode,srvMe]);
-    if(j&&j.ok){mode="server";srvSms=!!j.sms;setMe(j.user)}
+    if(j&&j.ok){mode="server";srvSms=!!j.sms;srvFb=/^\d{5,20}$/.test(j.fb||"")?j.fb:"";setMe(j.user)}
     else if(res&&res.status===404){mode="demo";srvMe=null;rm("authMe")}   // no server here
     // no answer at all (offline): keep the last mode
     wr("authMode",mode);
@@ -90,7 +92,25 @@ const Auth=(()=>{
 
   // the code we are waiting for (memory only, so a page reload asks again)
   let wait=null;   // {key, via, sent, isNew, code?, exp?, wrong?}
-  let fbOn=false;  // came from "Continue with Facebook" (demo only)
+  let fbOn=false;  // came from "Continue with Facebook" and still needs the number
+  let fbName="";   // the name Facebook gave (server mode)
+
+  // Facebook's login script (server mode only). Loaded early, when the login
+  // page opens, because FB.login must run straight from the tap or the
+  // phone blocks the Facebook window.
+  let fbLoad=null;
+  const fbPrep=()=>{
+    if(!srvFb||fbLoad)return fbLoad;
+    fbLoad=new Promise(ok=>{
+      window.fbAsyncInit=()=>{FB.init({appId:srvFb,version:"v23.0",cookie:false,xfbml:false});ok(true)};
+      const s=document.createElement("script");
+      s.src="https://connect.facebook.net/en_US/sdk.js";s.async=true;s.crossOrigin="anonymous";
+      s.onerror=()=>{fbLoad=null;ok(false)};
+      document.head.appendChild(s);
+    });
+    return fbLoad;
+  };
+  const fbReady=()=>!!(window.FB&&FB.login);
 
   const srv=()=>mode==="server";
   const pic=k=>rd("pic:"+k,"");
@@ -99,6 +119,8 @@ const Auth=(()=>{
     CODE_LEN,key,fmt,intl,ready,
     isServer:srv,
     canSms:()=>!srv()||srvSms,
+    canFacebook:()=>!srv()||!!srvFb,
+    fbPrep,
     onChange(fn){subs.push(fn)},
 
     // who is logged in, or null. In server mode a new customer without a name
@@ -151,10 +173,10 @@ const Auth=(()=>{
       if(code.length!==CODE_LEN)return{ok:false,err:`Enter all ${CODE_LEN} numbers of the code.`};
 
       if(srv()){
-        const r=await api(API+"/login/check",{phone:wait.key,code});
+        const r=await api(API+"/login/check",{phone:wait.key,code,...(fbOn?{fb:true}:{})});
         if(!r.ok){if(r.restart)wait=null;return r}
-        const k=wait.key;wait=null;setMe(r.user);
-        return r.isNew?{ok:true,isNew:true,key:k,phone:fmt(k)}:{ok:true,isNew:false,name:srvMe.name};
+        const k=wait.key;wait=null;fbOn=false;fbName="";setMe(r.user);
+        return r.isNew?{ok:true,isNew:true,key:k,phone:fmt(k)}:{ok:true,isNew:false,name:srvMe.name,linked:!!r.linked};
       }
 
       if(Date.now()>wait.exp)return{ok:false,err:"This code has expired. Please ask for a new code.",expired:true};
@@ -189,14 +211,36 @@ const Auth=(()=>{
       return{ok:true,name};
     },
 
-    // Facebook (demo only). Facebook does not give us the phone number,
-    // so we still check it with a code.
-    facebook(){fbOn=true;return{ok:true}},
-    fromFacebook:()=>!srv()&&fbOn,
+    // "Continue with Facebook". Facebook does not give us the phone number,
+    // so the first time the customer still checks the number with a code.
+    // Server mode answers:
+    //   {ok, in:true, name}   linked before, logged in now
+    //   {ok, link:true, name} first time: add the WhatsApp number once
+    //   {ok:false, err} / {ok:false, cancel:true} (closed the Facebook window)
+    // Call it straight from the tap (no await before it), see fbPrep.
+    facebook(){
+      if(!srv()){fbOn=true;return Promise.resolve({ok:true,link:true,name:""})}
+      if(!srvFb)return Promise.resolve({ok:false,err:"Facebook login is not ready yet. Please use WhatsApp."});
+      if(!fbReady()){fbPrep();return Promise.resolve({ok:false,err:"Facebook is still loading. Please try again in a moment."})}
+      return new Promise(done=>{
+        FB.login(res=>{
+          const t=res&&res.status==="connected"&&res.authResponse&&res.authResponse.accessToken;
+          if(!t){done({ok:false,cancel:true});return}
+          api(API+"/login/facebook",{token:t}).then(r=>{
+            if(!r.ok){done(r);return}
+            if(r.link){fbOn=true;fbName=String(r.name||"");done({ok:true,link:true,name:fbName});return}
+            fbOn=false;fbName="";setMe(r.user);
+            done(r.isNew||!srvMe?{ok:true,needName:true,key:r.user.key,phone:fmt(r.user.key)}:{ok:true,in:true,name:srvMe.name});
+          });
+        },{scope:"public_profile"});
+      });
+    },
+    fromFacebook:()=>fbOn,
+    facebookName:()=>fbName,
 
     // change number / start again
     reset(){wait=null},
-    cancelFacebook(){fbOn=false},
+    cancelFacebook(){fbOn=false;fbName=""},
 
     // save profile changes (name, photo) for the logged-in customer.
     // The photo stays on this phone/PC only (server photos come later).
@@ -221,9 +265,26 @@ const Auth=(()=>{
 
     // log out (server: clears the cookie)
     out(){
-      wait=null;fbOn=false;
+      wait=null;fbOn=false;fbName="";
       if(srv()){setMe(null);return api(API+"/logout",{})}
       ses=null;rm("auth");return Promise.resolve({ok:true});
+    },
+
+    // "Delete my account" (My profile): the server removes the customer,
+    // the Facebook link and every login. Orders and addresses on this
+    // phone are removed by account.js.
+    async remove(){
+      await ready;
+      if(srv()){
+        if(!srvMe)return{ok:false,err:"Please log in again."};
+        const k=srvMe.key,r=await api(API+"/account/delete",{});
+        if(!r.ok)return r;
+        rm("pic:"+k);wait=null;fbOn=false;fbName="";setMe(null);
+        return{ok:true,key:k};
+      }
+      if(!ses)return{ok:false,err:"Please log in again."};
+      const k=ses.key;delete users[k];saveUsers();ses=null;rm("auth");wait=null;fbOn=false;
+      return{ok:true,key:k};
     }
   };
 })();

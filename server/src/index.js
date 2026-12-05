@@ -1,0 +1,334 @@
+/* server/src/index.js
+   Kadamalla server (Cloudflare Worker).
+   - /api/...  login with a WhatsApp code or Facebook (this file)
+   - anything else: the shop files (index.html, css, js, img) from the folder above
+
+   API (all answers are JSON: {ok:true,...} or {ok:false, err:"text for the customer"})
+     GET  /api/me              who is logged in        -> {ok, user|null, sms, fb}
+     POST /api/login/send      {phone, via:"wa"|"sms"} -> {ok, phone, via, isNew, wait}
+     POST /api/login/check     {phone, code, fb?}      -> {ok, isNew, user, linked} + login cookie
+     POST /api/login/facebook  {token}                 -> {ok, user} (linked before) + login cookie
+                                                          or {ok, link:true, name} (add the number once)
+     POST /api/profile         {name}                  -> {ok, user}   (logged in only)
+     POST /api/account/delete                          -> {ok}         (logged in only)
+     POST /api/logout                                  -> {ok}
+
+   Facebook: Facebook does not give us the phone number. The first time, the
+   customer also checks the WhatsApp number with a code, and we keep the link
+   (Facebook id -> number). After that "Continue with Facebook" logs in at once.
+
+   Settings: see wrangler.toml and SETUP.md.
+   Secrets: WA_TOKEN, OTP_SECRET, FB_APP_SECRET. */
+
+import { sendWhatsAppCode } from "./whatsapp.js";
+import { checkFacebookToken } from "./facebook.js";
+import { ensureTables } from "./tables.js";
+
+// limits (js/auth.js shows the same numbers to the customer)
+const CODE_LEN = 6;
+const CODE_LIFE = 5 * 60;           // a code works for 5 minutes
+const RESEND_WAIT = 30;             // seconds before a new code for the same number
+const MAX_WRONG = 5;                // tries per code
+const MAX_SENDS = 5, SEND_WINDOW = 15 * 60;   // 5 codes per number in 15 minutes
+const IP_MAX = 20, IP_WINDOW = 60 * 60;       // 20 codes per network in 1 hour
+const SESSION_LIFE = 30 * 86400;    // stay logged in for 30 days
+const COOKIE = "kd_ses";
+const FB_COOKIE = "kd_fb";          // Facebook account waiting for its number (signed)
+const FB_LIFE = 15 * 60;            // 15 minutes to check the number
+
+const now = () => Math.floor(Date.now() / 1000);
+
+// phone numbers: "077 123 4567", "+94 77 123 4567" -> "0771234567" ("" if not valid)
+const key = v => {
+  let d = String(v || "").replace(/\D/g, "");
+  if (d.startsWith("94") && d.length === 11) d = "0" + d.slice(2);
+  else if (d.length === 9 && d[0] === "7") d = "0" + d;
+  return /^07\d{8}$/.test(d) ? d : "";
+};
+const fmt = k => k.slice(0, 3) + " " + k.slice(3, 6) + " " + k.slice(6);
+
+// headers: {name: value} or a Headers object (for two set-cookie lines)
+const json = (data, status = 200, headers = {}) => {
+  const h = new Headers(headers);
+  h.set("content-type", "application/json; charset=utf-8");
+  h.set("cache-control", "no-store");
+  return new Response(JSON.stringify(data), { status, headers: h });
+};
+const fail = (err, status = 400, extra = {}) => json({ ok: false, err, ...extra }, status);
+
+// small crypto helpers
+const enc = s => new TextEncoder().encode(s);
+const hex = buf => [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, "0")).join("");
+const sha256 = async s => hex(await crypto.subtle.digest("SHA-256", enc(s)));
+const hmac = async (secret, s) => {
+  const k = await crypto.subtle.importKey("raw", enc(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  return hex(await crypto.subtle.sign("HMAC", k, enc(s)));
+};
+const randomToken = () => { const a = new Uint8Array(32); crypto.getRandomValues(a); return hex(a); };
+const makeCode = () => {            // 6 random digits, every code equally likely
+  const max = 10 ** CODE_LEN, limit = Math.floor(2 ** 32 / max) * max, a = new Uint32Array(1);
+  do crypto.getRandomValues(a); while (a[0] >= limit);
+  return String(a[0] % max).padStart(CODE_LEN, "0");
+};
+const sameText = (a, b) => {        // compare without leaking time
+  if (a.length !== b.length) return false;
+  let d = 0;
+  for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return d === 0;
+};
+
+// login cookie
+const readCookie = req => {
+  const m = (req.headers.get("cookie") || "").match(new RegExp("(?:^|;\\s*)" + COOKIE + "=([a-f0-9]{64})"));
+  return m ? m[1] : "";
+};
+const setCookie = (token, maxAge) =>
+  `${COOKIE}=${token}; Path=/; Max-Age=${maxAge}; HttpOnly; Secure; SameSite=Lax`;
+const setFbCookie = (value, maxAge) =>
+  `${FB_COOKIE}=${value}; Path=/api/; Max-Age=${maxAge}; HttpOnly; Secure; SameSite=Lax`;
+
+// the Facebook account that still needs its number: "base64(json).signature"
+const b64 = s => btoa(String.fromCharCode(...enc(s))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+const unb64 = s => new TextDecoder().decode(Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/")), c => c.charCodeAt(0)));
+async function makeFbCookie(env, fb) {
+  const data = b64(JSON.stringify({ id: fb.id, name: String(fb.name || "").slice(0, 80), exp: now() + FB_LIFE }));
+  return data + "." + await hmac(env.OTP_SECRET, "fb:" + data);
+}
+async function readFbCookie(req, env) {
+  const m = (req.headers.get("cookie") || "").match(new RegExp("(?:^|;\\s*)" + FB_COOKIE + "=([A-Za-z0-9_-]+)\\.([a-f0-9]{64})"));
+  if (!m || !sameText(await hmac(env.OTP_SECRET, "fb:" + m[1]), m[2])) return null;
+  try {
+    const fb = JSON.parse(unb64(m[1]));
+    return fb && typeof fb.id === "string" && fb.exp >= now() ? fb : null;
+  } catch (e) { return null; }
+}
+
+const userOut = (k, name) => ({ key: k, name: name || "", phone: fmt(k) });
+
+async function currentUser(req, env) {
+  const token = readCookie(req);
+  if (!token) return null;
+  const row = await env.DB.prepare(
+    "SELECT s.phone, s.exp, u.name FROM sessions s JOIN users u ON u.phone = s.phone WHERE s.token = ?"
+  ).bind(await sha256(token)).first();
+  if (!row || row.exp < now()) return null;
+  return userOut(row.phone, row.name);
+}
+
+export default {
+  async fetch(req, env) {
+    const url = new URL(req.url);
+    if (!url.pathname.startsWith("/api/")) return env.ASSETS.fetch(req);
+    try {
+      return await api(req, env, url);
+    } catch (e) {
+      console.error(e);
+      return fail("Something went wrong. Please try again.", 500);
+    }
+  }
+};
+
+async function api(req, env, url) {
+  const p = url.pathname, m = req.method;
+  if (!env.OTP_SECRET) return fail("The server is not set up yet (OTP_SECRET).", 500);
+  await ensureTables(env.DB);
+
+  if (p === "/api/me" && m === "GET") {
+    // fb: the Facebook App ID (public) when Facebook login is set up, else ""
+    const fb = env.FB_APP_ID && env.FB_APP_SECRET ? String(env.FB_APP_ID) : "";
+    return json({ ok: true, user: await currentUser(req, env), sms: false, fb });
+  }
+  if (m !== "POST") return fail("Not found.", 404);
+
+  // only our own pages may call the API (stops other sites using the cookie)
+  const origin = req.headers.get("origin");
+  if (origin && origin !== url.origin) return fail("Not allowed.", 403);
+
+  let body = {};
+  try { body = await req.json(); } catch (e) { /* empty body */ }
+
+  if (p === "/api/login/send") return send(req, env, body);
+  if (p === "/api/login/check") return check(req, env, body);
+  if (p === "/api/login/facebook") return facebook(env, body);
+  if (p === "/api/profile") return profile(req, env, body);
+  if (p === "/api/account/delete") return deleteAccount(req, env);
+  if (p === "/api/logout") return logout(req, env);
+  return fail("Not found.", 404);
+}
+
+// step 1: send a code
+async function send(req, env, body) {
+  const k = key(body.phone), via = body.via === "sms" ? "sms" : "wa", t = now();
+  if (!k) return fail("Enter a valid WhatsApp number, like 077 123 4567.");
+  if (via === "sms") return fail("SMS is not ready yet. Please use WhatsApp.");
+  const ip = "ip:" + (req.headers.get("cf-connecting-ip") || "local");
+  const db = env.DB;
+
+  const old = await db.prepare("SELECT sent FROM codes WHERE phone = ?").bind(k).first();
+  if (old && t - old.sent < RESEND_WAIT)
+    return fail("Please wait a few seconds before asking again.", 429, { wait: RESEND_WAIT - (t - old.sent) });
+
+  await db.prepare("DELETE FROM sends WHERE at < ?").bind(t - Math.max(IP_WINDOW, SEND_WINDOW)).run();
+  const byNum = await db.prepare("SELECT COUNT(*) AS n, MIN(at) AS first FROM sends WHERE who = ? AND at >= ?")
+    .bind(k, t - SEND_WINDOW).first();
+  if (byNum.n >= MAX_SENDS) {
+    const mins = Math.max(1, Math.ceil((SEND_WINDOW - (t - byNum.first)) / 60));
+    return fail(`Too many codes for this number. Please try again in ${mins} min.`, 429);
+  }
+  const byIp = await db.prepare("SELECT COUNT(*) AS n FROM sends WHERE who = ? AND at >= ?")
+    .bind(ip, t - IP_WINDOW).first();
+  if (byIp.n >= IP_MAX) return fail("Too many codes from this network. Please try again later.", 429);
+
+  // count it before sending, so failed sends still count for the limits
+  await db.batch([
+    db.prepare("INSERT INTO sends (who, at) VALUES (?, ?)").bind(k, t),
+    db.prepare("INSERT INTO sends (who, at) VALUES (?, ?)").bind(ip, t)
+  ]);
+
+  const code = makeCode();
+  // DEV_SHOW_CODE=1 is for testing on your own PC only (.dev.vars). Never set it on the live site.
+  const devShow = env.DEV_SHOW_CODE === "1";
+  if (!devShow || env.WA_TOKEN) {
+    const r = await sendWhatsAppCode(env, k, code);
+    if (!r.ok) return fail("We couldn't send the WhatsApp message. Please check the number and try again.", 502);
+  }
+
+  await db.prepare(
+    "INSERT INTO codes (phone, hash, via, exp, sent, wrong) VALUES (?, ?, ?, ?, ?, 0) " +
+    "ON CONFLICT(phone) DO UPDATE SET hash = excluded.hash, via = excluded.via, exp = excluded.exp, sent = excluded.sent, wrong = 0"
+  ).bind(k, await hmac(env.OTP_SECRET, k + ":" + code), via, t + CODE_LIFE, t).run();
+
+  const u = await db.prepare("SELECT name FROM users WHERE phone = ?").bind(k).first();
+  return json({ ok: true, phone: fmt(k), via, isNew: !u || !u.name, wait: RESEND_WAIT, ...(devShow ? { devCode: code } : {}) });
+}
+
+// step 2: check the code
+async function check(req, env, body) {
+  const k = key(body.phone), code = String(body.code || "").replace(/\D/g, ""), t = now(), db = env.DB;
+  if (!k) return fail("Please ask for a code first.", 400, { restart: true });
+  if (code.length !== CODE_LEN) return fail(`Enter all ${CODE_LEN} numbers of the code.`);
+
+  // count this try first (in one step, so many tries at once cannot slip past the limit)
+  const row = await db.prepare(
+    "UPDATE codes SET wrong = wrong + 1 WHERE phone = ? AND wrong < ? AND exp >= ? RETURNING hash, wrong"
+  ).bind(k, MAX_WRONG, t).first();
+  if (!row) {
+    const c = await db.prepare("SELECT exp FROM codes WHERE phone = ?").bind(k).first();
+    if (!c) return fail("Please ask for a code first.", 400, { restart: true });
+    if (c.exp < t) return fail("This code has expired. Please ask for a new code.", 400, { expired: true });
+    return fail("Too many wrong codes. Please ask for a new code.", 400, { expired: true });
+  }
+  if (!sameText(await hmac(env.OTP_SECRET, k + ":" + code), row.hash)) {
+    const left = MAX_WRONG - row.wrong;
+    return left > 0
+      ? fail(`Wrong code. ${left} ${left === 1 ? "try" : "tries"} left.`)
+      : fail("Too many wrong codes. Please ask for a new code.", 400, { expired: true });
+  }
+
+  // right code: log in (a new customer gets an account with no name yet)
+  const token = randomToken();
+  const u = await db.prepare("SELECT name FROM users WHERE phone = ?").bind(k).first();
+  let name = (u && u.name) || "";
+  const steps = [
+    db.prepare("DELETE FROM codes WHERE phone = ?").bind(k),
+    db.prepare("DELETE FROM sessions WHERE exp < ?").bind(t),
+    db.prepare("INSERT OR IGNORE INTO users (phone, name, created) VALUES (?, '', ?)").bind(k, t),
+    db.prepare("INSERT INTO sessions (token, phone, exp, created) VALUES (?, ?, ?, ?)")
+      .bind(await sha256(token), k, t + SESSION_LIFE, t)
+  ];
+  // came from "Continue with Facebook": link that Facebook account to this number.
+  // The page must ask for it (fb:true) AND have the signed cookie, so a cookie
+  // left behind on a shared phone cannot link someone else's Facebook.
+  const fb = body.fb === true ? await readFbCookie(req, env) : null;
+  if (fb) {
+    steps.push(
+      db.prepare("DELETE FROM fb_links WHERE phone = ? OR fb_id = ?").bind(k, fb.id),
+      db.prepare("INSERT INTO fb_links (fb_id, phone, created) VALUES (?, ?, ?)").bind(fb.id, k, t)
+    );
+    if (!name && fb.name) {        // new customer: use the name from Facebook
+      name = cleanName(fb.name);
+      if (name) steps.push(db.prepare("UPDATE users SET name = ? WHERE phone = ? AND name = ''").bind(name, k));
+    }
+  }
+  await db.batch(steps);
+  const user = userOut(k, name);
+  const headers = new Headers();
+  headers.append("set-cookie", setCookie(token, SESSION_LIFE));
+  if (fb) headers.append("set-cookie", setFbCookie("", 0));
+  return json({ ok: true, isNew: !user.name, user, linked: !!fb }, 200, headers);
+}
+
+// "Continue with Facebook": the page sends the Facebook access token
+async function facebook(env, body) {
+  if (!env.FB_APP_ID || !env.FB_APP_SECRET) return fail("Facebook login is not ready yet. Please use WhatsApp.");
+  const fb = await checkFacebookToken(env, String(body.token || ""));
+  if (!fb) return fail("We couldn't log you in with Facebook. Please try again or use WhatsApp.");
+  const db = env.DB, t = now();
+
+  const row = await db.prepare(
+    "SELECT l.phone, u.name FROM fb_links l JOIN users u ON u.phone = l.phone WHERE l.fb_id = ?"
+  ).bind(fb.id).first();
+  if (!row) {
+    // first time: the customer adds the WhatsApp number once (checked with a code)
+    return json({ ok: true, link: true, name: fb.name }, 200, { "set-cookie": setFbCookie(await makeFbCookie(env, fb), FB_LIFE) });
+  }
+
+  // linked before: log in now
+  const token = randomToken();
+  let name = row.name;
+  const steps = [
+    db.prepare("DELETE FROM sessions WHERE exp < ?").bind(t),
+    db.prepare("INSERT INTO sessions (token, phone, exp, created) VALUES (?, ?, ?, ?)")
+      .bind(await sha256(token), row.phone, t + SESSION_LIFE, t)
+  ];
+  if (!name && cleanName(fb.name)) {
+    name = cleanName(fb.name);
+    steps.push(db.prepare("UPDATE users SET name = ? WHERE phone = ?").bind(name, row.phone));
+  }
+  await db.batch(steps);
+  const user = userOut(row.phone, name);
+  return json({ ok: true, isNew: !user.name, user }, 200, { "set-cookie": setCookie(token, SESSION_LIFE) });
+}
+
+const cleanName = v => {
+  const n = String(v || "").trim().replace(/\s+/g, " ");
+  return n.length >= 2 && n.length <= 60 ? n : "";
+};
+
+// save the name (new customers after the code, or a name change in My profile)
+async function profile(req, env, body) {
+  const me = await currentUser(req, env);
+  if (!me) return fail("Please log in again.", 401, { restart: true });
+  const name = String(body.name || "").trim().replace(/\s+/g, " ");
+  if (name.length < 2) return fail("Enter your name.");
+  if (name.length > 60) return fail("Please use a shorter name.");
+  await env.DB.prepare("UPDATE users SET name = ? WHERE phone = ?").bind(name, me.key).run();
+  return json({ ok: true, user: userOut(me.key, name) });
+}
+
+async function logout(req, env) {
+  const token = readCookie(req);
+  if (token) await env.DB.prepare("DELETE FROM sessions WHERE token = ?").bind(await sha256(token)).run();
+  return json({ ok: true }, 200, clearCookies());
+}
+const clearCookies = () => {
+  const h = new Headers();
+  h.append("set-cookie", setCookie("", 0));
+  h.append("set-cookie", setFbCookie("", 0));
+  return h;
+};
+
+// "Delete my account" in My profile: removes the customer, the Facebook link
+// and every login (see privacy.html and delete-data.html)
+async function deleteAccount(req, env) {
+  const me = await currentUser(req, env);
+  if (!me) return fail("Please log in again.", 401, { restart: true });
+  const db = env.DB;
+  await db.batch([
+    db.prepare("DELETE FROM sessions WHERE phone = ?").bind(me.key),
+    db.prepare("DELETE FROM fb_links WHERE phone = ?").bind(me.key),
+    db.prepare("DELETE FROM codes WHERE phone = ?").bind(me.key),
+    db.prepare("DELETE FROM users WHERE phone = ?").bind(me.key)
+  ]);
+  return json({ ok: true }, 200, clearCookies());
+}

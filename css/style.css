@@ -680,6 +680,8 @@ body.is-driver .toast{bottom:24px}
 .lgrow{display:flex;justify-content:space-between;flex-wrap:wrap;gap:0 12px;margin-top:6px}
 .lgsmall{display:block;text-align:center;color:var(--mute);font-size:12px;margin-top:14px}
 .lgout{display:block;margin:14px auto 0;color:var(--red);font-weight:700;padding:8px 16px;min-height:44px}
+.lgdel{display:block;margin:0 auto;color:var(--mute);font-size:13px;text-decoration:underline;padding:8px 16px;min-height:44px}
+.lgsmall a{color:inherit;text-decoration:underline}
 /* header (PC): "Log in" button instead of the photo when nobody is logged in */
 .avlink .lgin{display:none}
 .is-out .avlink .avatar{display:none}

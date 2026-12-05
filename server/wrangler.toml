@@ -1,0 +1,31 @@
+# server/wrangler.toml  (Cloudflare settings for the Kadamalla server)
+# The Worker answers /api/... and serves the shop files from the folder above.
+
+name = "kadamalla"
+main = "src/index.js"
+compatibility_date = "2025-09-01"
+
+[assets]
+directory = ".."                  # index.html, css, js, img (see ../.assetsignore)
+binding = "ASSETS"
+run_worker_first = ["/api/*"]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "kadamalla"
+database_id = "PUT-YOUR-DATABASE-ID-HERE"   # from: npx wrangler d1 create kadamalla
+
+[vars]
+WA_PHONE_ID = ""                  # WhatsApp > API Setup > "Phone number ID"
+WA_TEMPLATE = "kadamalla_login"   # your approved Authentication template
+WA_LANG = "en"                    # the template language code (en, en_US, ...)
+WA_API_VERSION = "v23.0"
+FB_APP_ID = ""                    # Facebook login: your Meta App ID (empty = no Facebook button)
+
+# Secrets (never write them in this file):
+#   npx wrangler secret put WA_TOKEN      the permanent WhatsApp access token
+#   npx wrangler secret put OTP_SECRET    any long random text
+#   npx wrangler secret put FB_APP_SECRET the Meta "App secret" (for Facebook login)
+# Or add them in the Cloudflare dashboard: Workers > kadamalla > Settings >
+# Variables and Secrets > Add > type "Secret".
+# For testing on your PC, put them in server/.dev.vars instead (see .dev.vars.example).

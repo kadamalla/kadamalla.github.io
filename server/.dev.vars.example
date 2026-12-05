@@ -1,0 +1,16 @@
+# Copy this file to ".dev.vars" (same folder) for testing on your PC.
+# .dev.vars is private: do not share it or put it online.
+
+# any long random text (used to hash the login codes)
+OTP_SECRET=change-me-to-a-long-random-text
+
+# 1 = show the code on the login page and don't need WhatsApp (PC testing only)
+# Remove this line to send real WhatsApp messages.
+DEV_SHOW_CODE=1
+
+# your WhatsApp access token (from Meta). Leave empty until you have one.
+WA_TOKEN=
+
+# Facebook login: the Meta "App secret". Leave empty to hide the Facebook button.
+# (Also set FB_APP_ID in wrangler.toml.)
+FB_APP_SECRET=

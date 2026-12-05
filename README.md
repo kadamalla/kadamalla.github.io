@@ -1,8 +1,8 @@
 # Kadamalla
 
-Grocery delivery shop for Sri Lanka (demo).
+Grocery delivery shop for Sri Lanka.
 
-Open the site: see the GitHub Pages link in the repo's About box.
-
-This is a demo. Login shows the code on the screen, and orders,
-products and settings are saved only in your own browser.
+- Demo: https://kadamalla.github.io/ (the login code is shown on the
+  screen; orders and settings are saved only in your own browser)
+- Real login (code on WhatsApp, or Continue with Facebook) runs on
+  Cloudflare from the `server/` folder. Steps: [SETUP.md](SETUP.md)

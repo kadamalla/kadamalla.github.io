@@ -1,0 +1,12 @@
+# Files Cloudflare must NOT put online (server code, secrets, notes)
+server
+.claude
+.wrangler
+node_modules
+*.md
+.dev.vars*
+.gitignore
+wordpress
+.git
+.github
+.nojekyll

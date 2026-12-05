@@ -1,0 +1,15 @@
+{
+  "name": "kadamalla-server",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev --port 8787",
+    "db:local": "wrangler d1 execute kadamalla --local --file=schema.sql",
+    "db:remote": "wrangler d1 execute kadamalla --remote --file=schema.sql",
+    "deploy": "wrangler deploy",
+    "logs": "wrangler tail"
+  },
+  "devDependencies": {
+    "wrangler": "^4.0.0"
+  }
+}

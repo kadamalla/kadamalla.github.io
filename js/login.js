@@ -33,11 +33,15 @@ const lgBusy=on=>{
   document.querySelector(".lgcard")?.setAttribute("aria-busy",on);
   if(!on&&lgStep===2)lgTimer();
 };
-// the things only the demo has (SMS and Facebook are not ready on the real server)
+// SMS and Facebook show only when they work (the demo has both)
 const lgModes=()=>{
-  const sms=Auth.canSms(),srv=Auth.isServer();
+  const sms=Auth.canSms(),srv=Auth.isServer(),can=Auth.canFacebook();
   $("lgSms").hidden=!sms;$("lgSw").hidden=!sms;
-  const fb=Auth.fromFacebook();$("lgFbNote").hidden=!fb;$("lgFbWrap").hidden=fb||srv;
+  if(srv&&can)Auth.fbPrep();   // load Facebook's script before the tap
+  const fb=Auth.fromFacebook(),n=Auth.facebookName().split(" ")[0];
+  $("lgFbNote").hidden=!fb;$("lgFbWrap").hidden=fb||!can;
+  if(fb)$("lgFbT").textContent=(srv?(n?`Hi ${n}, your Facebook is connected.`:"Your Facebook is connected.")
+    :"Facebook is connected (demo).")+" Facebook does not share your phone number, so please add your WhatsApp number once.";
 };
 
 // called by view() in app.js when #login opens
@@ -69,8 +73,14 @@ const lgSend=async via=>{
 $("lgF1").addEventListener("submit",e=>{e.preventDefault();lgSend("wa")});
 $("lgSms").addEventListener("click",()=>lgSend("sms"));
 $("lgPhone").addEventListener("input",()=>{if($("lgPhone").closest(".f.bad"))lgErr1("")});
-$("lgFb").addEventListener("click",()=>{
-  Auth.facebook();$("lgFbNote").hidden=false;$("lgFbWrap").hidden=true;$("lgPhone").focus();
+$("lgFb").addEventListener("click",async()=>{
+  if(lgWorking)return;
+  const wait=Auth.facebook();   // first, straight from the tap (opens the Facebook window)
+  lgBusy(true);const r=await wait;lgBusy(false);
+  if(!r.ok){if(!r.cancel)lgErr1(r.err);return}
+  if(r.in){lgDone("Welcome back, "+r.name.split(" ")[0]+"!");return}
+  if(r.needName){lgNewKey=r.key;$("lgNum").textContent=r.phone;$("lgName").value="";lgShow(3);$("lgName").focus();return}
+  lgErr1("");lgModes();$("lgPhone").focus();   // first time: add the WhatsApp number
 });
 
 // step 2: the code boxes (type, paste or let the phone fill it)
@@ -111,7 +121,7 @@ $("lgF2").addEventListener("submit",async e=>{
     if(r.expired)$("lgDemo").hidden=true;else lgBoxes()[0].focus();
     return}
   if(r.isNew){lgNewKey=r.key;$("lgNum").textContent=r.phone;$("lgName").value="";lgShow(3);$("lgName").focus();return}
-  lgDone("Welcome back, "+r.name.split(" ")[0]+"!");
+  lgDone((r.linked?"Facebook is linked. ":"")+"Welcome"+(r.linked?", ":" back, ")+r.name.split(" ")[0]+"!");
 });
 $("lgRe").addEventListener("click",()=>lgSend(Auth.pending()?.via||"wa"));
 $("lgSw").addEventListener("click",()=>lgSend(Auth.pending()?.via==="sms"?"wa":"sms"));
@@ -146,6 +156,15 @@ const lgOut=()=>{
   if(h==="checkout"||h==="orders"||h==="account")location.hash="home";else view();
 };
 $("pOut").addEventListener("click",lgOut);
+// "Delete my account": the login, the Facebook link and this phone's saved addresses
+$("pDel").addEventListener("click",async()=>{
+  if(!Auth.isIn())return;
+  if(!confirm("Delete your account? Your login, your Facebook link and your saved addresses will be removed. This cannot be undone."))return;
+  const b=$("pDel");b.disabled=true;const r=await Auth.remove();b.disabled=false;
+  if(!r.ok){toast(r.err);return}
+  try{localStorage.removeItem("addrs:"+r.key)}catch(e){}
+  lgNewKey=null;lgStep=1;lgApply();toast("Your account is deleted.");location.hash="home";
+});
 $("drLog").addEventListener("click",e=>{if(Auth.isIn()){e.preventDefault();lgOut()}else lgNext="home"});
 
 // the server answered who is logged in (or the mode changed): draw again
