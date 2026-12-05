@@ -125,7 +125,7 @@ const Auth=(()=>{
   // Google's sign-in script (server mode only). Google draws its own button;
   // when the customer picks an account, gGot gets the sign-in token.
   let gLoad=null,gCb=null;
-  let gHook=null;           // admin login: gets the Google token instead of gGot
+  let gHook=null,gOwn="";   // admin or driver login: gets the Google token instead of gGot (gOwn: whose)
   let gOn=false,gName="";   // came from "Continue with Google" and still needs the number
   const gPrep=()=>{
     if(!srvGoogle)return Promise.resolve(false);
@@ -293,7 +293,7 @@ const Auth=(()=>{
     // "Continue with Google" (server mode): draws Google's button in el.
     // cb gets {busy:true} while the server checks, then the answer (see gAnswer).
     async googleButton(el,cb){
-      gCb=cb;gHook=null;
+      gCb=cb;gHook=null;gOwn="";
       if(!srv()||!srvGoogle||!(await gPrep()))return false;
       if(!el.firstChild){
         const w=Math.max(200,Math.min(400,Math.round(el.clientWidth||320)));
@@ -301,16 +301,19 @@ const Auth=(()=>{
       }
       return true;
     },
-    // shop admin login (server mode): Google's "Sign in" button in el.
-    // cb gets Google's sign-in token; live.js sends it to /api/admin/login.
-    async adminButton(el,cb){
-      gHook=res=>cb(String(res&&res.credential||""));
+    // shop admin or driver login (server mode): Google's "Sign in" button in el.
+    // cb gets Google's sign-in token; live.js sends it to /api/admin/login,
+    // driver-panel.js to /api/driver/login. who: "adm" or "drv" (see hookOf).
+    async adminButton(el,cb,who="adm"){
+      gHook=res=>cb(String(res&&res.credential||""));gOwn=who;
       if(!srv()||!srvGoogle||!(await gPrep()))return false;
       el.innerHTML="";
       const w=Math.max(200,Math.min(400,Math.round(el.clientWidth||320)));
       google.accounts.id.renderButton(el,{type:"standard",theme:"outline",size:"large",text:"signin_with",shape:"rectangular",logo_alignment:"center",width:w});
       return true;
     },
+    // whose Google button gets the token now ("" = the customer login)
+    hookOf:()=>gOwn,
     // the demo's own "Continue with Google" button (no Google, nothing is sent)
     googleDemo(){
       const k=rd("gDemo","");

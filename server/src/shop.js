@@ -64,7 +64,7 @@ const putKv = (db, k, v) => db.prepare("INSERT INTO kv (k, v) VALUES (?, ?) ON C
 
 // ---------- text ----------
 // admin text is shown on the shop pages, so no < > " ` & in it
-const clean = (v, max) => {
+export const clean = (v, max) => {
   const s = String(v ?? "").replace(/[\u0000-\u001f\u007f<>"`&]/g, " ").replace(/\s+/g, " ").trim();
   return s.length <= max ? s : null;
 };
@@ -73,7 +73,7 @@ const cleanC = (v, max) => {
   const s = String(v ?? "").replace(/[\u0000-\u0009\u000b-\u001f\u007f<>]/g, " ").replace(/[ \t]+/g, " ").replace(/\n{3,}/g, "\n\n").trim();
   return s.length <= max ? s : null;
 };
-const int = (v, lo, hi) => { const n = Number(v); return Number.isInteger(n) && n >= lo && n <= hi ? n : null; };
+export const int = (v, lo, hi) => { const n = Number(v); return Number.isInteger(n) && n >= lo && n <= hi ? n : null; };
 
 // ---------- photos ----------
 const picUrl = (k, v) => v ? `/api/pic/${k}?v=${v}` : "";
@@ -127,7 +127,7 @@ const newOrderNo = () => {
   const a = new Uint32Array(1); crypto.getRandomValues(a);
   return "KD" + String(a[0] % 1000000).padStart(6, "0");
 };
-const orderOut = r => { try { const o = JSON.parse(r.data); o.status = r.status; return o; } catch (e) { return null; } };
+export const orderOut = r => { try { const o = JSON.parse(r.data); o.status = r.status; return o; } catch (e) { return null; } };
 
 async function placeOrder(env, me, body) {
   const db = env.DB;
@@ -192,7 +192,7 @@ const adminList = env => String(env.ADMIN_EMAILS || "").toLowerCase().split(/[\s
 const admCookie = (v, age) => `${ADM_COOKIE}=${v}; Path=/api/; Max-Age=${age}; HttpOnly; Secure; SameSite=Strict`;
 
 // the admin's email, or null. The email must still be in ADMIN_EMAILS (remove it there to lock someone out).
-async function currentAdmin(req, env) {
+export async function currentAdmin(req, env) {
   const token = readHexCookie(req, ADM_COOKIE);
   if (!token) return null;
   const row = await env.DB.prepare("SELECT email, exp FROM admin_sessions WHERE token = ?").bind(await sha256(token)).first();
@@ -375,7 +375,7 @@ async function setStatus(env, b) {
   else if (to > row.status) for (let s = row.status + 1; s <= to; s++) o.hist.push([s, ms]);
   else o.hist = o.hist.filter(([x]) => x <= to);
   o.status = to;
-  const r = await db.prepare("UPDATE orders SET status = ?, data = ? WHERE no = ? AND status = ?").bind(to, JSON.stringify(o), no, row.status).run();
+  const r = await db.prepare("UPDATE orders SET status = ?, data = ? WHERE no = ? AND status = ? AND data = ?").bind(to, JSON.stringify(o), no, row.status, row.data).run();
   if (!r.meta.changes) return fail("This order was changed on another phone. Showing the latest.", 409, { reload: true });
   return json({ ok: true, order: o });
 }

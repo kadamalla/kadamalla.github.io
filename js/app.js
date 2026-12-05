@@ -13,14 +13,13 @@ const view=()=>{
   if(h==="login"&&Auth.isIn()){location.replace("#"+(lgNext||"account"));return}
   const isL=h==="login";$("vLog").hidden=!isL;if(isL)drawLogin();
   let isP=h==="products"||h==="offers", isK=h==="pack", isC=h==="checkout", isD=h==="done", isA=h==="account", isM=h==="admin/packs", isMP=h==="admin/products", isO=h==="orders", isAO=h==="admin/orders", isAD=h==="admin/delivery", isADr=h==="admin/drivers", isDr=h==="driver"||h.startsWith("driver/"), isAH=h==="admin/home", adm=isM||isMP||isAO||isAD||isADr||isAH;
-  // the real shop: drivers come later; admin pages only after the admin login
-  if(LIVE&&(isADr||isDr)){location.replace(isDr?"#home":"#admin/orders");return}
+  // the real shop: admin pages only after the admin login
   const gate=adm&&(LIVE?!admWho:livePending());
   if(gate)isM=isMP=isAO=isAD=isADr=isAH=false;
   $("vAdmL").hidden=!gate;if(gate)drawAdmL();$("aTop").classList.toggle("gate",gate);$("admOut").hidden=!(LIVE&&admWho);
   document.body.classList.toggle("is-admin",adm);$("aTop").hidden=!adm;$("admNote").hidden=!adm;$("vAdmP").hidden=!isMP;if(isMP){pDel=null;drawAP()}
-  $("vAdmO").hidden=!isAO;if(isAO){aoCx=null;drawAO();if(LIVE&&admO)loadAdmO()}$("vAdmD").hidden=!isAD;if(isAD){if(!dvDirty){dvA=clone(areas);dvS=clone(slots);$("dvMsg").textContent=""}drawDV()}
-  $("vAdmDr").hidden=!isADr;if(isADr)drawADr();$("vAdmH").hidden=!isAH;if(isAH)drawAH();
+  $("vAdmO").hidden=!isAO;if(isAO){aoCx=null;drawAO();if(LIVE&&admO)loadAdmO();if(LIVE&&admWho)loadAdmD()}$("vAdmD").hidden=!isAD;if(isAD){if(!dvDirty){dvA=clone(areas);dvS=clone(slots);$("dvMsg").textContent=""}drawDV()}
+  $("vAdmDr").hidden=!isADr;if(isADr){if(LIVE&&drvLoaded){loadAdmD();if(!admO)loadAdmO()}drawADr()}$("vAdmH").hidden=!isAH;if(isAH)drawAH();
   document.body.classList.toggle("is-driver",isDr);$("dTop").hidden=!isDr;$("vDrv").hidden=!isDr;if(isDr){dHtml="";drawDrv(h.slice(7))}
   $("vOrd").hidden=!isO;if(isO){drawOrd();if(LIVE&&mineO)loadMine()}aoBadge();
   document.querySelectorAll("[data-av]").forEach(a=>a.toggleAttribute("aria-current",adm&&h==="admin/"+a.dataset.av));
@@ -129,4 +128,6 @@ addEventListener("scroll",()=>{
 },{passive:true});
 hdr.addEventListener("focusin",()=>document.body.classList.remove("sdown"));
 
+// the driver app on the phone's home screen opens the driver panel
+if((matchMedia("(display-mode: standalone)").matches||navigator.standalone)&&load("drvApp",0)&&/^#?(home)?$/.test(location.hash))location.replace("#driver");
 liveStart();lgApply();drawHP();drawSite();drawTh();view();drawCart();

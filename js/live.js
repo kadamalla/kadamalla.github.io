@@ -75,14 +75,15 @@ const liveMode=()=>{
   // demo texts and the card payment have class "demo-only" (hidden by css/style.css)
   const cd=document.querySelector('[name=pay][value="card"]');if(cd)cd.disabled=true;
   const cod=document.querySelector('[name=pay][value="cod"]');if(cod)cod.checked=true;
-  const dl=document.querySelector('.anav [data-av="drivers"]');if(dl)dl.hidden=true;   // drivers come later
+  // drivers and saved houses come from the server (js/drivers.js loadAdmD), not the demo data
+  if(!drvLoaded){drivers=[];places={}}
 };
 
 // ---------- shop admin login ----------
 let admWho,admChk=null;   // admWho: undefined = not checked yet, null = not logged in, else the email
 const admCheck=()=>admChk||(admChk=(async()=>{
   const j=await sapi("/admin/me");admChk=null;
-  if(j.ok){admWho=j.admin||null;if(admWho)loadAdmO()}
+  if(j.ok){admWho=j.admin||null;if(admWho){loadAdmO();loadAdmD()}}
   else if(admWho===undefined)admWho=null;
   if(location.hash.startsWith("#admin"))view();
 })());
@@ -98,19 +99,20 @@ const drawAdmL=()=>{
   $("admLWait").hidden=!wait;$("admLBox").hidden=wait;
   if(!LIVE)return;   // liveLoad draws the page again when it is done
   if(admWho===undefined){admCheck();return}
-  if(admGOn)return;admGOn=true;m.textContent="";
+  // the button is drawn once (unless another login took Google's answer meanwhile)
+  if(admGOn&&Auth.hookOf()==="adm")return;admGOn=true;m.textContent="";
   Auth.adminButton($("admG"),async cred=>{
     if(!cred){m.textContent="Google sign-in did not work. Please try again.";return}
     m.textContent="Checking…";m.className="msg";
     const j=await sapi("/admin/login",{credential:cred});
-    if(j.ok){admWho=j.admin;m.textContent="";loadAdmO();toast("Logged in as shop admin");view();scrollTo(0,0)}
+    if(j.ok){admWho=j.admin;m.textContent="";loadAdmO();loadAdmD();toast("Logged in as shop admin");view();scrollTo(0,0)}
     else{m.textContent=j.err;m.className="msg bad"}
   }).then(ok=>{if(!ok){admGOn=false;m.textContent="Google sign-in is not ready. Please check your internet and reload the page.";m.className="msg bad"}});
 };
 $("admOut").addEventListener("click",async()=>{
   const j=await sapi("/admin/logout",{});
   if(!j.ok&&!j.http){toast(j.err);return}
-  admWho=null;admO=null;admGOn=false;toast("Logged out of the shop admin");location.hash="home";
+  admWho=null;admO=null;admGOn=false;drvLoaded=false;toast("Logged out of the shop admin");location.hash="home";
 });
 
 // ---------- orders ----------
@@ -127,7 +129,7 @@ const loadAdmO=()=>admBusy||(admBusy=(async()=>{
   const j=await sapi("/admin/orders");admBusy=null;
   if(j.ok){
     const nw=Array.isArray(j.orders)?j.orders:[],same=admO&&JSON.stringify(nw)===JSON.stringify(admO);admO=nw;
-    aoBadge();if(!same&&!$("vAdmO").hidden)aoRedraw();
+    aoBadge();if(!same&&!$("vAdmO").hidden)aoRedraw();if(!same&&drvLoaded&&!$("vAdmDr").hidden)drawADr();
   }
   else if(!admFail(j)&&!$("vAdmO").hidden&&!admO)$("aoList").innerHTML=`<p class="hint">${esc(j.err)}</p><button type="button" class="ghost" data-aoretry>Try again</button>`;
 })());
@@ -138,7 +140,10 @@ const aoRedraw=()=>{
   if(c&&k)$("aoList").querySelector(`[data-no="${c.dataset.no}"] [${k}]`)?.focus();
 };
 // new orders: check every minute while the admin is logged in and the page is open
-setInterval(()=>{if(LIVE&&admWho&&!document.hidden)loadAdmO()},60000);
+// (every 20 seconds while an order sent to a driver is not seen yet, for "Driver has seen it")
+let admTick=0;
+setInterval(()=>{if(!LIVE||!admWho||document.hidden)return;admTick++;
+  const wait=admO&&admO.some(o=>o.sent&&!o.seen&&o.status<3);if(wait||admTick%3===0)loadAdmO()},20000);
 document.addEventListener("visibilitychange",()=>{if(LIVE&&admWho&&!document.hidden)loadAdmO()});
 
 // WhatsApp and call buttons for the customer's number (opens WhatsApp, nothing is sent by itself)

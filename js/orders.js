@@ -13,7 +13,7 @@ const drawOrd=()=>{
     <div class="ohead"><div><b>Order ${o.no}</b><small>${fmtT(o.date)} · ${n} items · ${rs(o.total)}</small></div><span class="ost s${o.status}">${ST[o.status]}</span></div>
     ${steps(o)}
     <p class="odel"><b>Delivery:</b> ${fmtDay(o.day)}, ${esc(o.slot)} · ${esc(o.area)}</p>
-    ${LIVE?"":drvCust(o)+`<details class="wa"${o.status<3?" open":""}><summary>WhatsApp messages (${o.hist.length})</summary><div class="wam">${o.hist.map(([x,ts])=>`<div class="wab">${esc(w[x])}<small>${fmtS(ts)}</small></div>`).join("")}</div></details>`}
+    ${drvCust(o)+(LIVE?"":`<details class="wa"${o.status<3?" open":""}><summary>WhatsApp messages (${o.hist.length})</summary><div class="wam">${o.hist.map(([x,ts])=>`<div class="wab">${esc(w[x])}<small>${fmtS(ts)}</small></div>`).join("")}</div></details>`)}
     <details><summary>Items (${o.items.length} products)</summary><div class="mini its">${o.items.map(([,nm,sz,q,pr])=>`<div><span>${q} × ${esc(nm)} <small>${esc(sz)}</small></span><span>${rs(q*pr)}</span></div>`).join("")}<div><span>Delivery fee</span><span>${o.fee?rs(o.fee):"Free"}</span></div></div></details>
     <div class="btns"><button type="button" class="ghost" data-again="${o.no}">Order again</button></div>
   </article>`}).join("")||`<div class="empty"><b>No orders yet</b>When you place an order, you can follow it here.<br><a href="#products" class="cta" style="margin-top:12px">Start shopping</a></div>`;
@@ -47,7 +47,7 @@ const drawAO=()=>{
       <div><span>Payment</span><b>${esc(o.pay)}</b></div>
       <div><span>Total</span><b>${rs(o.total)}</b></div>
     </div>
-    ${LIVE?"":aoDrv(o)}
+    ${aoDrv(o)}
     <details><summary>Items: ${o.items.length} products · ${n} items</summary><div class="mini its">${o.items.map(([,nm,sz,q])=>`<div><span>${esc(nm)} <small>${esc(sz)}</small></span><b>× ${q}</b></div>`).join("")}</div></details>
     ${aoBtns(o)}
   </article>`}).join("")||`<p class="hint">No orders here.</p>`;
@@ -78,7 +78,7 @@ const aoSet=async(o,to)=>{
 };
 const plHTML=o=>`<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Packing list ${o.no}</title><style>body{font:14px/1.5 system-ui,sans-serif;margin:24px;color:#000}h1{font-size:20px;margin:0 0 2px}table{width:100%;border-collapse:collapse;margin-top:14px}th,td{border:1px solid #888;padding:6px 8px;text-align:left}.c{width:36px}.q{width:60px;text-align:center}.g{display:grid;grid-template-columns:110px 1fr;gap:2px 10px;margin-top:12px}.g span{color:#555}</style></head><body>
   <h1>Kadamalla · Packing list</h1><div>Order <b>${o.no}</b> · ${fmtT(o.date)}</div>
-  <div class="g"><span>Customer</span><div><b>${esc(o.name)}</b> · ${esc(o.phone)}</div><span>Address</span><div>${esc(o.addr)}, ${esc(o.area)}</div>${o.note?`<span>Note</span><div>${esc(o.note)}</div>`:""}<span>Delivery</span><div>${fmtDay(o.day)}, ${esc(o.slot)}</div><span>Payment</span><div>${o.pay==="Cash on delivery"?`Cash on delivery: collect <b>${rs(o.total)}</b>`:esc(o.pay)+": paid online"}</div>${LIVE?"":drvPL(o)}</div>
+  <div class="g"><span>Customer</span><div><b>${esc(o.name)}</b> · ${esc(o.phone)}</div><span>Address</span><div>${esc(o.addr)}, ${esc(o.area)}</div>${o.note?`<span>Note</span><div>${esc(o.note)}</div>`:""}<span>Delivery</span><div>${fmtDay(o.day)}, ${esc(o.slot)}</div><span>Payment</span><div>${o.pay==="Cash on delivery"?`Cash on delivery: collect <b>${rs(o.total)}</b>`:esc(o.pay)+": paid online"}</div>${drvPL(o)}</div>
   <table><thead><tr><th class="c">✓</th><th>Product</th><th>Size</th><th class="q">Qty</th></tr></thead><tbody>${o.items.map(([,nm,sz,q])=>`<tr><td class="c"></td><td>${esc(nm)}</td><td>${esc(sz)}</td><td class="q"><b>${q}</b></td></tr>`).join("")}</tbody></table>
   <p>${o.items.length} products · ${o.items.reduce((s,x)=>s+x[3],0)} items · Total ${rs(o.total)}</p><p style="margin-top:28px">Packed by: ____________________ &nbsp; Checked by: ____________________</p></body></html>`;
 const printPL=o=>{

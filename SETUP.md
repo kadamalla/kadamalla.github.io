@@ -92,6 +92,25 @@ their email out of the secret and Deploy again (they are out at once).
 
 Google login (Part 2) must be set up first.
 
+### 1.6 Drivers (who can open `#driver`)
+
+Nothing to set up in Cloudflare. In the shop admin open **Drivers** and add
+each driver with their name, phone, vehicle number and **Google email**
+(Gmail). Only those emails can open the driver panel. Send your drivers the
+link shown on that page (`https://kadamalla.<your-name>.workers.dev/#driver`).
+
+- The driver opens the link and taps **Sign in with Google** with that email.
+- Then taps **Turn on order alerts** and allows notifications. New orders
+  then come to the phone with a sound, even when the page is closed.
+- **iPhone:** alerts work only after Safari → **Share → Add to Home
+  Screen**, and the driver opens the shop from that home screen icon
+  (iOS 16.4 or newer).
+- To send an order: **Orders** → choose the driver on the order → **Send
+  to driver**. The order then shows "Driver has seen it" when they open it.
+- **Remove** on the Drivers page locks the driver out at once. A driver who
+  still has orders to deliver cannot be removed (send those orders to
+  someone else first).
+
 ---
 
 ## Part 2 – Google login (works without WhatsApp)
@@ -332,12 +351,17 @@ server/src/seed.js         The first products and settings (copied into the data
 server/src/whatsapp.js     Sends the code with the WhatsApp Cloud API
 server/src/facebook.js     Checks the Facebook login with Facebook
 server/src/google.js       Checks the Google login (Google's signature on it)
+server/src/drivers.js      Drivers: the admin list, driver login, their orders, house locations
+server/src/push.js         Order alerts to the driver's phone (Web Push)
 server/src/tables.js       Makes the database tables (also in schema.sql)
 server/.dev.vars.example   Settings for testing on a PC
 .assetsignore              Files Cloudflare must not put online
 js/auth.js                 Login in the browser: uses the server, or the demo
 js/login.js                The login page
 js/live.js                 Gets the shop data and orders from the server (the demo site skips it)
+js/drivers.js              Shop admin: Drivers page and "Send to driver" on orders
+js/driver-panel.js         The driver panel (#driver)
+sw.js                      Shows the order alert on the driver's phone
 privacy.html               Privacy policy (Meta needs it)
 delete-data.html           How to delete your data (Meta needs it)
 ```
@@ -359,17 +383,21 @@ delete-data.html           How to delete your data (Meta needs it)
 - Customers can delete their account themselves (Account → Delete my account).
 - Shop admin: only a verified Google email that is in `ADMIN_EMAILS`. The
   server checks it on every admin action, not only on the login page.
+- Drivers: only a verified Google email that the admin added. Each driver
+  sees only the orders sent to them. Removing a driver ends their login at
+  once. Order alerts carry only the order number, area and time, and are
+  sent encrypted (Web Push), only to real push services.
 - Orders: the server works out the prices and the total itself (from the
   database), so a changed page cannot make an order cheaper. Cash on delivery only.
 
 ### On the server now
 
 Products (price, old price, stock, favorites, photos), ready packs, the
-home page, delivery areas, fees and time slots, and orders. The tables and
+home page, delivery areas, fees and time slots, orders, drivers and saved
+house locations. The tables and
 the first products are made by themselves the first time the server runs.
 
 ### Still in the browser only (next steps)
 
-Saved addresses and profile photos. Drivers and the driver page come
-later (the Drivers tab is hidden on the real shop for now). Order updates
+Saved addresses and profile photos. Order updates
 to the customer: the admin taps **WhatsApp** on the order (nothing is sent by itself).

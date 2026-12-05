@@ -101,3 +101,40 @@ CREATE TABLE IF NOT EXISTS admin_sessions (
   exp     INTEGER NOT NULL,
   created INTEGER NOT NULL
 );
+
+-- ---------- drivers (server/src/drivers.js, push.js) ----------
+
+-- delivery drivers: only these Google emails can open the driver panel
+CREATE TABLE IF NOT EXISTS drivers (
+  id      INTEGER PRIMARY KEY AUTOINCREMENT,  -- never given again after a driver is removed
+  name    TEXT NOT NULL,
+  phone   TEXT NOT NULL,                -- "077 123 4567"
+  vehicle TEXT NOT NULL,
+  email   TEXT NOT NULL UNIQUE,         -- the driver's Google email (lower case)
+  created INTEGER NOT NULL
+);
+
+-- driver logins (hash of the cookie)
+CREATE TABLE IF NOT EXISTS driver_sessions (
+  token   TEXT PRIMARY KEY,
+  driver  INTEGER NOT NULL,
+  exp     INTEGER NOT NULL,
+  created INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS driver_sessions_driver ON driver_sessions (driver);
+
+-- the orders of each driver (the driver number is inside the order data)
+CREATE INDEX IF NOT EXISTS orders_drv ON orders (json_extract(data, '$.drv'));
+
+-- exact house locations saved by drivers: "phone|address|area" -> JSON
+CREATE TABLE IF NOT EXISTS places (k TEXT PRIMARY KEY, data TEXT NOT NULL, ts INTEGER NOT NULL);
+
+-- phones that get order alerts (Web Push)
+CREATE TABLE IF NOT EXISTS push_subs (
+  endpoint TEXT PRIMARY KEY,            -- the phone's push address (Google, Apple, Mozilla)
+  driver   INTEGER NOT NULL,
+  p256dh   TEXT NOT NULL,               -- the phone's keys for encrypting the alert
+  auth     TEXT NOT NULL,
+  created  INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS push_subs_driver ON push_subs (driver);

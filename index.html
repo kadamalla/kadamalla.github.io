@@ -430,7 +430,7 @@
 
   <section id="vAdmDr" hidden>
     <div class="phead"><h1>Drivers</h1><span id="drCount"></span></div>
-    <p class="rules">Add your drivers here. On the <b>Orders</b> page, choose a driver for an order and tap <b>Send to driver</b>. The order then shows in the <a href="#driver" style="text-decoration:underline">driver panel</a> with a sound.</p>
+    <p class="rules">Add your drivers here. On the <b>Orders</b> page, choose a driver for an order and tap <b>Send to driver</b>. The order then shows in the <a href="#driver" style="text-decoration:underline">driver panel</a> with a sound.<span class="live-only"> Each driver logs in with the Google email you add here. Nobody else can open the driver panel. Send this link to your drivers: <b class="drlink" id="drLink"></b></span></p>
     <div class="acc" style="margin-top:12px">
       <div class="box"><div class="ahead"><h2>Drivers</h2><a class="cnt" href="#driver" target="_blank" rel="noopener">Open driver panel ↗</a></div>
         <div class="dvlist" id="drList"></div>
@@ -439,6 +439,7 @@
           <label class="f">Name<input id="drName" autocomplete="off"></label>
           <label class="f">Phone<input id="drPhone" inputmode="tel" placeholder="07X XXX XXXX" autocomplete="off"></label>
           <label class="f">Vehicle number<input id="drVeh" placeholder="e.g. CAB-1234" autocomplete="off"></label>
+          <label class="f">Google email (Gmail)<input id="drEmail" type="email" inputmode="email" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="name@gmail.com"></label>
           <p class="msg" id="drMsg" role="status"></p>
           <button class="order" type="submit">Add driver</button>
         </form></div>
@@ -450,7 +451,7 @@
 
   <section id="vDrv" hidden>
     <div class="dwrap" id="dBody"></div>
-    <p class="note">Demo driver panel. On the real site, drivers log in with a WhatsApp code, and orders and house locations are saved on the shop server, so they show on every phone.</p>
+    <p class="note demo-only">Demo driver panel. On the real site, drivers log in with Google (only the emails the shop added), and orders and house locations are saved on the shop server, so they show on every phone.</p>
   </section>
 
   <p class="note demo-only" id="admNote" hidden>Demo admin page. On the real site, this page has its own web address and an admin login, and changes are saved on the shop server.</p>

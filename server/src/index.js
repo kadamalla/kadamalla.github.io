@@ -2,6 +2,7 @@
    Kadamalla server (Cloudflare Worker).
    - /api/...  login with a WhatsApp code, Google or Facebook (this file)
                the shop, orders and the shop admin (shop.js)
+               delivery drivers and their order alerts (drivers.js, push.js)
    - anything else: the shop files (index.html, css, js, img) from the folder above
 
    API (all answers are JSON: {ok:true,...} or {ok:false, err:"text for the customer"})
@@ -17,6 +18,7 @@
      POST /api/account/delete                          -> {ok}         (logged in only)
      POST /api/logout                                  -> {ok}
      /api/shop, /api/pic/.., /api/order, /api/orders/mine, /api/admin/..  -> see shop.js
+     /api/driver/.., /api/admin/drivers, /api/admin/driver.., /api/admin/order/send -> see drivers.js
 
    Facebook: Facebook does not give us the phone number. The first time, the
    customer also checks the WhatsApp number with a code, and we keep the link
@@ -38,6 +40,7 @@ import { checkGoogleToken } from "./google.js";
 import { ensureTables } from "./tables.js";
 import { now, key, fmt, json, fail, enc, sha256, hmac, randomToken, sameText, googleId, readHexCookie } from "./util.js";
 import { shopGet, shopPost, forgetOrders } from "./shop.js";
+import { driverGet, driverPost } from "./drivers.js";
 
 // limits (js/auth.js shows the same numbers to the customer)
 const CODE_LEN = 6;
@@ -127,7 +130,10 @@ async function api(req, env, url) {
     return json({ ok: true, user: await currentUser(req, env), wa, sms: false, fb, google: googleId(env) });
   }
   const me = () => currentUser(req, env);
-  if (m === "GET") { const g = await shopGet(req, env, url, me); if (g) return g; }
+  if (m === "GET") {
+    const g = await shopGet(req, env, url, me); if (g) return g;
+    const d = await driverGet(req, env, url); if (d) return d;
+  }
   if (m !== "POST") return fail("Not found.", 404);
 
   // only our own pages may call the API (stops other sites using the cookie)
@@ -140,6 +146,8 @@ async function api(req, env, url) {
 
   const r = await shopPost(req, env, url, body, me);
   if (r) return r;
+  const d = await driverPost(req, env, url, body);
+  if (d) return d;
 
   if (p === "/api/login/send") return send(req, env, body);
   if (p === "/api/login/check") return check(req, env, body);

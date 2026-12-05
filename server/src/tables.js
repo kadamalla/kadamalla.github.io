@@ -27,7 +27,19 @@ const SQL = [
   `CREATE TABLE IF NOT EXISTS orders (no TEXT PRIMARY KEY, phone TEXT NOT NULL, created INTEGER NOT NULL, status INTEGER NOT NULL DEFAULT 0, data TEXT NOT NULL)`,
   `CREATE INDEX IF NOT EXISTS orders_phone ON orders (phone, created)`,
   `CREATE INDEX IF NOT EXISTS orders_created ON orders (created)`,
-  `CREATE TABLE IF NOT EXISTS admin_sessions (token TEXT PRIMARY KEY, email TEXT NOT NULL, exp INTEGER NOT NULL, created INTEGER NOT NULL)`
+  `CREATE TABLE IF NOT EXISTS admin_sessions (token TEXT PRIMARY KEY, email TEXT NOT NULL, exp INTEGER NOT NULL, created INTEGER NOT NULL)`,
+  // delivery drivers (see drivers.js): only these Google emails can open the driver panel
+  // (AUTOINCREMENT: a removed driver's number is never given to a new driver)
+  `CREATE TABLE IF NOT EXISTS drivers (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, phone TEXT NOT NULL, vehicle TEXT NOT NULL, email TEXT NOT NULL UNIQUE, created INTEGER NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS driver_sessions (token TEXT PRIMARY KEY, driver INTEGER NOT NULL, exp INTEGER NOT NULL, created INTEGER NOT NULL)`,
+  `CREATE INDEX IF NOT EXISTS driver_sessions_driver ON driver_sessions (driver)`,
+  // the orders of each driver (the driver number is inside the order data)
+  `CREATE INDEX IF NOT EXISTS orders_drv ON orders (json_extract(data, '$.drv'))`,
+  // exact house locations saved by drivers: phone + address + area -> place
+  `CREATE TABLE IF NOT EXISTS places (k TEXT PRIMARY KEY, data TEXT NOT NULL, ts INTEGER NOT NULL)`,
+  // phones that get order alerts (Web Push, see push.js)
+  `CREATE TABLE IF NOT EXISTS push_subs (endpoint TEXT PRIMARY KEY, driver INTEGER NOT NULL, p256dh TEXT NOT NULL, auth TEXT NOT NULL, created INTEGER NOT NULL)`,
+  `CREATE INDEX IF NOT EXISTS push_subs_driver ON push_subs (driver)`
 ];
 
 let done = null;   // once per server start

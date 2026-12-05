@@ -703,6 +703,19 @@ body.is-driver .toast{bottom:24px}
 #vAdmL:not([hidden]){display:flex;justify-content:center;padding-top:16px}
 .admg{display:flex;justify-content:center;min-height:44px;margin:4px 0 6px}
 #admLMsg{text-align:center}
+/* drivers (real shop): seen tick, alerts, driver login, link for drivers */
+.seen,.drrow small.alok{color:var(--green);font-weight:700}
+.drlink{overflow-wrap:anywhere;user-select:all;-webkit-user-select:all}
+.dlog{max-width:440px;width:100%;justify-self:center;text-align:center}
+#dLMsg{text-align:center}
+.dal{margin:0}
+p.dal.ok{color:var(--green);font-weight:700;font-size:14px}
+div.dal{display:grid;gap:8px;border:2px solid var(--lime)}
+div.dal .hint{margin:0}
+div.dal .msg{margin:0}
+div.dal .msg:empty{display:none}
+div.dal .order{justify-self:start}
+@media(max-width:520px){div.dal .order{justify-self:stretch}}
 /* orders: cancelled, cancel button, WhatsApp button */
 .ost.s4{background:color-mix(in srgb,var(--red) 14%,transparent);color:var(--red)}
 .aocx{color:var(--red)}
