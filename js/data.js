@@ -25,10 +25,14 @@ const svj=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
 // home page settings (the admin changes them on the "Home page" admin tab)
 const SITE_DEF={heroH:"Groceries delivered to your door.",heroP:"Spices, rice, sugar, noodles and more. You order, we deliver.",heroImg:"",freeOver:15000};
 let site=Object.assign({},SITE_DEF,ldj("site",{}));delete site.ann;
-let pchg=ldj("pchg",{}),pfav=ldj("pfav",[]),pout=ldj("pout",[]),pnew=ldj("pnew",[]);
+let pchg=ldj("pchg",{}),pold=ldj("pold",{}),pfav=ldj("pfav",[]),pout=ldj("pout",[]),pnew=ldj("pnew",[]);
 const isOut=id=>pout.includes(+id);
+// how much less than the shop price, in % (0 = no shop price shown)
+const offP=p=>p.old>p.price?Math.max(1,Math.round((1-p.price/p.old)*100)):0;
+// the shop price crossed out, and how much less we are
+const wasHTML=(p,long)=>p.old?`<span class="was"><span class="sr">Shop price </span>${long?"Shop price ":""}<s>${rs(p.old)}</s> <b>${long?"You save "+offP(p)+"%":"-"+offP(p)+"%"}</b></span>`:"";
 pnew.forEach(p=>{if(!P.some(x=>x.id===p.id))P.push(p)}); // products added by the admin
-P.forEach(p=>{p.old0=p.old;const c=pchg[p.id];if(c&&c[0]>0)p.price=c[0];p.old=p.old0>p.price?p.old0:0});
+P.forEach(p=>{p.old0=p.id in pold?+pold[p.id]||0:p.old;const c=pchg[p.id];if(c&&c[0]>0)p.price=c[0];p.old=p.old0>p.price?p.old0:0});
 
 const MIN=5000, MAXQ=99; // minimum pack total and max quantity per item
 const $=id=>document.getElementById(id);

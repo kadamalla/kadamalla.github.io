@@ -78,7 +78,7 @@ const openP=id=>{
   const p=byId(id);if(!p)return;const c=CATS[p.cat][1],have=cart[p.id]||0;dq={id:p.id,q:1};
   $("dlgB").innerHTML=`<div class="dh"><div class="pic" style="${tint(c)}">${ppic(p)}</div>
     <div><span class="dcat">${CATS[p.cat][0]}</span><h2 id="dlgT">${p.name}</h2><span class="size">${p.size}</span>
-    <span class="price">${rs(p.price)}${p.old?`<s>${rs(p.old)}</s>`:""}<small> each</small></span></div></div>
+    <span class="price">${wasHTML(p,1)}${rs(p.price)}<small> each</small></span></div></div>
     <p class="ddesc">${DESC[p.id]||esc(p.desc||"")}</p>
     ${have?`<p class="dhave">You already have <b>${have}</b> in your pack.</p>`:""}
     <div class="dq"><span id="dqL">How many to add?</span><div class="qty"><button type="button" data-dq="-1" aria-label="One less">−</button><input type="number" id="dqI" inputmode="numeric" min="1" max="${Math.max(1,MAXQ-have)}" value="1" aria-labelledby="dqL"><button type="button" data-dq="1" aria-label="One more">+</button></div></div>
@@ -125,7 +125,7 @@ const drawSite=()=>{
   $("heroH").textContent=site.heroH||SITE_DEF.heroH;$("heroP").textContent=site.heroP||"";$("heroP").hidden=!site.heroP;
   $("hMin").textContent="Min. order "+rs(MIN);
   const im=$("heroImg");im.hidden=!site.heroImg;$("heroSvg").style.display=site.heroImg?"none":"";if(site.heroImg)im.src=site.heroImg;else im.removeAttribute("src");
-  const maxOff=P.filter(p=>p.old&&!isOut(p.id)).reduce((m,p)=>Math.max(m,Math.round((1-p.price/p.old)*100)),0);
+  const maxOff=P.filter(p=>p.old&&!isOut(p.id)).reduce((m,p)=>Math.max(m,offP(p)),0);
   const go=t=>`<span class="go">${t} <span aria-hidden="true">→</span></span>`;
   $("banners").innerHTML=[
     packs.length?`<button type="button" class="ban" data-go="hpSec"><span><small>Ready packs</small><b>Everything for the month in one tap</b>${go("See packs")}</span>${svgI("box")}</button>`:"",

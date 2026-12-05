@@ -40,7 +40,7 @@ const liveGone=id=>{
 const liveApply=j=>{
   LIVE=true;
   P.length=0;for(const k in DESC)delete DESC[k];   // the server's text goes in p.desc
-  pout=[];pfav=[];pnew=[];pimg={};pchg={};
+  pout=[];pfav=[];pnew=[];pimg={};pchg={};pold={};
   (Array.isArray(j.products)?j.products:[]).forEach(liveProd);
   packs=Array.isArray(j.packs)?j.packs:[];
   site=Object.assign({},SITE_DEF,j.site||{});

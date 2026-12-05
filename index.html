@@ -345,7 +345,7 @@
 
   <section id="vAdmP" hidden>
     <div class="phead"><h1>Products &amp; prices</h1><span id="apCount"></span></div>
-    <p class="rules"><b>Change a price:</b> type the new price and press Enter. It saves at once, and Enter takes you to the next price. <b>Favorites:</b> tap the ☆ star on products whose price changes often. Then tap "Favorites" to see only those. <b>Stock:</b> turn the switch off when a product runs out. Customers then see "Out of stock". <b>Photos:</b> use a square photo with a plain, light background.</p>
+    <p class="rules"><b>Change a price:</b> type the new price and press Enter. It saves at once, and Enter takes you to the next price. <b>Shop price:</b> the usual price in other shops. Customers see it crossed out, with how much less we are (for example "-17%"). Leave it empty to show no shop price. <b>Favorites:</b> tap the ☆ star on products whose price changes often. Then tap "Favorites" to see only those. <b>Stock:</b> turn the switch off when a product runs out. Customers then see "Out of stock". <b>Photos:</b> use a square photo with a plain, light background.</p>
     <button class="addbtn" id="npOpen" type="button">+ Add new product</button>
     <form class="box" id="npForm" novalidate hidden style="margin-top:12px">
       <h2>New product</h2>
@@ -355,9 +355,11 @@
       <div class="fgrid two">
         <label class="f">Product name<input id="npName" maxlength="40" placeholder="e.g. Garlic powder"><span class="err">Enter a product name</span></label>
         <label class="f">Size<input id="npSize" maxlength="20" placeholder="e.g. 100 g, 1 kg, 1 L"><span class="err">Enter the size</span></label>
+        <label class="f">Our price (Rs)<input id="npPrice" type="number" inputmode="numeric" min="1" max="1000000" step="1" placeholder="e.g. 250"><span class="err">Enter a whole number from 1 to 1,000,000</span></label>
+        <label class="f">Shop price (Rs, optional)<input id="npOld" type="number" inputmode="numeric" min="1" max="1000000" step="1" placeholder="e.g. 300" aria-describedby="npOff"><span class="err">Must be more than our price, up to 1,000,000</span></label>
+        <p class="npoff full" id="npOff" aria-live="polite">The usual price in other shops. Customers see it crossed out, with how much less we are.</p>
         <label class="f">Category<select id="npCat"><option value="">Choose…</option></select><span class="err">Choose a category</span></label>
-        <label class="f">Price (Rs)<input id="npPrice" type="number" inputmode="numeric" min="1" max="1000000" step="1" placeholder="e.g. 250"><span class="err">Enter a whole number from 1 to 1,000,000</span></label>
-        <label class="f full">Short description (optional)<input id="npDesc" maxlength="120" placeholder="e.g. Made from dried garlic. Good for curries."></label>
+        <label class="f">Short description (optional)<input id="npDesc" maxlength="120" placeholder="e.g. Made from dried garlic. Good for curries."></label>
         <label class="chk full"><input type="checkbox" id="npStock" checked>In stock (customers can buy it now)</label>
       </div>
       <div class="btns"><button class="ghost" type="button" id="npCancel">Cancel</button><button class="order" type="submit">Add product</button></div>

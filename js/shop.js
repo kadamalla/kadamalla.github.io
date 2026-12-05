@@ -16,9 +16,9 @@ const ctrl=p=>{
 
 // one product card (used on the products page and in "Popular products" on the home page)
 const cardHTML=p=>{
-  const c=CATS[p.cat][1],off=p.old?Math.round((1-p.price/p.old)*100):0,out=isOut(p.id);
+  const c=CATS[p.cat][1],off=offP(p),out=isOut(p.id);
   const tag=out?`<span class="tag oos">Out of stock</span>`:off?`<span class="tag off">${off}% OFF</span>`:pnew.some(x=>x.id===p.id)?`<span class="tag new">New</span>`:p.pop>=10?`<span class="tag best">Best seller</span>`:"";
-  return`<article class="card${out?" oos":""}"><div class="pic" data-add="${p.id}" style="${tint(c)}">${ppic(p)}</div>${tag}<h3><button class="pname" data-add="${p.id}">${p.name}</button></h3><span class="size">${p.size}</span><div class="cfoot"><span class="price">${rs(p.price)}${p.old?`<s>${rs(p.old)}</s>`:""}</span>${ctrl(p)}</div></article>`;
+  return`<article class="card${out?" oos":""}"><div class="pic" data-add="${p.id}" style="${tint(c)}">${ppic(p)}</div>${tag}<h3><button class="pname" data-add="${p.id}">${p.name}</button></h3><span class="size">${p.size}</span><div class="cfoot"><span class="price">${wasHTML(p)}${rs(p.price)}</span>${ctrl(p)}</div></article>`;
 };
 const drawPop=()=>{$("popGrid").innerHTML=P.filter(p=>!isOut(p.id)).sort((a,b)=>b.pop-a.pop).slice(0,10).map(cardHTML).join("")};
 
