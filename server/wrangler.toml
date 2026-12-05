@@ -22,6 +22,8 @@ WA_TEMPLATE = "kadamalla_login"   # your approved Authentication template
 WA_LANG = "en"                    # the template language code (en, en_US, ...)
 WA_API_VERSION = "v23.0"
 FB_APP_ID = ""                    # Facebook login: your Meta App ID (empty = no Facebook button)
+GOOGLE_CLIENT_ID = ""             # Google login: the OAuth "Client ID" (...apps.googleusercontent.com)
+                                  # (empty = no Google button; it is public, no secret needed)
 
 # Secrets (never write them in this file):
 #   npx wrangler secret put WA_TOKEN      the permanent WhatsApp access token

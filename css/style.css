@@ -666,6 +666,11 @@ body.is-driver .toast{bottom:24px}
 .lgor::before,.lgor::after{content:"";flex:1;border-top:1px solid var(--line)}
 .fbbtn{height:52px;border-radius:14px;border:1px solid var(--line);background:var(--bg);font-weight:700;display:flex;align-items:center;justify-content:center;gap:10px;width:100%}
 .fbbtn:hover{background:var(--soft)}
+.lgalt{display:grid;gap:10px}
+#lgG{display:flex;justify-content:center;min-height:44px;color-scheme:light}
+#lgE0{margin:12px 0 0;text-align:center}
+#lgE0:empty{display:none}
+#lgGBack{margin-top:6px}
 .lgfb{display:flex;gap:10px;align-items:flex-start;background:var(--soft);border-radius:12px;padding:10px 12px;font-size:14px;margin:0 0 14px}
 .lgfb svg{flex:none;margin-top:1px}
 .lgdemo{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;background:color-mix(in srgb,var(--lime) 32%,transparent);border-radius:12px;padding:10px 12px;font-size:14px;margin:0 0 14px}

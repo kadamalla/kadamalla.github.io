@@ -169,7 +169,7 @@
         <h2><i>1</i>Delivery address</h2>
         <div class="fgrid two">
           <label class="f">Name<input id="cName" autocomplete="name" required><span class="err">Enter your name</span></label>
-          <label class="f">WhatsApp number<input id="cPhone" type="tel" inputmode="tel" autocomplete="tel" placeholder="07X XXX XXXX" required readonly><small>Your WhatsApp login number. Order updates go here.</small><span class="err">Enter a valid number (07XXXXXXXX)</span></label>
+          <label class="f"><span class="numL">WhatsApp number</span><input id="cPhone" type="tel" inputmode="tel" autocomplete="tel" placeholder="07X XXX XXXX" required readonly><small id="cPhoneT">Your WhatsApp login number. Order updates go here.</small><span class="err">Enter a valid number (07XXXXXXXX)</span></label>
         </div>
         <div class="opts saved" id="savedAddr" role="radiogroup" aria-label="Delivery address" hidden></div>
         <div class="fgrid two" id="newAddr">
@@ -237,9 +237,15 @@
           <button class="order wa" type="submit"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 20.5l1.3-4.2A8.5 8.5 0 1 1 8 19.4z"/><path d="M9 8.6c0 3.2 2.9 6.2 6.2 6.4l1.2-1.4-2-1-1 .8c-1-.4-2.2-1.6-2.6-2.6l.8-1-1-2z" fill="currentColor" stroke="none"/></svg>Send code on WhatsApp</button>
           <button class="lglink" type="button" id="lgSms">No WhatsApp? Get the code by SMS</button>
         </form>
-        <div id="lgFbWrap">
-          <div class="lgor"><span>or</span></div>
-          <button class="fbbtn" type="button" id="lgFb"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#1877F2"/><path d="M13.2 19v-6h2l.3-2.4h-2.3V9.2c0-.7.2-1.2 1.2-1.2h1.2V5.9c-.2 0-1-.1-1.8-.1-1.8 0-3 1.1-3 3.1v1.7h-2V13h2v6z" fill="#fff"/></svg>Continue with Facebook</button>
+        <p class="hint" id="lgNone" hidden>Login is not open yet. Please try again later.</p>
+        <div id="lgAlt">
+          <div class="lgor" id="lgOr"><span>or</span></div>
+          <div class="lgalt">
+            <div id="lgG" hidden></div>
+            <button class="fbbtn" type="button" id="lgGDemo" hidden><svg width="20" height="20" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.6 5.4 2.6 13.2l7.9 6.2C12.4 13.7 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.1 24.6c0-1.6-.1-3.1-.4-4.6H24v9h12.4c-.5 2.9-2.2 5.3-4.6 6.9l7.4 5.7c4.3-4 6.9-9.9 6.9-17z"/><path fill="#FBBC05" d="M10.5 28.6c-.5-1.4-.8-3-.8-4.6s.3-3.2.8-4.6l-7.9-6.2C.9 16.5 0 20.1 0 24s.9 7.5 2.6 10.8l7.9-6.2z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.4-5.7c-2.1 1.4-4.8 2.3-8.5 2.3-6.3 0-11.6-4.2-13.5-10l-7.9 6.2C6.6 42.6 14.6 48 24 48z"/></svg>Continue with Google</button>
+            <button class="fbbtn" type="button" id="lgFb"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#1877F2"/><path d="M13.2 19v-6h2l.3-2.4h-2.3V9.2c0-.7.2-1.2 1.2-1.2h1.2V5.9c-.2 0-1-.1-1.8-.1-1.8 0-3 1.1-3 3.1v1.7h-2V13h2v6z" fill="#fff"/></svg>Continue with Facebook</button>
+          </div>
+          <p class="msg bad" id="lgE0" role="alert"></p>
         </div>
       </div>
       <div id="lgS2" hidden>
@@ -262,6 +268,17 @@
           <button class="order" type="submit">Continue</button>
         </form>
       </div>
+      <div id="lgS4" hidden>
+        <h1>Add your phone number</h1>
+        <p class="lgfb"><svg width="20" height="20" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.6 5.4 2.6 13.2l7.9 6.2C12.4 13.7 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.1 24.6c0-1.6-.1-3.1-.4-4.6H24v9h12.4c-.5 2.9-2.2 5.3-4.6 6.9l7.4 5.7c4.3-4 6.9-9.9 6.9-17z"/><path fill="#FBBC05" d="M10.5 28.6c-.5-1.4-.8-3-.8-4.6s.3-3.2.8-4.6l-7.9-6.2C.9 16.5 0 20.1 0 24s.9 7.5 2.6 10.8l7.9-6.2z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.4-5.7c-2.1 1.4-4.8 2.3-8.5 2.3-6.3 0-11.6-4.2-13.5-10l-7.9 6.2C6.6 42.6 14.6 48 24 48z"/></svg><span id="lgGHi">Your Google account is connected.</span></p>
+        <p class="hint">Google does not share your phone number, so please add it once. We use it for your orders.</p>
+        <form id="lgF4" novalidate>
+          <label class="f">Your name<input id="lgGName" autocomplete="name" maxlength="60"><span class="err" id="lgE4n">Enter your name.</span></label>
+          <label class="f">Phone number<input id="lgGPhone" type="tel" inputmode="tel" autocomplete="tel" placeholder="07X XXX XXXX" maxlength="16"><span class="err" id="lgE4p">Enter a valid phone number, like 077 123 4567.</span></label>
+          <button class="order" type="submit">Continue</button>
+        </form>
+        <button class="lglink" type="button" id="lgGBack">&larr; Back</button>
+      </div>
       <small class="lgsmall">We use your number only for your orders and order updates. <a href="privacy.html">Privacy policy</a></small>
     </div>
   </section>
@@ -280,7 +297,7 @@
         <p class="msg" id="pPicMsg" role="status" style="margin:0 0 10px"></p>
         <div class="fgrid two">
           <label class="f">Name<input id="pfName" autocomplete="name"><span class="err">Enter your name</span></label>
-          <label class="f">WhatsApp number<input id="pfPhone" type="tel" readonly aria-describedby="pfPhoneHint"><small class="lockn" id="pfPhoneHint"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg><span>You log in with this WhatsApp number.</span></small></label>
+          <label class="f"><span class="numL">WhatsApp number</span><input id="pfPhone" type="tel" readonly aria-describedby="pfPhoneHint"><small class="lockn" id="pfPhoneHint"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg><span id="pfPhoneT">You log in with this WhatsApp number.</span></small></label>
         </div>
         <div class="btns"><button class="order" type="submit">Save profile</button></div>
         <p class="msg ok" id="pMsg" role="status" style="margin:8px 0 0"></p>

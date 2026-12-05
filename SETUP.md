@@ -1,16 +1,18 @@
-# Kadamalla – real login with WhatsApp and Facebook
+# Kadamalla – real login with Google, WhatsApp and Facebook
 
 This guide puts the shop on **Cloudflare (free plan)**, straight from the
 GitHub repo `kadamalla/kadamalla.github.io`. The login code goes to the
-customer's **WhatsApp**, and people can also **Continue with Facebook**.
+customer's **WhatsApp**, and people can also **Continue with Google** or
+**Continue with Facebook**.
 
 - Cloudflare Workers: runs the site and the login server (free: 100,000 requests a day)
 - Cloudflare D1: the database for customers and logins (free: 5 GB)
 - Meta WhatsApp Cloud API: sends the 6-digit code
 - Meta Facebook Login: "Continue with Facebook"
+- Google Sign-In: "Continue with Google" (free, no business papers needed)
 
 You only need a browser. Everything below is done on websites
-(Cloudflare, GitHub, Meta). No commands on your PC.
+(Cloudflare, GitHub, Google, Meta). No commands on your PC.
 
 The GitHub Pages site (https://kadamalla.github.io/) stays as it is: a demo
 that shows the code on the screen. The real login runs on the Cloudflare
@@ -67,20 +69,84 @@ Secrets → Add**:
 | Secret | `OTP_SECRET` | any long random text (40+ letters and numbers) |
 
 **Deploy** when it asks. (Keep this text the same forever: if it changes,
-all codes and Facebook links stop working.)
+all codes stop working and half-done Google or Facebook logins must start again.)
 
 ---
 
-## Part 2 – WhatsApp (Meta)
+## Part 2 – Google login (works without WhatsApp)
 
-### 2.1 Make the app
+Google is free and needs no business registration. Google does not give
+us the phone number, so the first time someone uses Google the site asks
+for their phone number once. After that, "Continue with Google" logs
+them in straight away.
+
+While WhatsApp is not set up, Google is the only way to log in. The
+phone number they type is not checked with a code, so call the customer
+if an order looks wrong.
+
+### 2.1 A Google Cloud project
+
+1. Go to https://console.cloud.google.com (the Kadamalla Gmail is fine).
+2. Top bar → project list → **New project** → name `Kadamalla` → **Create**.
+   Make sure the new project is picked in the top bar.
+
+### 2.2 The consent screen (what customers see)
+
+1. Menu → **APIs & Services → OAuth consent screen** (it may be called
+   **Google Auth Platform**) → **Get started**.
+2. App name: `Kadamalla`. User support email: the Kadamalla Gmail.
+3. Audience: **External**.
+4. Contact email: the Kadamalla Gmail → **Create**.
+5. **Branding** (left menu):
+   - App logo: `img/icon-512.png` from the repo (you can skip it)
+   - Application home page: `https://kadamalla.<your-name>.workers.dev`
+   - Privacy policy link: `https://kadamalla.<your-name>.workers.dev/privacy.html`
+   - Authorized domains: `workers.dev` may be refused; leave it empty if so.
+   - Save.
+6. **Audience** (left menu) → **Publish app** → Confirm.
+   (In "Testing", only the test users you add can log in.)
+   We ask only for name and ID (`openid`, `profile`), so Google does not
+   need to review the app.
+
+### 2.3 The Client ID
+
+1. **Clients** (or **APIs & Services → Credentials**) → **Create client**
+   (**Create credentials → OAuth client ID**).
+2. Application type: **Web application**. Name: `Kadamalla site`.
+3. **Authorized JavaScript origins** → **Add URI**:
+   `https://kadamalla.<your-name>.workers.dev` (no `/` at the end).
+   Leave **Authorized redirect URIs** empty.
+4. **Create**. Copy the **Client ID** (ends with
+   `.apps.googleusercontent.com`). It is public, like an address.
+   Do **not** copy the Client secret anywhere; the site does not need it.
+5. On GitHub edit `server/wrangler.toml`:
+   ```
+   GOOGLE_CLIENT_ID = "1234567890-abc123.apps.googleusercontent.com"
+   ```
+   and commit. Cloudflare puts it online in about a minute.
+
+The Google button shows only when the Client ID is set.
+
+**Try it:** open your workers.dev address → **Log in** →
+**Continue with Google** → pick your Google account → type your name and
+phone number once → done. Log out, then Google again: you are in at once.
+
+If the button says the origin is not allowed, check 2.3 step 3: the
+address must match exactly. Google can take a few minutes to accept a new
+address.
+
+---
+
+## Part 3 – WhatsApp (Meta)
+
+### 3.1 Make the app
 
 1. Go to https://developers.facebook.com → **My Apps** → **Create app**.
 2. Pick the use case **Connect with customers through WhatsApp**
-   (and later also Facebook Login, see Part 3). Name it "Kadamalla".
+   (and later also Facebook Login, see Part 4). Name it "Kadamalla".
 3. Make or pick a **Meta Business account** when it asks.
 
-### 2.2 The test number (free, for trying it)
+### 3.2 The test number (free, for trying it)
 
 1. Open **WhatsApp → API Setup**.
 2. Meta gives you a **test phone number**. Copy the **Phone number ID**
@@ -93,7 +159,7 @@ all codes and Facebook links stop working.)
 4. Under **To**, add your own WhatsApp number and confirm it with the code
    Meta sends. The test number can send to **5 numbers only**.
 
-### 2.3 The login message (template)
+### 3.3 The login message (template)
 
 WhatsApp only lets a business start a chat with an approved template.
 
@@ -109,7 +175,7 @@ WhatsApp only lets a business start a chat with an approved template.
 The message looks like: "*123456* is your verification code." with a
 **Copy code** button.
 
-### 2.4 A token that does not expire
+### 3.4 A token that does not expire
 
 The token on the API Setup page stops working after 24 hours.
 Make a permanent one:
@@ -135,13 +201,13 @@ number → the code arrives on WhatsApp.
 
 ---
 
-## Part 3 – Facebook login
+## Part 4 – Facebook login
 
 Facebook does not give us the phone number. So the first time someone
 uses Facebook, the site asks for their WhatsApp number once (with a code).
 After that, "Continue with Facebook" logs them in straight away.
 
-### 3.1 Add Facebook Login to the same app
+### 4.1 Add Facebook Login to the same app
 
 1. https://developers.facebook.com → your Kadamalla app →
    **Use cases → Add use case → Authenticate and request data from users
@@ -155,7 +221,7 @@ After that, "Continue with Facebook" logs them in straight away.
    - **Valid OAuth Redirect URIs**: the same address with `/` at the end
    - Save.
 
-### 3.2 App settings → Basic
+### 4.2 App settings → Basic
 
 | Field                            | What to put                                                   |
 |----------------------------------|---------------------------------------------------------------|
@@ -167,7 +233,7 @@ After that, "Continue with Facebook" logs them in straight away.
 
 Save.
 
-### 3.3 Give the App ID and App secret to Cloudflare
+### 4.3 Give the App ID and App secret to Cloudflare
 
 1. Copy the **App ID** (top of App settings → Basic). It is public.
    On GitHub edit `server/wrangler.toml`:
@@ -183,7 +249,7 @@ Save.
 
 The Facebook button shows only when both are set.
 
-### 3.4 Go live
+### 4.4 Go live
 
 While the app is in **Development** mode, only you (and people you add
 under **App roles**) can log in with Facebook. When it works:
@@ -196,7 +262,7 @@ you are in at once.
 
 ---
 
-## Part 4 – Before real customers use it
+## Part 5 – Before real customers use it
 
 - **Your own WhatsApp number**: in WhatsApp Manager add a real business
   number (one that is not used on the WhatsApp app), verify it, and put
@@ -208,14 +274,14 @@ you are in at once.
   "WhatsApp Business Platform pricing" page for the Sri Lanka price.
 - **Your own domain** later (for example kadamalla.lk): Cloudflare →
   **kadamalla → Settings → Domains & Routes**. Then add the new address in
-  Facebook Login (3.1, 3.2) too.
+  Google (2.3) and Facebook Login (4.1, 4.2) too.
 - **Never** set `DEV_SHOW_CODE` in Cloudflare. It is only for testing on a PC.
 
 To see errors: Cloudflare → **kadamalla → Logs** (turn on "Workers Logs").
 
 ---
 
-## Part 5 – Test on a PC (optional, for a developer)
+## Part 6 – Test on a PC (optional, for a developer)
 
 Needs Node.js 18+. In the `server` folder:
 
@@ -228,7 +294,7 @@ npm run dev
 
 Open http://localhost:8787. `.dev.vars` has `DEV_SHOW_CODE=1`, so the code
 is shown on the page and nothing is sent. Facebook only works on an
-address you added in 3.1.
+address you added in 4.1.
 
 **Tip (Windows):** if `npm run db:local` says "internal error", the folder
 path is too long. Move the project to a short folder like `C:\kadamalla`.
@@ -238,10 +304,11 @@ path is too long. Move the project to a short folder like `C:\kadamalla`.
 ## What is where
 
 ```
-server/wrangler.toml       Cloudflare settings (database id, WhatsApp phone id, FB App ID)
+server/wrangler.toml       Cloudflare settings (database id, WhatsApp phone id, FB App ID, Google Client ID)
 server/src/index.js        The login server (/api/...)
 server/src/whatsapp.js     Sends the code with the WhatsApp Cloud API
 server/src/facebook.js     Checks the Facebook login with Facebook
+server/src/google.js       Checks the Google login (Google's signature on it)
 server/src/tables.js       Makes the database tables (also in schema.sql)
 server/.dev.vars.example   Settings for testing on a PC
 .assetsignore              Files Cloudflare must not put online
@@ -262,6 +329,9 @@ delete-data.html           How to delete your data (Meta needs it)
 - Facebook: the server asks Facebook if the login is real and made for
   **our** app, using the App secret. A Facebook account is linked to a
   number only after a WhatsApp code for that number.
+- Google: the server checks Google's signature on the login and that it
+  was made for **our** Client ID and has not expired. A Google account is
+  linked to one number, and only to a number that has no account yet.
 - Customers can delete their account themselves (Account → Delete my account).
 
 ### Still in the browser only (next steps)

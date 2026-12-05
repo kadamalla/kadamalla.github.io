@@ -13,7 +13,7 @@ const LG_LEAD={
 const lgBoxes=()=>[...$("lgOtp").querySelectorAll("input")];
 
 const lgShow=n=>{
-  lgStep=n;["lgS1","lgS2","lgS3"].forEach((id,i)=>$(id).hidden=i+1!==n);
+  lgStep=n;["lgS1","lgS2","lgS3","lgS4"].forEach((id,i)=>$(id).hidden=i+1!==n);
   clearInterval(lgTick);if(n===2){lgTimer();lgTick=setInterval(lgTimer,1000)}
 };
 const lgTimer=()=>{
@@ -22,37 +22,50 @@ const lgTimer=()=>{
   b.disabled=s>0||lgWorking;b.textContent=s>0?`Resend code in ${s}s`:"Resend code";$("lgSw").disabled=s>0||lgWorking;
 };
 const lgErr1=t=>{const f=$("lgPhone").closest(".f");f.classList.toggle("bad",!!t);if(t)$("lgE1").textContent=t;$("lgPhone").setAttribute("aria-invalid",!!t)};
+const lgErr0=t=>{$("lgE0").textContent=t||""};   // Google / Facebook problems
+const lgErr4=(id,t)=>{
+  ["lgGName","lgGPhone"].forEach(x=>{const on=x===id&&!!t;$(x).closest(".f").classList.toggle("bad",on);$(x).setAttribute("aria-invalid",on)});
+  if(t)$(id==="lgGName"?"lgE4n":"lgE4p").textContent=t;
+};
 const lgErr2=t=>{$("lgE2").textContent=t||"";$("lgOtp").classList.toggle("bad",!!t)};
 const lgClear=()=>{lgBoxes().forEach(i=>i.value="");lgErr2("")};
 // while we wait for the server: lock the buttons so nobody taps twice
 const lgBusy=on=>{
   lgWorking=on;
-  document.querySelectorAll("#lgS1 button,#lgS2 button,#lgS3 button").forEach(b=>{
+  document.querySelectorAll("#lgS1 button,#lgS2 button,#lgS3 button,#lgS4 button").forEach(b=>{
     if(on){b.dataset.was=b.disabled?"1":"";b.disabled=true}else if(b.id!=="lgRe"&&b.id!=="lgSw")b.disabled=b.dataset.was==="1";
   });
   document.querySelector(".lgcard")?.setAttribute("aria-busy",on);
   if(!on&&lgStep===2)lgTimer();
 };
-// SMS and Facebook show only when they work (the demo has both)
+// WhatsApp, SMS, Google and Facebook show only when they work (the demo has all)
 const lgModes=()=>{
-  const sms=Auth.canSms(),srv=Auth.isServer(),can=Auth.canFacebook();
+  const srv=Auth.isServer(),wa=Auth.canWa(),sms=wa&&Auth.canSms(),can=Auth.canFacebook(),g=Auth.canGoogle();
   $("lgSms").hidden=!sms;$("lgSw").hidden=!sms;
   if(srv&&can)Auth.fbPrep();   // load Facebook's script before the tap
   const fb=Auth.fromFacebook(),n=Auth.facebookName().split(" ")[0];
-  $("lgFbNote").hidden=!fb;$("lgFbWrap").hidden=fb||!can;
+  $("lgF1").hidden=!wa;$("lgNone").hidden=wa||can||g;
+  $("lgFbNote").hidden=!fb;$("lgAlt").hidden=fb||!(can||g);
+  $("lgOr").hidden=!wa;$("lgFb").hidden=!can;
+  $("lgGDemo").hidden=!g||srv;$("lgG").hidden=!g||!srv;
+  if(srv&&g&&!fb)Auth.googleButton($("lgG"),lgGoogle).then(on=>{
+    if(!on&&lgStep===1&&!$("lgE0").textContent)lgErr0("Google login could not load. Check your internet, then reload the page.");
+  });
   if(fb)$("lgFbT").textContent=(srv?(n?`Hi ${n}, your Facebook is connected.`:"Your Facebook is connected.")
     :"Facebook is connected (demo).")+" Facebook does not share your phone number, so please add your WhatsApp number once.";
 };
 
 // called by view() in app.js when #login opens
 const drawLogin=()=>{
-  $("lgLead").textContent=(LG_LEAD[lgNext]||"Log in to order and follow your orders.")+" We send a 6-digit code to your WhatsApp.";
   lgModes();
+  $("lgLead").textContent=(LG_LEAD[lgNext]||"Log in to order and follow your orders.")
+    +(Auth.canWa()?" We send a 6-digit code to your WhatsApp.":"");
   const nk=Auth.needName();   // code was right, but the name was not saved yet
   if(nk&&!lgNewKey){lgNewKey=nk;$("lgNum").textContent=Auth.fmt(nk);$("lgName").value=""}
   if(lgStep===3&&lgNewKey||nk){lgShow(3);return}
   if(lgStep===2&&Auth.pending()){lgShow(2);return}
-  lgErr1("");lgShow(1);
+  if(lgStep===4&&Auth.fromGoogle()){lgShow(4);return}
+  lgErr1("");lgErr0("");lgShow(1);
 };
 
 // step 1: number -> send code
@@ -82,6 +95,34 @@ $("lgFb").addEventListener("click",async()=>{
   if(r.needName){lgNewKey=r.key;$("lgNum").textContent=r.phone;$("lgName").value="";lgShow(3);$("lgName").focus();return}
   lgErr1("");lgModes();$("lgPhone").focus();   // first time: add the WhatsApp number
 });
+
+// "Continue with Google": Google's button (server) or the demo button
+const lgGoogle=r=>{
+  if(r.busy){lgBusy(true);return}
+  lgBusy(false);
+  if(!r.ok){if(!r.cancel)lgErr0(r.err);return}
+  lgErr0("");
+  if(r.in){lgDone("Welcome back, "+r.name.split(" ")[0]+"!");return}
+  if(r.needName){lgNewKey=r.key;$("lgNum").textContent=r.phone;$("lgName").value="";lgShow(3);$("lgName").focus();return}
+  // first time: add the phone number (and check the name) once
+  const first=String(r.name||"").split(" ")[0];
+  $("lgGHi").textContent=first?`Hi ${first}, your Google account is connected.`:"Your Google account is connected.";
+  $("lgGName").value=r.name||"";$("lgGPhone").value="";lgErr4("","");
+  lgShow(4);($("lgGName").value?$("lgGPhone"):$("lgGName")).focus();
+};
+$("lgGDemo").addEventListener("click",()=>{if(!lgWorking)lgGoogle(Auth.googleDemo())});
+$("lgF4").addEventListener("submit",async e=>{
+  e.preventDefault();
+  if(lgWorking)return;
+  lgBusy(true);const r=await Auth.googlePhone($("lgGPhone").value,$("lgGName").value);lgBusy(false);
+  if(!r.ok){
+    if(r.restart){lgShow(1);lgErr0(r.err);return}
+    const id=r.field==="name"?"lgGName":"lgGPhone";lgErr4(id,r.err);$(id).focus();return}
+  lgErr4("","");
+  lgDone("Welcome, "+r.name.split(" ")[0]+"!");
+});
+["lgGName","lgGPhone"].forEach(id=>$(id).addEventListener("input",()=>{if($(id).closest(".f.bad"))lgErr4(id,"")}));
+$("lgGBack").addEventListener("click",()=>{Auth.cancelGoogle();lgErr0("");lgShow(1)});
 
 // step 2: the code boxes (type, paste or let the phone fill it)
 const lgFillFrom=(i,txt)=>{
@@ -140,14 +181,21 @@ $("lgF3").addEventListener("submit",async e=>{
 });
 $("lgName").addEventListener("input",()=>$("lgName").closest(".f").classList.remove("bad"));
 
+// "WhatsApp number" only while WhatsApp codes work, else "Phone number"
+const lgWords=()=>{
+  const wa=Auth.canWa();
+  document.querySelectorAll(".numL").forEach(s=>s.textContent=wa?"WhatsApp number":"Phone number");
+  $("pfPhoneT").textContent=wa?"You log in with this WhatsApp number.":"This is your account's phone number.";
+  $("cPhoneT").textContent=wa?"Your WhatsApp login number. Order updates go here.":"Your account's phone number. We call this number about your order.";
+};
 // after login / logout: load this customer's profile and addresses again
 const lgApply=()=>{
-  loadUser();drawProf();
+  lgWords();loadUser();drawProf();
   const io=Auth.isIn(),d=$("drLog");
   d.textContent=io?"Log out":"Log in";d.classList.toggle("del",io);
 };
 const lgDone=msg=>{
-  lgNewKey=null;lgStep=1;$("lgPhone").value="";lgClear();lgApply();
+  lgNewKey=null;lgStep=1;$("lgPhone").value="";$("lgGPhone").value="";lgClear();lgErr0("");lgApply();
   toast(msg);const go=lgNext||"account";lgNext="account";location.replace("#"+go);
 };
 const lgOut=()=>{
@@ -156,10 +204,10 @@ const lgOut=()=>{
   if(h==="checkout"||h==="orders"||h==="account")location.hash="home";else view();
 };
 $("pOut").addEventListener("click",lgOut);
-// "Delete my account": the login, the Facebook link and this phone's saved addresses
+// "Delete my account": the login, the Facebook / Google link and this phone's saved addresses
 $("pDel").addEventListener("click",async()=>{
   if(!Auth.isIn())return;
-  if(!confirm("Delete your account? Your login, your Facebook link and your saved addresses will be removed. This cannot be undone."))return;
+  if(!confirm("Delete your account? Your login, your Google or Facebook link and your saved addresses will be removed. This cannot be undone."))return;
   const b=$("pDel");b.disabled=true;const r=await Auth.remove();b.disabled=false;
   if(!r.ok){toast(r.err);return}
   try{localStorage.removeItem("addrs:"+r.key)}catch(e){}

@@ -16,7 +16,10 @@ const SQL = [
   `CREATE INDEX IF NOT EXISTS sessions_exp ON sessions (exp)`,
   // Facebook account -> WhatsApp number (one Facebook per number)
   `CREATE TABLE IF NOT EXISTS fb_links (fb_id TEXT PRIMARY KEY, phone TEXT NOT NULL, created INTEGER NOT NULL)`,
-  `CREATE INDEX IF NOT EXISTS fb_links_phone ON fb_links (phone)`
+  `CREATE INDEX IF NOT EXISTS fb_links_phone ON fb_links (phone)`,
+  // Google account -> phone number (typed once, see index.js)
+  `CREATE TABLE IF NOT EXISTS google_links (g_id TEXT PRIMARY KEY, phone TEXT NOT NULL, created INTEGER NOT NULL)`,
+  `CREATE INDEX IF NOT EXISTS google_links_phone ON google_links (phone)`
 ];
 
 let done = null;   // once per server start

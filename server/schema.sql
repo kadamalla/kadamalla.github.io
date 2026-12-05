@@ -46,3 +46,13 @@ CREATE TABLE IF NOT EXISTS fb_links (
   created INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS fb_links_phone ON fb_links (phone);
+
+-- Google account -> phone number. Google does not give the phone number,
+-- so the customer types it once (not checked with a code until WhatsApp works;
+-- that is why it must be a number with no account yet).
+CREATE TABLE IF NOT EXISTS google_links (
+  g_id    TEXT PRIMARY KEY,          -- the Google account id ("sub")
+  phone   TEXT NOT NULL,
+  created INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS google_links_phone ON google_links (phone);

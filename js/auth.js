@@ -8,6 +8,10 @@
      login cookie (HttpOnly, the browser JS never sees it).
      "Continue with Facebook" works when the server sends its Facebook App ID:
      Facebook's own script opens the Facebook login, the server checks it.
+     "Continue with Google" works when the server sends its Google client ID:
+     Google's own button gives a sign-in token, the server checks it. Google
+     does not give the phone number, so the customer types it once.
+     WhatsApp codes show only when the server can send them (wa).
    - DEMO: no server (python http.server, the claude.ai preview). The code is
      made here in the browser and shown on the screen. Nothing is sent.
 
@@ -42,6 +46,7 @@ const Auth=(()=>{
   let mode=rd("authMode","demo")==="server"?"server":"demo";
   let srvMe=mode==="server"?rd("authMe",null):null;   // {key,name,phone} from the server
   let srvSms=false,srvFb="";   // srvFb: Facebook App ID from the server ("" = no Facebook)
+  let srvWa=true,srvGoogle=""; // srvWa: WhatsApp codes work; srvGoogle: Google client ID ("" = no Google)
   const subs=[];
   const changed=()=>subs.forEach(f=>{try{f()}catch(e){console.error(e)}});
   const setMe=u=>{srvMe=u&&key(u.key)?{key:key(u.key),name:u.name||"",phone:fmt(u.key)}:null;srvMe?wr("authMe",srvMe):rm("authMe")};
@@ -63,12 +68,17 @@ const Auth=(()=>{
     let res=null;
     try{res=await fetch(API+"/me",{credentials:"same-origin",cache:"no-store"})}catch(e){}
     const j=res&&(res.headers.get("content-type")||"").includes("json")?await res.json().catch(()=>null):null;
-    const before=JSON.stringify([mode,srvMe]);
-    if(j&&j.ok){mode="server";srvSms=!!j.sms;srvFb=/^\d{5,20}$/.test(j.fb||"")?j.fb:"";setMe(j.user)}
+    const state=()=>JSON.stringify([mode,srvMe,srvSms,srvFb,srvWa,srvGoogle]),before=state();   // the login options count too
+    if(j&&j.ok){
+      mode="server";srvSms=!!j.sms;srvFb=/^\d{5,20}$/.test(j.fb||"")?j.fb:"";
+      srvWa=j.wa!==false;   // older servers do not say: they always had WhatsApp
+      srvGoogle=/^[\w.-]{10,120}\.apps\.googleusercontent\.com$/.test(j.google||"")?j.google:"";
+      setMe(j.user);
+    }
     else if(res&&res.status===404){mode="demo";srvMe=null;rm("authMe")}   // no server here
     // no answer at all (offline): keep the last mode
     wr("authMode",mode);
-    if(JSON.stringify([mode,srvMe])!==before)changed();
+    if(state()!==before)changed();
     return mode;
   })();
 
@@ -112,6 +122,45 @@ const Auth=(()=>{
   };
   const fbReady=()=>!!(window.FB&&FB.login);
 
+  // Google's sign-in script (server mode only). Google draws its own button;
+  // when the customer picks an account, gGot gets the sign-in token.
+  let gLoad=null,gCb=null;
+  let gOn=false,gName="";   // came from "Continue with Google" and still needs the number
+  const gPrep=()=>{
+    if(!srvGoogle)return Promise.resolve(false);
+    if(gLoad)return gLoad;
+    gLoad=new Promise(ok=>{
+      let over=false;
+      const start=()=>{
+        if(over)return;over=true;clearTimeout(slow);
+        try{google.accounts.id.initialize({client_id:srvGoogle,callback:gGot,ux_mode:"popup",auto_select:false,cancel_on_tap_outside:true});ok(true)}
+        catch(e){console.error(e);gLoad=null;ok(false)}
+      };
+      const stop=()=>{if(over)return;over=true;clearTimeout(slow);gLoad=null;ok(false)};
+      // blocked or very slow (ad blocker, weak signal): say so instead of an empty space
+      const slow=setTimeout(stop,15000);
+      if(window.google?.accounts?.id)return start();   // came late after an earlier try
+      const s=document.createElement("script");
+      s.src="https://accounts.google.com/gsi/client";s.async=true;
+      s.onload=start;s.onerror=stop;
+      document.head.appendChild(s);
+    });
+    return gLoad;
+  };
+  // answers like facebook(): {ok,in,name} / {ok,link,name} / {ok,needName,...} / {ok:false,err}
+  const gAnswer=r=>{
+    if(!r.ok)return r;
+    if(r.link){gOn=true;gName=String(r.name||"");return{ok:true,link:true,name:gName}}
+    gOn=false;gName="";setMe(r.user);
+    return r.isNew||!srvMe?{ok:true,needName:true,key:r.user.key,phone:fmt(r.user.key)}:{ok:true,in:true,name:srvMe.name};
+  };
+  const gGot=async res=>{
+    const cb=gCb||(()=>{});
+    cb({busy:true});
+    const r=await api(API+"/login/google",{credential:String(res&&res.credential||"")});
+    cb(gAnswer(r));
+  };
+
   const srv=()=>mode==="server";
   const pic=k=>rd("pic:"+k,"");
 
@@ -119,7 +168,9 @@ const Auth=(()=>{
     CODE_LEN,key,fmt,intl,ready,
     isServer:srv,
     canSms:()=>!srv()||srvSms,
+    canWa:()=>!srv()||srvWa,
     canFacebook:()=>!srv()||!!srvFb,
+    canGoogle:()=>!srv()||!!srvGoogle,
     fbPrep,
     onChange(fn){subs.push(fn)},
 
@@ -238,6 +289,50 @@ const Auth=(()=>{
     fromFacebook:()=>fbOn,
     facebookName:()=>fbName,
 
+    // "Continue with Google" (server mode): draws Google's button in el.
+    // cb gets {busy:true} while the server checks, then the answer (see gAnswer).
+    async googleButton(el,cb){
+      gCb=cb;
+      if(!srv()||!srvGoogle||!(await gPrep()))return false;
+      if(!el.firstChild){
+        const w=Math.max(200,Math.min(400,Math.round(el.clientWidth||320)));
+        google.accounts.id.renderButton(el,{type:"standard",theme:"outline",size:"large",text:"continue_with",shape:"rectangular",logo_alignment:"center",width:w});
+      }
+      return true;
+    },
+    // the demo's own "Continue with Google" button (no Google, nothing is sent)
+    googleDemo(){
+      const k=rd("gDemo","");
+      if(k&&users[k]){
+        gOn=false;ses={key:k,at:Date.now(),exp:Date.now()+SESSION_LIFE};wr("auth",ses);
+        return{ok:true,in:true,name:users[k].name};
+      }
+      gOn=true;gName="";return{ok:true,link:true,name:""};
+    },
+    // first Google login: the phone number (typed, not checked) and the name.
+    // The number must not have an account yet. Answers {ok,name} or {ok:false,err,field?,restart?}
+    async googlePhone(phone,name){
+      await ready;
+      name=String(name||"").trim().replace(/\s+/g," ");
+      if(name.length<2)return{ok:false,err:"Enter your name.",field:"name"};
+      if(name.length>60)return{ok:false,err:"Please use a shorter name.",field:"name"};
+      const k=key(phone);
+      if(!k)return{ok:false,err:"Enter a valid phone number, like 077 123 4567.",field:"phone"};
+      if(!gOn)return{ok:false,err:"Please tap Continue with Google again.",restart:true};
+      if(srv()){
+        const r=await api(API+"/login/google/phone",{phone:k,name});
+        if(!r.ok){if(r.restart){gOn=false;gName=""}return r}
+        gOn=false;gName="";setMe(r.user);
+        return{ok:true,name:srvMe?srvMe.name:name};
+      }
+      if(users[k])return{ok:false,err:"This number already has an account. Please use another number.",field:"phone"};
+      users[k]={name,phone:fmt(k)};saveUsers();wr("gDemo",k);
+      ses={key:k,at:Date.now(),exp:Date.now()+SESSION_LIFE};wr("auth",ses);gOn=false;gName="";
+      return{ok:true,name};
+    },
+    fromGoogle:()=>gOn,
+    cancelGoogle(){gOn=false;gName=""},
+
     // change number / start again
     reset(){wait=null},
     cancelFacebook(){fbOn=false;fbName=""},
@@ -265,13 +360,14 @@ const Auth=(()=>{
 
     // log out (server: clears the cookie)
     out(){
-      wait=null;fbOn=false;fbName="";
+      wait=null;fbOn=false;fbName="";gOn=false;gName="";
+      if(window.google&&google.accounts&&google.accounts.id)try{google.accounts.id.disableAutoSelect()}catch(e){}
       if(srv()){setMe(null);return api(API+"/logout",{})}
       ses=null;rm("auth");return Promise.resolve({ok:true});
     },
 
     // "Delete my account" (My profile): the server removes the customer,
-    // the Facebook link and every login. Orders and addresses on this
+    // the Facebook and Google links and every login. Orders and addresses on this
     // phone are removed by account.js.
     async remove(){
       await ready;
@@ -279,11 +375,12 @@ const Auth=(()=>{
         if(!srvMe)return{ok:false,err:"Please log in again."};
         const k=srvMe.key,r=await api(API+"/account/delete",{});
         if(!r.ok)return r;
-        rm("pic:"+k);wait=null;fbOn=false;fbName="";setMe(null);
+        rm("pic:"+k);wait=null;fbOn=false;fbName="";gOn=false;gName="";setMe(null);
         return{ok:true,key:k};
       }
       if(!ses)return{ok:false,err:"Please log in again."};
-      const k=ses.key;delete users[k];saveUsers();ses=null;rm("auth");wait=null;fbOn=false;
+      const k=ses.key;delete users[k];saveUsers();ses=null;rm("auth");wait=null;fbOn=false;gOn=false;
+      if(rd("gDemo","")===k)rm("gDemo");
       return{ok:true,key:k};
     }
   };

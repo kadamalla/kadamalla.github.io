@@ -1,14 +1,17 @@
 /* server/src/index.js
    Kadamalla server (Cloudflare Worker).
-   - /api/...  login with a WhatsApp code or Facebook (this file)
+   - /api/...  login with a WhatsApp code, Google or Facebook (this file)
    - anything else: the shop files (index.html, css, js, img) from the folder above
 
    API (all answers are JSON: {ok:true,...} or {ok:false, err:"text for the customer"})
-     GET  /api/me              who is logged in        -> {ok, user|null, sms, fb}
+     GET  /api/me              who is logged in        -> {ok, user|null, wa, sms, fb, google}
      POST /api/login/send      {phone, via:"wa"|"sms"} -> {ok, phone, via, isNew, wait}
      POST /api/login/check     {phone, code, fb?}      -> {ok, isNew, user, linked} + login cookie
      POST /api/login/facebook  {token}                 -> {ok, user} (linked before) + login cookie
                                                           or {ok, link:true, name} (add the number once)
+     POST /api/login/google    {credential}            -> {ok, user} (number added before) + login cookie
+                                                          or {ok, link:true, name} (add the number once)
+     POST /api/login/google/phone {phone, name}        -> {ok, user} + login cookie
      POST /api/profile         {name}                  -> {ok, user}   (logged in only)
      POST /api/account/delete                          -> {ok}         (logged in only)
      POST /api/logout                                  -> {ok}
@@ -17,11 +20,18 @@
    customer also checks the WhatsApp number with a code, and we keep the link
    (Facebook id -> number). After that "Continue with Facebook" logs in at once.
 
+   Google: Google does not give the phone number either. Until WhatsApp
+   messages work (Meta needs a registered business for that), the customer
+   types the number once and we keep it with the Google account. That number is
+   NOT checked, so it can never take over a number that already has an account.
+   (When WhatsApp works, a WhatsApp code for a number logs in to that account.)
+
    Settings: see wrangler.toml and SETUP.md.
-   Secrets: WA_TOKEN, OTP_SECRET, FB_APP_SECRET. */
+   Secrets: WA_TOKEN, OTP_SECRET, FB_APP_SECRET (Google needs no secret). */
 
 import { sendWhatsAppCode } from "./whatsapp.js";
 import { checkFacebookToken } from "./facebook.js";
+import { checkGoogleToken } from "./google.js";
 import { ensureTables } from "./tables.js";
 
 // limits (js/auth.js shows the same numbers to the customer)
@@ -35,6 +45,8 @@ const SESSION_LIFE = 30 * 86400;    // stay logged in for 30 days
 const COOKIE = "kd_ses";
 const FB_COOKIE = "kd_fb";          // Facebook account waiting for its number (signed)
 const FB_LIFE = 15 * 60;            // 15 minutes to check the number
+const G_COOKIE = "kd_g";            // Google account waiting for its number (signed)
+const LINK_LIFE = 15 * 60;          // 15 minutes to add the number
 
 const now = () => Math.floor(Date.now() / 1000);
 
@@ -86,22 +98,27 @@ const setCookie = (token, maxAge) =>
   `${COOKIE}=${token}; Path=/; Max-Age=${maxAge}; HttpOnly; Secure; SameSite=Lax`;
 const setFbCookie = (value, maxAge) =>
   `${FB_COOKIE}=${value}; Path=/api/; Max-Age=${maxAge}; HttpOnly; Secure; SameSite=Lax`;
+const setGCookie = (value, maxAge) =>
+  `${G_COOKIE}=${value}; Path=/api/; Max-Age=${maxAge}; HttpOnly; Secure; SameSite=Lax`;
 
-// the Facebook account that still needs its number: "base64(json).signature"
+// the Facebook / Google account that still needs its number: "base64(json).signature"
+// kind ("fb" or "g") is part of the signature, so one cannot be used as the other
 const b64 = s => btoa(String.fromCharCode(...enc(s))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 const unb64 = s => new TextDecoder().decode(Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/")), c => c.charCodeAt(0)));
-async function makeFbCookie(env, fb) {
-  const data = b64(JSON.stringify({ id: fb.id, name: String(fb.name || "").slice(0, 80), exp: now() + FB_LIFE }));
-  return data + "." + await hmac(env.OTP_SECRET, "fb:" + data);
+async function makeLinkCookie(env, kind, who, life) {
+  const data = b64(JSON.stringify({ id: who.id, name: String(who.name || "").slice(0, 80), exp: now() + life }));
+  return data + "." + await hmac(env.OTP_SECRET, kind + ":" + data);
 }
-async function readFbCookie(req, env) {
-  const m = (req.headers.get("cookie") || "").match(new RegExp("(?:^|;\\s*)" + FB_COOKIE + "=([A-Za-z0-9_-]+)\\.([a-f0-9]{64})"));
-  if (!m || !sameText(await hmac(env.OTP_SECRET, "fb:" + m[1]), m[2])) return null;
+async function readLinkCookie(req, env, kind, cookie) {
+  const m = (req.headers.get("cookie") || "").match(new RegExp("(?:^|;\\s*)" + cookie + "=([A-Za-z0-9_-]+)\\.([a-f0-9]{64})"));
+  if (!m || !sameText(await hmac(env.OTP_SECRET, kind + ":" + m[1]), m[2])) return null;
   try {
-    const fb = JSON.parse(unb64(m[1]));
-    return fb && typeof fb.id === "string" && fb.exp >= now() ? fb : null;
+    const who = JSON.parse(unb64(m[1]));
+    return who && typeof who.id === "string" && who.exp >= now() ? who : null;
   } catch (e) { return null; }
 }
+const makeFbCookie = (env, fb) => makeLinkCookie(env, "fb", fb, FB_LIFE);
+const readFbCookie = (req, env) => readLinkCookie(req, env, "fb", FB_COOKIE);
 
 const userOut = (k, name) => ({ key: k, name: name || "", phone: fmt(k) });
 
@@ -134,9 +151,13 @@ async function api(req, env, url) {
   await ensureTables(env.DB);
 
   if (p === "/api/me" && m === "GET") {
+    // wa: WhatsApp codes can be sent (the token is set)
     // fb: the Facebook App ID (public) when Facebook login is set up, else ""
-    const fb = env.FB_APP_ID && env.FB_APP_SECRET ? String(env.FB_APP_ID) : "";
-    return json({ ok: true, user: await currentUser(req, env), sms: false, fb });
+    //     (Facebook needs a WhatsApp code for the number, so only with wa)
+    // google: the Google client ID (public) when Google login is set up, else ""
+    const wa = !!env.WA_TOKEN || env.DEV_SHOW_CODE === "1";
+    const fb = wa && env.FB_APP_ID && env.FB_APP_SECRET ? String(env.FB_APP_ID) : "";
+    return json({ ok: true, user: await currentUser(req, env), wa, sms: false, fb, google: googleId(env) });
   }
   if (m !== "POST") return fail("Not found.", 404);
 
@@ -150,6 +171,8 @@ async function api(req, env, url) {
   if (p === "/api/login/send") return send(req, env, body);
   if (p === "/api/login/check") return check(req, env, body);
   if (p === "/api/login/facebook") return facebook(env, body);
+  if (p === "/api/login/google") return google(env, body);
+  if (p === "/api/login/google/phone") return googlePhone(req, env, body);
   if (p === "/api/profile") return profile(req, env, body);
   if (p === "/api/account/delete") return deleteAccount(req, env);
   if (p === "/api/logout") return logout(req, env);
@@ -290,6 +313,61 @@ async function facebook(env, body) {
   return json({ ok: true, isNew: !user.name, user }, 200, { "set-cookie": setCookie(token, SESSION_LIFE) });
 }
 
+// "Continue with Google": the page sends the ID token from Google's button
+const googleId = env => /^[\w.-]{10,120}\.apps\.googleusercontent\.com$/.test(env.GOOGLE_CLIENT_ID || "") ? env.GOOGLE_CLIENT_ID : "";
+
+async function google(env, body) {
+  if (!googleId(env)) return fail("Google login is not ready yet.");
+  const g = await checkGoogleToken(env, String(body.credential || ""));
+  if (!g) return fail("We couldn't log you in with Google. Please try again.");
+  const row = await env.DB.prepare(
+    "SELECT l.phone, u.name FROM google_links l JOIN users u ON u.phone = l.phone WHERE l.g_id = ?"
+  ).bind(g.id).first();
+  if (!row) {
+    // first time: the customer adds the phone number (and checks the name) once
+    return json({ ok: true, link: true, name: cleanName(g.name) },
+      200, { "set-cookie": setGCookie(await makeLinkCookie(env, "g", g, LINK_LIFE), LINK_LIFE) });
+  }
+  return logIn(env, row.phone, row.name);
+}
+
+// step 2 of the first Google login: the phone number and the name
+async function googlePhone(req, env, body) {
+  if (!googleId(env)) return fail("Google login is not ready yet.");
+  const g = await readLinkCookie(req, env, "g", G_COOKIE);
+  if (!g) return fail("Please tap Continue with Google again.", 400, { restart: true });
+  const k = key(body.phone), name = cleanName(body.name), db = env.DB, t = now();
+  if (!name) return fail("Enter your name.", 400, { field: "name" });
+  if (!k) return fail("Enter a valid phone number, like 077 123 4567.", 400, { field: "phone" });
+
+  const linked = await db.prepare("SELECT phone FROM google_links WHERE g_id = ?").bind(g.id).first();
+  if (linked) return fail("Please tap Continue with Google again.", 400, { restart: true });
+  // this number is not checked with a code, so it must be a number with no account yet
+  const used = await db.prepare("SELECT phone FROM users WHERE phone = ?").bind(k).first();
+  if (used) return fail("This number already has an account. Please use another number.", 400, { field: "phone" });
+
+  return logIn(env, k, name, [
+    db.prepare("INSERT INTO users (phone, name, created) VALUES (?, ?, ?)").bind(k, name, t),
+    db.prepare("INSERT INTO google_links (g_id, phone, created) VALUES (?, ?, ?)").bind(g.id, k, t)
+  ], true);
+}
+
+// make a login (session) for this number and send the login cookie
+async function logIn(env, phone, name, before = [], clearG = false) {
+  const db = env.DB, t = now(), token = randomToken();
+  await db.batch([
+    ...before,
+    db.prepare("DELETE FROM sessions WHERE exp < ?").bind(t),
+    db.prepare("INSERT INTO sessions (token, phone, exp, created) VALUES (?, ?, ?, ?)")
+      .bind(await sha256(token), phone, t + SESSION_LIFE, t)
+  ]);
+  const user = userOut(phone, name);
+  const headers = new Headers();
+  headers.append("set-cookie", setCookie(token, SESSION_LIFE));
+  if (clearG) headers.append("set-cookie", setGCookie("", 0));
+  return json({ ok: true, isNew: !user.name, user }, 200, headers);
+}
+
 const cleanName = v => {
   const n = String(v || "").trim().replace(/\s+/g, " ");
   return n.length >= 2 && n.length <= 60 ? n : "";
@@ -315,10 +393,11 @@ const clearCookies = () => {
   const h = new Headers();
   h.append("set-cookie", setCookie("", 0));
   h.append("set-cookie", setFbCookie("", 0));
+  h.append("set-cookie", setGCookie("", 0));
   return h;
 };
 
-// "Delete my account" in My profile: removes the customer, the Facebook link
+// "Delete my account" in My profile: removes the customer, the Facebook and Google links
 // and every login (see privacy.html and delete-data.html)
 async function deleteAccount(req, env) {
   const me = await currentUser(req, env);
@@ -327,6 +406,7 @@ async function deleteAccount(req, env) {
   await db.batch([
     db.prepare("DELETE FROM sessions WHERE phone = ?").bind(me.key),
     db.prepare("DELETE FROM fb_links WHERE phone = ?").bind(me.key),
+    db.prepare("DELETE FROM google_links WHERE phone = ?").bind(me.key),
     db.prepare("DELETE FROM codes WHERE phone = ?").bind(me.key),
     db.prepare("DELETE FROM users WHERE phone = ?").bind(me.key)
   ]);
