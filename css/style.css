@@ -578,19 +578,28 @@ body.is-driver .toast{bottom:24px}
 .ban:hover .go{text-decoration:underline}
 
 /* the shop ad under the big green box (#admin/home) */
-#homeAd{margin-top:14px}
-.ad{display:block;border-radius:22px;overflow:hidden;background:#B6E36B;color:#12301d}
+#homeAd{margin-top:12px}
+.ad{display:block;border-radius:20px;overflow:hidden;background:#B6E36B;color:#12301d}
 .ad.c-yel{background:#FFD23F;color:#17201a}
 .ad.c-red{background:#c0392b;color:#fff}
 .ad.c-grn{background:#1f6b3a;color:#fff}
-.ad img{display:block;width:100%;height:auto;max-height:420px;object-fit:cover}
-.adt{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 20px;padding:16px 20px}
-.adt>span:first-child{flex:1 1 260px}
-.adt b{display:block;font-size:clamp(18px,3.2vw,26px);line-height:1.2;letter-spacing:-.01em;text-wrap:balance}
-.adp{display:block;margin-top:2px;font-size:14px;opacity:.9}
-.adgo{display:inline-flex;align-items:center;gap:6px;height:44px;padding:0 18px;border-radius:12px;background:rgb(255 255 255/.92);color:#12301d;font-weight:700;font-size:15px;white-space:nowrap}
+/* the whole photo is shown (not cut), never taller than 150 px on phones / 170 px on PC */
+.ad img{display:block;width:100%;height:auto;max-height:150px;object-fit:contain}
+.adt{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 14px;padding:12px 16px}
+.adt>span:first-child{flex:1 1 150px}
+.adt b{display:block;font-size:17px;line-height:1.2;letter-spacing:-.01em;text-wrap:balance}
+.adp{display:block;margin-top:2px;font-size:13px;opacity:.9}
+.adgo{display:inline-flex;align-items:center;gap:6px;height:38px;padding:0 14px;border-radius:11px;background:rgb(255 255 255/.92);color:#12301d;font-weight:700;font-size:14px;white-space:nowrap}
 a.ad:hover .adgo{text-decoration:underline}
-@media(min-width:900px){.adt{padding:20px 28px}}
+@media(min-width:900px){
+ .ad{display:flex;align-items:center}
+ .ad:has(>img:only-child){justify-content:center}
+ .ad img{width:auto;max-width:55%;height:170px;max-height:none;flex:none}
+ .adt{flex:1;padding:16px 28px;gap:12px 24px}
+ .adt b{font-size:24px}
+ .adp{font-size:15px}
+ .adgo{height:44px;padding:0 18px;font-size:15px}
+}
 .adprev{border:1px dashed var(--line);border-radius:16px;padding:10px;background:var(--soft)}
 .adprev .ad{pointer-events:none;border-radius:16px}
 .adprev .adt b{font-size:19px}
@@ -639,7 +648,12 @@ a.ad:hover .adgo{text-decoration:underline}
  .deskonly{display:grid!important}
  .avlink{display:block!important;padding:2px}
  .nav{display:block;margin:0;border-top:1px solid var(--line)}
- .hero{padding:44px 48px;gap:28px}
+ .hero{padding:24px 40px;gap:28px}
+ .hero h1{font-size:32px}
+ .hero p{margin:6px 0 14px}
+ .hpts{margin-top:12px}
+ .hart svg{width:130px}
+ .himg{width:240px}
  .cats{grid-auto-flow:row;grid-template-columns:repeat(8,minmax(0,1fr));overflow:visible;margin:0;padding:2px 0 6px;gap:16px}
  .banners{grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);overflow:visible;margin:28px 0 0;padding:0;gap:16px}
  .ban{padding:22px 24px;min-height:140px}
@@ -794,16 +808,16 @@ div.dal .order{justify-self:start}
 .cta{white-space:nowrap}
 /* phone hero: same look as on PC (text left, basket right), just smaller */
 @media(max-width:599px){
- .hero{padding:18px 14px 18px 18px;gap:8px;border-radius:20px}
- .hero h1{font-size:clamp(19px,5.8vw,25px);max-width:none}
- .hero p{font-size:13px;line-height:1.45;margin:6px 0 12px}
- .hero .cta{height:40px;padding:0 15px;font-size:14px;border-radius:11px;gap:6px}
+ .hero{padding:16px 12px 16px 16px;gap:8px;border-radius:20px}
+ .hero h1{font-size:clamp(18px,5.2vw,22px);max-width:none}
+ .hero p{font-size:13px;line-height:1.4;margin:4px 0 10px}
+ .hero .cta{height:38px;padding:0 14px;font-size:14px;border-radius:11px;gap:6px}
  .hero .cta svg{width:16px;height:16px}
- .hpts{margin-top:12px;gap:4px 12px;font-size:12px}
+ .hpts{margin-top:10px;gap:4px 12px;font-size:12px}
  .hpts li{gap:6px}
  .hpts li::before{width:7px;height:7px}
- .hart svg{width:clamp(78px,25vw,120px)}
- .himg{width:clamp(84px,27vw,140px)}
+ .hart svg{width:clamp(70px,22vw,104px)}
+ .himg{width:clamp(80px,25vw,128px)}
 }
 /* small phones: smaller logo */
 @media(max-width:379px){
