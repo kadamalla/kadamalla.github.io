@@ -33,10 +33,10 @@ if(!places||typeof places!=="object"||Array.isArray(places)){
   savePl();saveO();
 }
 
-// map links (Google Maps opens the app on phones)
-const mapGo=(o,p)=>"https://www.google.com/maps/dir/?api=1&destination="+encodeURIComponent(p?p.lat+","+p.lng:o.addr+", "+o.area+", Sri Lanka");
+// map links (Google Maps opens the app on phones). No saved house spot yet: use the pin the customer put at checkout.
+const mapGo=(o,p)=>(p=p||o.pin,"https://www.google.com/maps/dir/?api=1&destination="+encodeURIComponent(p?p.lat+","+p.lng:o.addr+", "+o.area+", Sri Lanka"));
 const mapSee=p=>"https://www.google.com/maps/search/?api=1&query="+p.lat+","+p.lng;
-const mapEmbed=(o,p)=>"https://maps.google.com/maps?output=embed&z="+(p?18:16)+"&q="+encodeURIComponent(p?p.lat+","+p.lng:o.addr+", "+o.area+", Sri Lanka");
+const mapEmbed=(o,p)=>(p=p||o.pin,"https://maps.google.com/maps?output=embed&z="+(p?18:16)+"&q="+encodeURIComponent(p?p.lat+","+p.lng:o.addr+", "+o.area+", Sri Lanka"));
 const telOf=s=>"tel:"+digits(s);
 const waOf=s=>{const d=digits(s);return"https://wa.me/"+(d.startsWith("0")?"94"+d.slice(1):d)};
 

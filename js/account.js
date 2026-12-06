@@ -19,7 +19,7 @@ const loadUser=()=>{
     addrs=[];
     if(m.key==="0771234567"){   // the sample customer: keep the address list from the older demo
       const old=load("addrs",null);
-      addrs=Array.isArray(old)?old:[{id:1,lbl:"Home",addr:"No. 24, Temple Road, Nugegoda",area:2,note:"Blue gate",def:true}];
+      addrs=Array.isArray(old)?old:[{id:1,lbl:"Home",addr:"No. 24, Temple Road, Marandagahamula",area:0,pin:{lat:7.230412,lng:79.990215},note:"Blue gate",def:true}];
       try{localStorage.removeItem("addrs")}catch(e){}
     }
     store(aKey(),addrs);
@@ -121,7 +121,7 @@ const drawAcc=()=>{$("pfName").value=prof.name;$("pfPhone").value=prof.phone;mar
 const applySel=()=>{
   const a=addrs.find(x=>x.id===coSel);
   $("newAddr").hidden=!!a;
-  if(a){$("cAddr").value=a.addr;$("cArea").value=String(a.area);$("cNote").value=a.note||"";["cAddr","cArea"].forEach(i=>mark(i,true))}
+  if(a){$("cAddr").value=a.addr;$("cArea").value=String(a.area);$("cNote").value=a.note||"";["cAddr","cArea"].forEach(i=>mark(i,true));setPin(a.pin||null,true)}
   const full=addrs.length>=MAXA;$("saveWrap").hidden=full;$("saveFull").hidden=!full;
 };
 const drawSaved=()=>{

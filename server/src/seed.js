@@ -36,6 +36,7 @@ export const PACKS = [{"id":1,"name":"Monthly family pack","desc":"Rice, dhal, s
 
 export const SITE = {"heroH":"Groceries delivered to your door.","heroP":"Spices, rice, sugar, noodles and more. You order, we deliver.","heroImg":"","freeOver":15000};
 
-export const AREAS = [{"name":"Colombo 1–15","fee":250,"days":1,"on":true},{"name":"Dehiwala / Mount Lavinia","fee":300,"days":1,"on":true},{"name":"Nugegoda / Kotte","fee":300,"days":1,"on":true},{"name":"Maharagama","fee":350,"days":1,"on":true},{"name":"Battaramulla / Malabe","fee":350,"days":1,"on":true},{"name":"Wattala / Kelaniya","fee":400,"days":2,"on":true}];
+// delivery areas: a circle on the map (centre lat/lng, size km) around Marandagahamula
+export const AREAS = [{"name":"Marandagahamula","fee":150,"days":1,"on":true,"lat":7.229001,"lng":79.988591,"km":2},{"name":"Palliyapitiya","fee":150,"days":1,"on":true,"lat":7.247749,"lng":79.983988,"km":1.5},{"name":"Dunagaha","fee":150,"days":1,"on":true,"lat":7.231281,"lng":79.973632,"km":1.5},{"name":"Hunumulla","fee":150,"days":1,"on":true,"lat":7.244822,"lng":79.998166,"km":1.5},{"name":"Divulapitiya","fee":150,"days":1,"on":true,"lat":7.224779,"lng":80.019931,"km":2}];
 
 export const SLOTS = [{"name":"Morning","time":"9 am – 12 noon","on":true},{"name":"Afternoon","time":"12 – 4 pm","on":true},{"name":"Evening","time":"4 – 8 pm","on":true}];

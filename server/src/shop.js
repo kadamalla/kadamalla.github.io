@@ -60,6 +60,26 @@ const getKv = async (db, k, d) => {
   const r = await db.prepare("SELECT v FROM kv WHERE k = ?").bind(k).first();
   try { return r ? JSON.parse(r.v) : d; } catch (e) { return d; }
 };
+// areas saved before the map (no lat/lng) are replaced by the new map areas once
+const isMapArea = a => a && Number.isFinite(a.lat) && Number.isFinite(a.lng) && Number.isFinite(a.km);
+async function getAreas(db) {
+  const a = await getKv(db, "areas", AREAS);
+  if (Array.isArray(a) && a.length && a.every(isMapArea)) return a;
+  await putKv(db, "areas", AREAS).run();
+  return AREAS;
+}
+// distance in km between two map points
+export const kmBetween = (a, b) => {
+  const r = Math.PI / 180, dLat = (b.lat - a.lat) * r, dLng = (b.lng - a.lng) * r;
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin(dLng / 2) ** 2;
+  return 12742 * Math.asin(Math.min(1, Math.sqrt(h)));
+};
+// a point inside Sri Lanka, or null
+const inLanka = (lat, lng) => {
+  lat = Number(lat); lng = Number(lng);
+  return Number.isFinite(lat) && Number.isFinite(lng) && lat >= 5.8 && lat <= 10 && lng >= 79.4 && lng <= 82 ? { lat: +lat.toFixed(6), lng: +lng.toFixed(6) } : null;
+};
+
 const putKv = (db, k, v) => db.prepare("INSERT INTO kv (k, v) VALUES (?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v").bind(k, JSON.stringify(v));
 
 // ---------- text ----------
@@ -108,7 +128,7 @@ const allProducts = async db => (await db.prepare("SELECT * FROM products ORDER 
 
 async function shopData(db) {
   const [products, packs, site, areas, slots] = await Promise.all([
-    allProducts(db), getKv(db, "packs", []), getKv(db, "site", SITE), getKv(db, "areas", AREAS), getKv(db, "slots", SLOTS)
+    allProducts(db), getKv(db, "packs", []), getKv(db, "site", SITE), getAreas(db), getKv(db, "slots", SLOTS)
   ]);
   return { ok: true, products: products.map(prodOut), packs, site: { ...SITE, ...site }, areas, slots };
 }
@@ -159,9 +179,17 @@ async function placeOrder(env, me, body) {
   }
   if (sub < MIN) return fail(`The minimum order is Rs ${MIN.toLocaleString("en-US")}.`);
 
-  const [areas, slots, site] = await Promise.all([getKv(db, "areas", AREAS), getKv(db, "slots", SLOTS), getKv(db, "site", SITE)]);
+  const [areas, slots, site] = await Promise.all([getAreas(db), getKv(db, "slots", SLOTS), getKv(db, "site", SITE)]);
   const area = areas.find(a => a.on && a.name === body.area);
   if (!area) return fail("Please choose your area again.", 400, { field: "area", reload: true });
+  const pin = inLanka(body.lat, body.lng);
+  if (!pin) return fail("Please mark your house on the map.", 400, { field: "pin" });
+  if (kmBetween(pin, area) > area.km) {
+    const other = areas.find(a => a.on && kmBetween(pin, a) <= a.km);
+    return other
+      ? fail(`Your pin is in ${other.name}. Please choose ${other.name} as your area.`, 400, { field: "area" })
+      : fail("Sorry, we don't deliver to this place yet.", 400, { field: "pin" });
+  }
   const slot = slots.find(s => s.on && (s.name + " " + s.time === body.slot || s.name === body.slot));
   if (!slot) return fail("Please choose a delivery time again.", 400, { field: "slot", reload: true });
   if (!okDays(int(area.days, 1, 3) || 1).has(String(body.day))) return fail("Please choose the delivery day again.", 400, { field: "day" });
@@ -175,7 +203,7 @@ async function placeOrder(env, me, body) {
 
   const o = {
     no: "", date: ms, name, phone: fmt(me.key), items, sub, fee, total: sub + fee,
-    area: area.name, addr, note, day: String(body.day), slot: slot.name + " " + slot.time,
+    area: area.name, addr, pin, note, day: String(body.day), slot: slot.name + " " + slot.time,
     pay: PAY, status: 0, hist: [[0, ms]]
   };
   for (let i = 0; i < 8; i++) {
@@ -347,9 +375,12 @@ async function saveDelivery(env, b) {
   const areas = [], slots = [];
   for (const [i, a] of A.entries()) {
     const name = clean(a && a.name, 40), fee = int(a && a.fee, 0, 1e5), days = int(a && a.days, 1, 3);
+    const at = inLanka(a && a.lat, a && a.lng), km = Number(a && a.km);
     if (!name || fee === null || days === null) return fail("Please check the delivery areas.", 400, { area: i });
+    if (!at) return fail(`Tap the map to set where ${name} is.`, 400, { area: i });
+    if (!(km >= 0.3 && km <= 20)) return fail("The size of an area must be 0.3 to 20 km.", 400, { area: i });
     if (areas.some(x => x.name === name)) return fail("Two areas have the same name.", 400, { area: i });
-    areas.push({ name, fee, days, on: !!a.on });
+    areas.push({ name, fee, days, on: !!a.on, lat: at.lat, lng: at.lng, km: Math.round(km * 10) / 10 });
   }
   for (const [i, s] of S.entries()) {
     const name = clean(s && s.name, 40), time = clean(s && s.time, 30);

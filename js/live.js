@@ -52,7 +52,7 @@ const liveApply=j=>{
   if(!dvDirty){dvA=clone(areas);dvS=clone(slots)}
   if(!ahDirty)ahD=clone(site);
 };
-const liveDraw=()=>{drawCats();fillAreas();drawHP();drawSite();view();drawCart()};
+const liveDraw=()=>{drawCats();fillAreas();drawAreaMaps();drawHP();drawSite();view();drawCart()};
 let liveBusy=null,liveTried=false;
 // the first check is still running (admin pages wait for it)
 const livePending=()=>!LIVE&&!liveTried&&/^https?:$/.test(location.protocol);

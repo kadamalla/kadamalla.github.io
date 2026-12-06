@@ -54,7 +54,7 @@ document.addEventListener("change",e=>{const i=e.target.closest("[data-qty]");if
 $("orderBtn").addEventListener("click",()=>{const T=totals();if(T.t>=MIN&&!T.o)location.hash="checkout"});
 $("pbBtn").addEventListener("click",()=>$("orderBtn").click());
 $("coForm").addEventListener("change",e=>{
-  if(e.target.name==="sa"){const was=coSel;coSel=e.target.value==="new"?"new":+e.target.value;if(coSel==="new"&&was!=="new"){$("cAddr").value="";$("cArea").value="";$("cNote").value=""}applySel();if(coSel==="new")$("cAddr").focus()}
+  if(e.target.name==="sa"){const was=coSel;coSel=e.target.value==="new"?"new":+e.target.value;if(coSel==="new"&&was!=="new"){$("cAddr").value="";$("cArea").value="";$("cNote").value="";setPin(null,true)}applySel();if(coSel==="new")$("cAddr").focus()}
   if(e.target.closest(".f.bad")&&!validate())$("coMsg").textContent="";drawCo()});
 $("coForm").addEventListener("submit",e=>{
   e.preventDefault();
@@ -64,12 +64,15 @@ $("coForm").addEventListener("submit",e=>{
   const d=fee();const day=DAYS.find(x=>x.v===document.querySelector("[name=day]:checked").value);const sl=slots[document.querySelector("[name=slot]:checked").value];const ar=areas[$("cArea").value];
   const card=document.querySelector("[name=pay]:checked").value==="card";
   const sel=addrs.find(a=>a.id===coSel);
-  const saveAddr=()=>{if(!sel&&$("cSave").checked&&addrs.length<MAXA){const id=Date.now();addrs.push({id,lbl:addrs.some(a=>a.lbl==="Home")?"Other":"Home",addr:$("cAddr").value.trim(),area:+$("cArea").value,note:$("cNote").value.trim(),def:!addrs.length});store(aKey(),addrs);coSel=id}};
-  if(LIVE){coSend(day,sl,ar,n,saveAddr);return}
+  const pin={...coPin};
+  const saveAddr=()=>{
+    if(sel&&(!sel.pin||sel.pin.lat!==pin.lat||sel.pin.lng!==pin.lng)){sel.pin=pin;store(aKey(),addrs)}   // keep the house pin with the saved address
+    if(!sel&&$("cSave").checked&&addrs.length<MAXA){const id=Date.now();addrs.push({id,lbl:addrs.some(a=>a.lbl==="Home")?"Other":"Home",addr:$("cAddr").value.trim(),area:+$("cArea").value,pin,note:$("cNote").value.trim(),def:!addrs.length});store(aKey(),addrs);coSel=id}};
+  if(LIVE){coSend(day,sl,ar,pin,n,saveAddr);return}
   saveAddr();
   const o={no:"SN"+String(Date.now()).slice(-6),date:Date.now(),name:$("cName").value.trim(),phone:$("cPhone").value.trim(),
     items:Object.entries(cart).map(([id,q])=>{const p=byId(id);return p?[p.id,p.name,p.size,q,p.price]:null}).filter(Boolean),
-    sub:t,fee:d,total:t+d,area:ar.name,addr:$("cAddr").value.trim(),note:$("cNote").value.trim(),day:day.v,slot:sl.name+" "+sl.time,
+    sub:t,fee:d,total:t+d,area:ar.name,addr:$("cAddr").value.trim(),pin,note:$("cNote").value.trim(),day:day.v,slot:sl.name+" "+sl.time,
     pay:card?"Card (PayHere)":"Cash on delivery",status:0,hist:[[0,Date.now()]]};
   orders.unshift(o);saveO();lastOrder=o;
   $("dLead").textContent="We sent your order details to "+o.phone+" on WhatsApp (demo). You can follow your order in My orders.";
@@ -82,11 +85,11 @@ const coDone=(o,n)=>{
 };
 // the real shop: the server checks the prices and saves the order
 let coBusy=false;
-const coSend=async(day,sl,ar,n,saveAddr)=>{
+const coSend=async(day,sl,ar,pin,n,saveAddr)=>{
   if(coBusy)return;coBusy=true;
   const b=$("placeBtn"),was=b.textContent,m=$("coMsg");b.disabled=true;b.textContent="Sending your order…";m.textContent="";m.classList.remove("ok");
   const j=await sapi("/order",{items:Object.entries(cart).map(([id,q])=>[+id,q]),name:$("cName").value.trim(),addr:$("cAddr").value.trim(),note:$("cNote").value.trim(),
-    area:ar.name,day:day.v,slot:sl.name+" "+sl.time,pay:"Cash on delivery"});
+    area:ar.name,lat:pin.lat,lng:pin.lng,day:day.v,slot:sl.name+" "+sl.time,pay:"Cash on delivery"});
   coBusy=false;b.disabled=false;b.textContent=was;
   if(j.ok){
     saveAddr();lastOrder=j.order;if(mineO)mineO.unshift(j.order);
@@ -95,8 +98,9 @@ const coSend=async(day,sl,ar,n,saveAddr)=>{
   }
   if(j.restart){await Auth.out();lgNext="checkout";toast("Please log in again.");location.hash="login";return}
   m.textContent=j.err;
-  const fe={name:"cName",addr:"cAddr",note:"cNote",area:"cArea"}[j.field];
-  if(fe){$(fe).closest(".f")?.classList.add("bad");$(fe).focus()}
+  const fe={name:"cName",addr:"cAddr",note:"cNote",area:"cArea",pin:"coLoc"}[j.field];
+  if(fe){$(fe).closest(".f,.pinbox")?.classList.add("bad");$(fe).focus()}
+  if(j.field==="pin"||j.field==="area")pinMsg(j.err,"bad");
   if(j.reload)liveLoad().then(()=>{if(!$("vCo").hidden)drawCo()});
 };
 $("offerBtn").addEventListener("click",()=>{st.offers=!st.offers;$("offerBtn").setAttribute("aria-pressed",st.offers);drawGrid()});

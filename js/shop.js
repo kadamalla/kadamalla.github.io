@@ -73,8 +73,11 @@ const redraw=()=>{drawCart();if(!$("vPack").hidden)drawPack();else drawGrid()};
 const setQ=(id,q)=>{q=Math.max(0,Math.min(MAXQ,q|0));if(q>(cart[id]||0)&&isOut(id)){toast("Sorry, this item is out of stock.");redraw();return}if(q)cart[id]=q;else delete cart[id];redraw()};
 
 // checkout: delivery areas, fees and time slots (the admin can change them)
-const DEF_AREAS=[["Colombo 1–15",250,1],["Dehiwala / Mount Lavinia",300,1],["Nugegoda / Kotte",300,1],["Maharagama",350,1],["Battaramulla / Malabe",350,1],["Wattala / Kelaniya",400,2]];
-let areas=ldj("areas",null);if(!Array.isArray(areas))areas=DEF_AREAS.map(([name,fee,days])=>({name,fee,days,on:true}));
+// each area is a circle on the map: centre (lat, lng) and size (km). See js/map.js.
+const DEF_AREAS=[["Marandagahamula",7.229001,79.988591,2],["Palliyapitiya",7.247749,79.983988,1.5],["Dunagaha",7.231281,79.973632,1.5],["Hunumulla",7.244822,79.998166,1.5],["Divulapitiya",7.224779,80.019931,2]];
+let areas=ldj("areas",null);
+// older saved areas have no map spot: use the new map areas
+if(!Array.isArray(areas)||!areas.length||!areas.every(a=>Number.isFinite(a.lat)&&Number.isFinite(a.km)))areas=DEF_AREAS.map(([name,lat,lng,km])=>({name,fee:150,days:1,on:true,lat,lng,km}));
 let slots=ldj("slots",null);if(!Array.isArray(slots))slots=[["Morning","9 am – 12 noon"],["Afternoon","12 – 4 pm"],["Evening","4 – 8 pm"]].map(([name,time])=>({name,time,on:true}));
 const leadTxt=d=>d===1?"Next day":"In "+d+" days";
 const DAYS=[1,2,3].map(i=>{const d=new Date();d.setDate(d.getDate()+i);return{v:d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"),top:i===1?"Tomorrow":d.toLocaleDateString("en-GB",{weekday:"short"}),sub:d.toLocaleDateString("en-GB",{day:"numeric",month:"short"})}});
@@ -109,5 +112,8 @@ const drawCo=()=>{
 };
 const phoneOk=v=>/^(?:\+?94|0)?7\d{8}$/.test(v.replace(/[\s-]/g,""));
 const checks=[["cName",v=>v.trim().length>1],["cPhone",phoneOk],["cAddr",v=>v.trim().length>5],["cArea",v=>v!==""]];
-const validate=()=>{let first=null;for(const[id,ok]of checks){const el=$(id),good=ok(el.value);el.closest(".f").classList.toggle("bad",!good);el.setAttribute("aria-invalid",!good);if(!good&&!first)first=el}return first};
+const validate=()=>{let first=null;for(const[id,ok]of checks){const el=$(id),good=ok(el.value);el.closest(".f").classList.toggle("bad",!good);el.setAttribute("aria-invalid",!good);if(!good&&!first)first=el}
+  // the house must be marked on the map, inside the chosen area (js/map.js)
+  const pin=!pinProblem();$("coPinBox").classList.toggle("bad",!pin);drawPin();if(!pin&&!first)first=$("coLoc");
+  return first};
 let lastOrder=null;
