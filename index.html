@@ -457,26 +457,11 @@
           </div>
           <small class="hint" style="margin-top:-4px">Leave the days empty to show the ad until you turn it off. After the last day it hides by itself.</small>
         </div></div>
-      <div class="box"><div class="ahead"><h2>Event post</h2><span class="adst" id="evSt" role="status"></span></div>
-        <p class="hint" style="margin:0 0 10px">A moving poster under Popular products, for an event or a special offer. The poster slides in and gently sways on the shop.</p>
-        <label class="chk full"><input type="checkbox" id="evOn">Show the event post on the shop</label>
-        <div class="adprev evprev" id="evPrev" aria-label="How the event post looks"></div>
-        <div class="mph" style="margin-top:14px"><div class="mthumb" id="evThumb">No photo</div>
-          <div class="mphb"><b>Poster (optional)</b><small>A tall poster works best, like a phone story (about 9 by 16). It can have words on it, for example a poster you made in Canva.</small>
-          <div class="apbtn"><label class="ghost upl"><input type="file" accept="image/*" class="sr" id="evPic" aria-label="Add a poster for the event post"><span id="evPicT">Add photo</span></label><button type="button" class="rm" id="evPicRm" hidden>Remove</button></div></div></div>
-        <div class="fgrid">
-          <label class="f">Title<input id="evH" maxlength="60" placeholder="e.g. Christmas week: big savings"><small>Needed if there is no poster.</small><span class="err">Add a title or a poster</span></label>
-          <label class="f">Short text (optional)<textarea id="evP" maxlength="140" rows="2" placeholder="e.g. Cakes, sugar and flour at low prices."></textarea></label>
-          <div class="ad2">
-            <label class="f">When people tap it, open<select id="evGo"></select></label>
-            <label class="f">Colour<select id="evCol"></select></label>
-          </div>
-          <div class="ad2">
-            <label class="f">First day (optional)<input id="evFrom" type="date"></label>
-            <label class="f">Last day (optional)<input id="evTo" type="date"><span class="err">Must be on or after the first day</span></label>
-          </div>
-          <small class="hint" style="margin-top:-4px">If you set a last day, the shop shows "Until" that day. After the last day it hides by itself.</small>
-        </div></div>
+      <div class="box"><div class="ahead"><h2>Event posters</h2><span class="adst" id="evSt" role="status"></span></div>
+        <p class="hint" style="margin:0 0 10px">Up to 3 moving posters under Popular products, for events or special offers. Only the poster shows, it gently sways. On a computer they show side by side, on a phone people swipe. Tall posters (like a phone story, 9 by 16) work best.</p>
+        <div class="adprev evprev" id="evPrev" aria-label="How the event posters look"></div>
+        <div id="evSlots"></div>
+      </div>
       <div class="box"><div class="ahead"><h2>Free delivery</h2></div>
         <div class="fgrid">
           <label class="f">Free delivery for orders over (Rs)<input id="ahFree" type="number" inputmode="numeric" min="0" max="1000000" step="1" placeholder="e.g. 15000"><small>Type 0 to turn free delivery off.</small><span class="err">Enter a whole number from 0 to 1,000,000</span></label>

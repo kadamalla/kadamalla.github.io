@@ -168,13 +168,15 @@ const adHtml=a=>{const g=adGo(a.go),T=g?"a":"div",txt=a.h||a.p;
     (a.img?`<img src="${esc(a.img)}" alt="${txt?"":"Ad"}">`:"")+
     (txt||g?`<span class="adt"><span>${a.h?`<b>${esc(a.h)}</b>`:""}${a.p?`<span class="adp">${esc(a.p)}</span>`:""}</span>${g?`<span class="adgo">${g[1]} <span aria-hidden="true">→</span></span>`:""}</span>`:"")+
     `</${T}>`};
-// the event post under Popular products: the poster slides in when it comes into view, then gently sways
-const evDay=s=>new Date(+s.slice(0,4),+s.slice(5,7)-1,+s.slice(8,10)).toLocaleDateString("en-GB",{day:"numeric",month:"short"});
-const evHtml=a=>{const g=adGo(a.go),T=g?"a":"div",txt=a.h||a.p;
-  return `<${T} class="ev c-${AD_COL[a.col]?a.col:"yel"}${a.img?"":" noimg"}" ${g?g[0]:""}>`+
-    (a.img?`<span class="evpic"><span class="evcard"><img src="${esc(a.img)}" alt="${txt?"":"Event"}"></span></span>`:"")+
-    (txt||g||a.to?`<span class="evt">${a.to?`<span class="evday">Until ${evDay(a.to)}</span>`:""}${a.h?`<b>${esc(a.h)}</b>`:""}${a.p?`<span class="evp">${esc(a.p)}</span>`:""}${g?`<span class="adgo">${g[1]} <span aria-hidden="true">→</span></span>`:""}</span>`:"")+
-    `</${T}>`};
+// the event posters under Popular products (up to 3, side by side on a computer, swipe on a phone).
+// Only the poster, no box. They slide in one by one when they come into view, then gently sway.
+// A tap opens a part of the shop, or a web link in a new tab.
+const evState=a=>adState(a&&{...a,h:""});
+const evGo=a=>a.go==="link"&&/^https?:\/\//i.test(a.link||"")?`href="${esc(a.link)}" target="_blank" rel="noopener noreferrer"`:adGo(a.go)?.[0]||"";
+const evItem=(a,i,x="")=>{const g=evGo(a),T=g?"a":"div";
+  return `<${T} class="evi${x}" style="--i:${i}" ${g}><span class="evcard"><img src="${esc(a.img)}" alt="${esc(a.h||"Event poster")}" draggable="false"></span></${T}>`};
+const evsHtml=L=>{const s=(Array.isArray(L)?L:[]).filter(a=>evState(a)==="on");
+  return s.length?`<div class="evrow">${s.map((a,i)=>evItem(a,i)).join("")}</div>`:""};
 let evSeen=null;
 const evWatch=el=>{
   if(!("IntersectionObserver" in window)){el.classList.add("in");return}
@@ -184,8 +186,8 @@ const evWatch=el=>{
 };
 const drawSite=()=>{
   const ad=$("homeAd"),on=adState(site.ad)==="on";ad.hidden=!on;ad.innerHTML=on?adHtml(site.ad):"";
-  // the event post is only drawn again when it changes, so it does not slide in again on every shop update
-  const ev=$("homeEv"),eOn=adState(site.ev)==="on",eh=eOn?evHtml(site.ev):"";ev.hidden=!eOn;
+  // the event posters are only drawn again when they change, so they do not slide in again on every shop update
+  const ev=$("homeEv"),eh=evsHtml(site.evs);ev.hidden=!eh;
   if(ev.dataset.h!==eh){ev.dataset.h=eh;ev.innerHTML=eh;if(eh)evWatch(ev.firstElementChild)}
   $("heroH").textContent=site.heroH||SITE_DEF.heroH;$("heroP").textContent=site.heroP||"";$("heroP").hidden=!site.heroP;
   $("hMin").textContent="Min. order "+rs(MIN);

@@ -37,7 +37,7 @@ const PAY = "Cash on delivery";
 const ADM_COOKIE = "kd_adm", ADM_LIFE = 7 * 86400;
 const PIC_MAX = 1500000;                  // characters of one photo (about 1.1 MB)
 const PIC_RE = /^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/]+=*)$/;
-const PIC_KEY = /^(p-\d{1,15}|k-\d{1,15}|hero|ad|ev)$/;
+const PIC_KEY = /^(p-\d{1,15}|k-\d{1,15}|hero|ad|ev[0-2])$/;
 const SH = { hal: "sack", oil: "bottle", tea: "box", noodles: "box", biscuits: "box" };
 
 // ---------- the first products and settings (once) ----------
@@ -376,8 +376,8 @@ async function savePacks(env, b) {
   return json({ ok: true, packs: out });
 }
 
-// one ad or event post: on/off, photo and/or title, where a tap goes, colour, first and last day.
-// k is "ad" or "ev" (also the photo key and the start of the field names)
+// the shop ad: on/off, photo and/or title, where a tap goes, colour, first and last day.
+// k is "ad" (also the photo key and the start of the field names)
 async function promo(db, x, k, name, steps) {
   const a = x && typeof x === "object" ? x : {}, DAY = /^\d{4}-\d{2}-\d{2}$/;
   const h = clean(a.h || "", 60), p = clean(a.p || "", 140);
@@ -392,6 +392,29 @@ async function promo(db, x, k, name, steps) {
   if (a.on && !img && !h) return fail(name + ": add a photo or a title, or turn it off.", 400, { field: k + "H" });
   return { on: !!a.on, img, h, p, go, col, from, to };
 }
+// one event poster (i = 0, 1 or 2): on/off, poster photo, a name (only for screen readers),
+// where a tap goes (a part of the shop, or a web link), first and last day
+async function evPost(db, x, i, steps) {
+  const a = x && typeof x === "object" ? x : {}, k = "ev" + i, N = "Poster " + (i + 1) + ": ", DAY = /^\d{4}-\d{2}-\d{2}$/;
+  const h = clean(a.h || "", 60);
+  if (h === null) return fail(N + "please use a shorter name.", 400, { field: k + "H" });
+  const from = DAY.test(a.from || "") ? a.from : "", to = DAY.test(a.to || "") ? a.to : "";
+  if (from && to && to < from) return fail(N + "the last day is before the first day.", 400, { field: k + "To" });
+  const go = a.go === "link" || a.go === "products" || a.go === "offers" || (typeof a.go === "string" && a.go.startsWith("cat:") && CATS.includes(a.go.slice(4))) ? a.go : "";
+  let link = "";
+  if (go === "link") {
+    const t = typeof a.link === "string" ? a.link.trim() : "";
+    let u = null;
+    if (t && t.length <= 500) try { u = new URL(t); } catch { u = null; }
+    if (!u || (u.protocol !== "https:" && u.protocol !== "http:") || u.href.length > 600)
+      return fail(N + "please enter a full link that starts with https://", 400, { field: k + "Link" });
+    link = u.href;
+  }
+  const img = await picField(db, k, a.img, steps);
+  if (img === false) return fail(N + "the photo could not be saved. Please try another photo.", 400, { field: k + "Img" });
+  if (a.on && !img) return fail(N + "add a poster photo, or turn it off.", 400, { field: k + "Img" });
+  return { on: !!a.on, img, h, go, link, from, to };
+}
 async function saveSite(env, b) {
   const db = env.DB, s = b.site || {}, steps = [];
   const heroH = clean(s.heroH, 120), heroP = clean(s.heroP || "", 300), freeOver = int(s.freeOver, 0, 1e6);
@@ -400,12 +423,20 @@ async function saveSite(env, b) {
   if (freeOver === null) return fail("Free delivery amount: 0 to 1,000,000.", 400, { field: "freeOver" });
   const heroImg = await picField(db, "hero", s.heroImg, steps);
   if (heroImg === false) return fail("This photo could not be saved. Please try another photo.", 400, { field: "heroImg" });
-  // the shop ad (under the big green box) and the event post (under Popular products)
+  // the shop ad (under the big green box)
   const ad = await promo(db, s.ad, "ad", "Ad", steps);
   if (ad instanceof Response) return ad;
-  const ev = await promo(db, s.ev, "ev", "Event post", steps);
-  if (ev instanceof Response) return ev;
-  const site = { heroH, heroP, heroImg, freeOver, ad, ev };
+  // up to 3 event posters (under Popular products). Always 3 places, because the photo key follows the place (ev0, ev1, ev2)
+  const E = Array.isArray(s.evs) ? s.evs : [];
+  if (E.length > 3) return fail("You can have up to 3 event posters.", 400);
+  const evs = [];
+  for (let i = 0; i < 3; i++) {
+    const e = await evPost(db, E[i], i, steps);
+    if (e instanceof Response) return e;
+    evs.push(e);
+  }
+  steps.push(db.prepare("DELETE FROM pics WHERE k = ?").bind("ev")); // the photo of the old single event post
+  const site = { heroH, heroP, heroImg, freeOver, ad, evs };
   steps.push(putKv(db, "site", site));
   await db.batch(steps);
   return json({ ok: true, site });
