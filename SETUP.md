@@ -14,9 +14,9 @@ customer's **WhatsApp**, and people can also **Continue with Google** or
 You only need a browser. Everything below is done on websites
 (Cloudflare, GitHub, Google, Meta). No commands on your PC.
 
-The GitHub Pages site (https://kadamalla.github.io/) stays as it is: a demo
-that shows the code on the screen. The real login runs on the Cloudflare
-address.
+The GitHub Pages site (https://kadamalla.github.io/) now sends visitors
+straight to the real shop on the Cloudflare address. Only its privacy and
+delete-data pages still open there.
 
 **Never** paste a token or secret into a file on GitHub, into a chat, or
 anywhere online. Secrets go only into Cloudflare's "Secret" boxes.
