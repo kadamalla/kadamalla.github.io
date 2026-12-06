@@ -12,7 +12,8 @@ const dvRow=(x,i,k)=>`<div class="dvrow${k==="s"?" slot":""}${x.on?"":" off"}" d
   <label class="f">Delivery time<select data-k="days">${[1,2,3].map(d=>`<option value="${d}"${+x.days===d?" selected":""}>${leadTxt(d)}</option>`).join("")}</select></label>
   <label class="f">Deliver up to (km from town)<input data-k="km" type="number" inputmode="decimal" min="0.3" max="20" step="0.1" value="${esc(x.km??"")}"><span class="err">0.3 to 20 km</span></label>
   <div class="f dvpin${dvPick===i?" on":""}"><span>Place on map</span><button type="button" class="ghost" data-k="pick" data-dvpick aria-pressed="${dvPick===i}">${dvPick===i?"Now tap the map…":hasSpot(x)?"Move on map":"Set on map"}</button><small>${hasSpot(x)?"✓ Set":"Not set yet"}</small><span class="err">Set it on the map</span></div>`
-  :`<label class="f">Time<input data-k="time" value="${esc(x.time)}" maxlength="30" placeholder="e.g. 8 – 10 pm"><span class="err">Enter the time</span></label>`}
+  :`<label class="f">Time<input data-k="time" value="${esc(x.time)}" maxlength="30" placeholder="e.g. 8 – 10 pm"><span class="err">Enter the time</span></label>
+  <label class="f">Max orders<input data-k="max" type="number" inputmode="numeric" min="0" max="999" step="1" value="${+x.max||""}" placeholder="No limit"><span class="err">0 to 999 (empty = no limit)</span></label>`}
   <div class="dve"><label class="stk"><input type="checkbox" role="switch" data-k="on"${x.on?" checked":""} aria-label="${k==="a"?"We deliver to this area":"Customers can choose this time"}"><span>${x.on?"On":"Off"}</span></label>${x.nw?`<button type="button" class="rm" data-dvrm>Remove</button>`:""}</div>
 </div>`;
 const drawDV=()=>{
@@ -59,7 +60,7 @@ $("vAdmD").addEventListener("click",e=>{
     if(dvPick!==null)$("dvMap").scrollIntoView({behavior:"smooth",block:"center"});return}
   const b=e.target.closest("[data-dvrm]");if(!b)return;dvPick=null;const r=b.closest(".dvrow"),t=r.dataset.t;dvArr(r).splice(+r.dataset.i,1);dvChanged();drawDV();$(t==="a"?"dvAAdd":"dvSAdd").focus()});
 $("dvAAdd").addEventListener("click",()=>{if(dvA.length>=30)return;dvA.push({name:"",fee:150,days:1,on:true,km:3,nw:true});dvPick=dvA.length-1;$("dvMapT").textContent="Enter the name, then tap the map where the centre of the new area is.";dvChanged();drawDV();$("dvA").lastElementChild.querySelector('[data-k="name"]').focus()});
-$("dvSAdd").addEventListener("click",()=>{if(dvS.length>=6)return;dvS.push({name:"",time:"",on:true,nw:true});dvChanged();drawDV();$("dvS").lastElementChild.querySelector('[data-k="name"]').focus()});
+$("dvSAdd").addEventListener("click",()=>{if(dvS.length>=6)return;dvS.push({name:"",time:"",max:0,on:true,nw:true});dvChanged();drawDV();$("dvS").lastElementChild.querySelector('[data-k="name"]').focus()});
 $("dvUndo").addEventListener("click",()=>{dvA=clone(areas);dvS=clone(slots);dvDirty=false;dvPick=null;$("dvMapT").textContent="";drawDV();drawDvMap(true);dvSt("Changes removed. Showing the saved areas and times.")});
 let dvBusy=false;
 $("dvSave").addEventListener("click",async()=>{
@@ -68,10 +69,11 @@ $("dvSave").addEventListener("click",async()=>{
   const chk=(t,i,k,ok)=>{const el=$("vAdmD").querySelector(`.dvrow[data-t="${t}"][data-i="${i}"] [data-k="${k}"]`);el.closest(".f").classList.toggle("bad",!ok);el.setAttribute("aria-invalid",!ok);if(!ok&&!bad)bad=el};
   dvA.forEach((x,i)=>{x.name=String(x.name).trim();const f=Number(x.fee);chk("a",i,"name",!!x.name);chk("a",i,"fee",String(x.fee).trim()!==""&&Number.isInteger(f)&&f>=0&&f<=1e5);
     const km=Number(x.km);chk("a",i,"km",String(x.km??"").trim()!==""&&km>=.3&&km<=20);chk("a",i,"pick",hasSpot(x))});
-  dvS.forEach((x,i)=>{x.name=String(x.name).trim();x.time=String(x.time).trim();chk("s",i,"name",!!x.name);chk("s",i,"time",!!x.time)});
+  dvS.forEach((x,i)=>{x.name=String(x.name).trim();x.time=String(x.time).trim();chk("s",i,"name",!!x.name);chk("s",i,"time",!!x.time);
+    const m=String(x.max??"").trim(),mn=Number(m);chk("s",i,"max",m===""||(Number.isInteger(mn)&&mn>=0&&mn<=999))});
   if(bad){dvSt("Please fix the boxes marked in red.","bad");bad.focus();return}
   if(!dvA.some(x=>x.on)||!dvS.some(x=>x.on)){dvSt("Keep at least one area and one time slot On, so customers can order.","bad");return}
-  dvA.forEach(x=>{x.fee=+x.fee;x.km=Math.round(+x.km*10)/10;delete x.nw});dvPick=null;dvS.forEach(x=>{delete x.nw});
+  dvA.forEach(x=>{x.fee=+x.fee;x.km=Math.round(+x.km*10)/10;delete x.nw});dvPick=null;dvS.forEach(x=>{x.max=+x.max||0;delete x.nw});
   if(LIVE){
     dvBusy=true;$("dvSave").disabled=true;dvSt("Saving…");
     const j=await sapi("/admin/delivery",{areas:dvA,slots:dvS});dvBusy=false;$("dvSave").disabled=false;

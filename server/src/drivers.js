@@ -24,7 +24,7 @@
 
 import { checkGoogleToken } from "./google.js";
 import { now, key, fmt, json, fail, sha256, randomToken, googleId, readHexCookie } from "./util.js";
-import { clean, int, orderOut, currentAdmin } from "./shop.js";
+import { clean, int, orderOut, pubOrder, currentAdmin } from "./shop.js";
 import { readSub, vapidKey, sendPush } from "./push.js";
 
 const DRV_COOKIE = "kd_drv", DRV_LIFE = 60 * 86400;   // stay logged in for 60 days
@@ -174,7 +174,7 @@ async function driverOrders(db, d) {
   const rows = (await db.prepare(
     "SELECT no, status, data FROM orders WHERE json_extract(data, '$.drv') = ? AND (status < 3 OR created > ?) ORDER BY created DESC LIMIT 100"
   ).bind(d.id, Date.now() - 14 * DAY).all()).results;
-  const orders = rows.map(orderOut).filter(Boolean);
+  const orders = rows.map(orderOut).filter(Boolean).map(pubOrder);   // no costs for drivers
   // saved house locations for these orders (D1 takes up to 100 values per query)
   const keys = [...new Set(orders.map(pKey))], places = {};
   for (let i = 0; i < keys.length; i += 90) {
@@ -296,7 +296,7 @@ export async function driverPost(req, env, url, body) {
   if (p === "/api/driver/logout") return logout(req, env, body);
   const d = await currentDriver(req, env);
   if (!d) return again();
-  const out = r => r instanceof Response ? r : json({ ok: true, order: r });
+  const out = r => r instanceof Response ? r : json({ ok: true, order: pubOrder(r) });
   if (p === "/api/driver/seen") return out(await seen(db, d, body));
   if (p === "/api/driver/trip") return out(await trip(db, d, body));
   if (p === "/api/driver/done") return out(await done(db, d, body));

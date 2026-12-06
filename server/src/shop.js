@@ -9,17 +9,22 @@
                                  -> {ok, order}   (logged in only; prices come from the database.
                                     total = what the customer saw; if prices changed meanwhile -> 409 + reload)
      GET  /api/orders/mine       -> {ok, orders}  (logged in only)
+     POST /api/order/cancel      {no} -> {ok, order}  the customer cancels their own order while it is still Placed
 
    Shop admin (only Google accounts in the ADMIN_EMAILS secret):
      GET  /api/admin/me          -> {ok, admin: email|null, google}
      POST /api/admin/login       {credential} (Google) -> {ok, admin} + admin cookie
      POST /api/admin/logout
-     POST /api/admin/product     {id?, name, size, cat, price, desc, out, fav, img?} -> {ok, product}
+     POST /api/admin/product     {id?, name, size, cat, price, desc, out, fav, img?, stock?, cost?} -> {ok, product, cost}
+                                 stock: how many are left (null = not counted), cost: what the shop paid (admin only)
+     GET  /api/admin/costs       -> {ok, costs: {id: cost}}
      POST /api/admin/product/delete {id}
      POST /api/admin/packs       {packs}
      POST /api/admin/site        {site}
-     POST /api/admin/delivery    {areas, slots}
+     POST /api/admin/delivery    {areas, slots}   slot.max: orders in one time slot of one day (0 = no limit)
      GET  /api/admin/orders      -> {ok, orders}  (newest 300)
+     GET  /api/admin/report?from=ms  -> {ok, r}   totals worked out on the server (all orders since from)
+     POST /api/admin/cash        {nos, undo?}     the shop got the cash of these delivered orders from the driver
      POST /api/admin/order/status {no, from, status}  0 Placed, 1 Packing, 2 On the way,
                                                       3 Delivered, 4 Cancelled
      POST /api/admin/order/items {no, from, items:[[id,qty]]}  change the items before delivery
@@ -27,6 +32,8 @@
 
    An order's items: [id, name, size, qty, price, shop price (0 = no offer)].
    sub = items total, disc = what the offers saved, fee = delivery, total = sub + fee.
+   Only the admin sees: ic = {id: cost of one} when ordered, stk = [[id, qty]] taken from the stock count.
+   cby = "customer" when the customer cancelled it. cashIn = when the shop got the cash from the driver.
 
    Photos are made small in the browser and kept in the database (table pics). */
 
@@ -126,10 +133,14 @@ async function servePic(env, url) {
 }
 
 // ---------- products ----------
+// stock: how many are left (null = not counted). out: the admin set Out of stock, or none are left.
+// off: only what the admin set. The cost is never sent here (customers see this).
+const counted = p => p.stock !== null && p.stock !== undefined;
 const prodOut = p => ({
   id: p.id, name: p.name, size: p.size, cat: p.cat, price: p.price,
   old: p.old > p.price ? p.old : 0, old0: p.old, shape: p.shape, pop: p.pop, desc: p.descr,
-  out: !!p.out, fav: !!p.fav, isnew: !!p.isnew, img: picUrl("p-" + p.id, p.pic), changed: p.changed || 0
+  out: !!p.out || (counted(p) && p.stock <= 0), off: !!p.out, stock: counted(p) ? p.stock : null,
+  fav: !!p.fav, isnew: !!p.isnew, img: picUrl("p-" + p.id, p.pic), changed: p.changed || 0
 });
 const allProducts = async db => (await db.prepare("SELECT * FROM products ORDER BY id").all()).results;
 
@@ -137,8 +148,44 @@ async function shopData(db) {
   const [products, packs, site, areas, slots] = await Promise.all([
     allProducts(db), getKv(db, "packs", []), getKv(db, "site", SITE), getAreas(db), getKv(db, "slots", SLOTS)
   ]);
-  return { ok: true, products: products.map(prodOut), packs, site: { ...SITE, ...site }, areas, slots };
+  return { ok: true, products: products.map(prodOut), packs, site: { ...SITE, ...site }, areas, slots, full: await fullSlots(db, slots) };
 }
+
+// ---------- time slot limits ----------
+// orders of one day and time slot that count for the limit (cancelled orders do not count).
+// Orders are made at most 3 days before, so only the last 5 days are looked at.
+const SLOT_WIN = 5 * 86400000;
+const SLOT_N = "SELECT COUNT(*) FROM orders WHERE created > ? AND status != 4 AND json_extract(data, '$.day') = ? AND json_extract(data, '$.slot') = ?";
+const slotMax = s => int(s && s.max, 0, 999) || 0;
+const slotText = s => s.name + " " + s.time;
+// the full ones, as "YYYY-MM-DD|slot text"
+async function fullSlots(db, slots) {
+  const lim = new Map((Array.isArray(slots) ? slots : []).filter(s => s && s.on && slotMax(s)).map(s => [slotText(s), slotMax(s)]));
+  if (!lim.size) return [];
+  const rows = (await db.prepare(
+    "SELECT json_extract(data, '$.day') AS d, json_extract(data, '$.slot') AS s, COUNT(*) AS n FROM orders WHERE created > ? AND status != 4 GROUP BY d, s"
+  ).bind(Date.now() - SLOT_WIN).all()).results;
+  return rows.filter(r => lim.has(r.s) && r.n >= lim.get(r.s)).map(r => r.d + "|" + r.s);
+}
+
+// ---------- stock ----------
+// Saves the order (only if nobody changed it meanwhile) and moves the stock in the same step:
+// moves = [[id, n]], n > 0 puts n back, n < 0 takes n. If the order was not saved, the stock does not move.
+// -> "ok", "changed" (someone changed the order) or "stock" (not enough left)
+async function saveOrder(db, row, o, moves) {
+  const data = JSON.stringify(o);
+  const steps = [db.prepare("UPDATE orders SET status = ?, data = ? WHERE no = ? AND status = ? AND data = ?").bind(o.status, data, row.no, row.status, row.data)];
+  for (const [id, n] of moves) if (n) steps.push(db.prepare(
+    "UPDATE products SET stock = stock + ? WHERE id = ? AND stock IS NOT NULL AND EXISTS (SELECT 1 FROM orders WHERE no = ? AND data = ?)"
+  ).bind(n, id, row.no, data));
+  try { const r = await db.batch(steps); return r[0].meta.changes ? "ok" : "changed"; }
+  catch (e) { if (isStockErr(e)) return "stock"; throw e; }
+}
+const isStockErr = e => /CHECK constraint/i.test(String(e && e.message));
+// what an order took from the stock: Map id -> qty
+const takenOf = o => new Map((Array.isArray(o.stk) ? o.stk : []).filter(x => Array.isArray(x) && x[1] > 0).map(x => [x[0], x[1]]));
+// the order for the customer and the drivers (no costs, no stock notes)
+export const pubOrder = ({ ic, stk, ...o }) => o;
 
 // the minimum order (the admin sets it on the Home page tab; 0 = no minimum)
 const minOf = site => { const m = int(site && site.minOrder, 0, 1e6); return m === null ? MIN : m; };
@@ -183,7 +230,8 @@ async function placeOrder(env, me, body) {
   for (const [id, q] of want) {
     const p = byId.get(id);
     if (!p) return fail("A product in your pack is no longer sold. Please check your pack.", 409, { reload: true });
-    if (p.out) return fail(`Sorry, ${p.name} is out of stock. Please remove it from your pack.`, 409, { reload: true });
+    if (p.out || (counted(p) && p.stock <= 0)) return fail(`Sorry, ${p.name} is out of stock. Please remove it from your pack.`, 409, { reload: true });
+    if (counted(p) && q > p.stock) return fail(`Sorry, only ${p.stock} left of ${p.name}. Please change the quantity.`, 409, { reload: true });
     const old = p.old > p.price ? p.old : 0;
     items.push([p.id, p.name, p.size, q, p.price, old]);
     sub += q * p.price;
@@ -228,6 +276,9 @@ async function placeOrder(env, me, body) {
   const slot = slots.find(s => s.on && (s.name + " " + s.time === body.slot || s.name === body.slot));
   if (!slot) return fail("Please choose a delivery time again.", 400, { field: "slot", reload: true });
   if (!okDays(int(area.days, 1, 3) || 1).has(String(body.day))) return fail("Please choose the delivery day again.", 400, { field: "day" });
+  const max = slotMax(slot), FULL = "This delivery time is full. Please choose another time or day.";
+  const slotN = async () => (await db.prepare(SLOT_N.replace("COUNT(*)", "COUNT(*) AS n")).bind(Date.now() - SLOT_WIN, String(body.day), slotText(slot)).first()).n;
+  if (max && await slotN() >= max) return fail(FULL, 409, { field: "slot", reload: true });
 
   const free = int(site.freeOver, 0, 1e6) || 0;
   const fee = free > 0 && sub >= free ? 0 : area.fee;
@@ -244,11 +295,33 @@ async function placeOrder(env, me, body) {
     area: area.name, addr, pin, note, day: String(body.day), slot: slot.name + " " + slot.time,
     pay: PAY, ...(packs.length ? { packs } : {}), status: 0, hist: [[0, ms]]
   };
+  // what one cost the shop today (for the profit), and what is taken from the stock count
+  const ic = {}, stk = [];
+  for (const it of items) {
+    const p = byId.get(it[0]);
+    if (p.cost > 0) ic[p.id] = p.cost;
+    if (counted(p)) stk.push([p.id, it[3]]);
+  }
+  o.ic = ic; o.stk = stk;
+  // one step: the order (only while the time slot has room) and the stock. A number already used -> try another.
   for (let i = 0; i < 8; i++) {
     o.no = newOrderNo();
-    const r = await db.prepare("INSERT OR IGNORE INTO orders (no, phone, created, status, data) VALUES (?, ?, ?, 0, ?)")
-      .bind(o.no, me.key, ms, JSON.stringify(o)).run();
-    if (r.meta.changes) return json({ ok: true, order: o });
+    const data = JSON.stringify(o);
+    const steps = [max
+      ? db.prepare(`INSERT OR IGNORE INTO orders (no, phone, created, status, data) SELECT ?, ?, ?, 0, ? WHERE (${SLOT_N}) < ?`)
+        .bind(o.no, me.key, ms, data, ms - SLOT_WIN, o.day, o.slot, max)
+      : db.prepare("INSERT OR IGNORE INTO orders (no, phone, created, status, data) VALUES (?, ?, ?, 0, ?)").bind(o.no, me.key, ms, data)];
+    for (const [id, q] of stk) steps.push(db.prepare(
+      "UPDATE products SET stock = stock - ? WHERE id = ? AND stock IS NOT NULL AND EXISTS (SELECT 1 FROM orders WHERE no = ? AND data = ?)"
+    ).bind(q, id, o.no, data));
+    let r;
+    try { r = await db.batch(steps); }
+    catch (e) {
+      if (isStockErr(e)) return fail("Sorry, some items in your pack just sold out. Please check your pack.", 409, { reload: true });
+      throw e;
+    }
+    if (r[0].meta.changes) return json({ ok: true, order: pubOrder(o) });
+    if (max && await slotN() >= max) return fail(FULL, 409, { field: "slot", reload: true });
   }
   return fail("Something went wrong. Please try again.", 500);
 }
@@ -290,7 +363,7 @@ async function adminLogout(req, env) {
 async function saveProduct(env, b) {
   const db = env.DB, isNew = b.id === undefined || b.id === null;
   let p;
-  if (isNew) p = { name: "", size: "", cat: "", price: 0, old: 0, shape: "", pop: 5, descr: "", out: 0, fav: 0, isnew: 1, pic: 0, changed: 0 };
+  if (isNew) p = { name: "", size: "", cat: "", price: 0, old: 0, shape: "", pop: 5, descr: "", out: 0, fav: 0, isnew: 1, pic: 0, changed: 0, stock: null, cost: 0 };
   else {
     const id = int(b.id, 1, 1e15);
     p = id && await db.prepare("SELECT * FROM products WHERE id = ?").bind(id).first();
@@ -309,6 +382,13 @@ async function saveProduct(env, b) {
   if ("shape" in b) { if (!SHAPES.includes(b.shape)) return bad("shape"); p.shape = b.shape; }
   if ("out" in b) p.out = b.out ? 1 : 0;
   if ("fav" in b) p.fav = b.fav ? 1 : 0;
+  // stock is saved only when it is sent (orders take from it at the same time)
+  const setStock = "stock" in b;
+  if (setStock) {
+    if (b.stock === null || b.stock === "") p.stock = null;
+    else { const v = int(b.stock, 0, 1e6); if (v === null) return bad("stock"); p.stock = v; }
+  }
+  if ("cost" in b) { const v = int(b.cost, 0, 1e6); if (v === null) return bad("cost"); p.cost = v; }
   if (isNew) {
     p.shape = SHAPES.includes(b.shape) ? b.shape : SH[p.cat] || "bag";
     p.changed = 0;
@@ -333,10 +413,15 @@ async function saveProduct(env, b) {
   if (pic === "") { p.pic = 0; steps.push(env.DB.prepare("DELETE FROM pics WHERE k = ?").bind("p-" + p.id)); }
   else if (pic) { p.pic = Date.now(); steps.push(putPic(db, "p-" + p.id, pic, p.pic)); }
   steps.push(db.prepare(
-    "UPDATE products SET name = ?, size = ?, cat = ?, price = ?, old = ?, shape = ?, descr = ?, out = ?, fav = ?, pic = ?, changed = ? WHERE id = ?"
-  ).bind(p.name, p.size, p.cat, p.price, p.old, p.shape, p.descr, p.out, p.fav, p.pic, p.changed, p.id));
+    "UPDATE products SET name = ?, size = ?, cat = ?, price = ?, old = ?, shape = ?, descr = ?, out = ?, fav = ?, pic = ?, changed = ?, cost = ? WHERE id = ?"
+  ).bind(p.name, p.size, p.cat, p.price, p.old, p.shape, p.descr, p.out, p.fav, p.pic, p.changed, p.cost || 0, p.id));
+  if (setStock) steps.push(db.prepare("UPDATE products SET stock = ? WHERE id = ?").bind(p.stock, p.id));
   await db.batch(steps);
-  return json({ ok: true, product: prodOut(p) });
+  if (!setStock && !isNew) {   // the newest count (an order may have taken some meanwhile)
+    const r = await db.prepare("SELECT stock FROM products WHERE id = ?").bind(p.id).first();
+    if (r) p.stock = r.stock;
+  }
+  return json({ ok: true, product: prodOut(p), cost: p.cost || 0 });
 }
 
 async function deleteProduct(env, b) {
@@ -479,7 +564,9 @@ async function saveDelivery(env, b) {
     const name = clean(s && s.name, 40), time = clean(s && s.time, 30);
     if (!name || !time) return fail("Please check the time slots.", 400, { slot: i });
     if (slots.some(x => x.name === name)) return fail("Two time slots have the same name.", 400, { slot: i });
-    slots.push({ name, time, on: !!s.on });
+    const max = s.max === undefined || s.max === null || s.max === "" ? 0 : int(s.max, 0, 999);
+    if (max === null) return fail("Max orders: 0 to 999 (0 = no limit).", 400, { slot: i });
+    slots.push({ name, time, on: !!s.on, max });
   }
   if (!areas.some(x => x.on) || !slots.some(x => x.on)) return fail("Keep at least one area and one time slot On, so customers can order.");
   await env.DB.batch([putKv(env.DB, "areas", areas), putKv(env.DB, "slots", slots)]);
@@ -494,13 +581,34 @@ async function setStatus(env, b) {
   if (!o) return fail("This order was not found.", 404);
   if (from !== null && from !== row.status) return fail("This order was changed on another phone. Showing the latest.", 409, { reload: true });
   const ms = Date.now();
-  if (to === 4) { if (row.status !== 4) o.hist.push([4, ms]); }
-  else if (row.status === 4) o.hist = o.hist.filter(([x]) => x <= to);
+  let moves = [];
+  if (to === 4) {
+    if (row.status !== 4) {
+      o.hist.push([4, ms]);
+      moves = [...takenOf(o)];      // the items go back to the stock
+      o.stk = [];
+    }
+  } else if (row.status === 4) {
+    // a cancelled order comes back: take its items from the stock again
+    const prods = new Map((await allProducts(db)).map(p => [p.id, p]));
+    const stk = [];
+    for (const it of o.items || []) {
+      const p = prods.get(it[0]);
+      if (!p || !counted(p)) continue;
+      if (it[3] > p.stock) return fail(`Not enough stock of ${p.name} (${p.stock} left). Add stock first, or change the items.`, 409);
+      stk.push([p.id, it[3]]);
+    }
+    moves = stk.map(([id, q]) => [id, -q]);
+    o.stk = stk;
+    delete o.cby;
+    o.hist = o.hist.filter(([x]) => x <= to);
+  }
   else if (to > row.status) for (let s = row.status + 1; s <= to; s++) o.hist.push([s, ms]);
   else o.hist = o.hist.filter(([x]) => x <= to);
   o.status = to;
-  const r = await db.prepare("UPDATE orders SET status = ?, data = ? WHERE no = ? AND status = ? AND data = ?").bind(to, JSON.stringify(o), no, row.status, row.data).run();
-  if (!r.meta.changes) return fail("This order was changed on another phone. Showing the latest.", 409, { reload: true });
+  const r = await saveOrder(db, row, o, moves);
+  if (r === "stock") return fail("Not enough stock to bring this order back. Add stock first.", 409, { reload: true });
+  if (r !== "ok") return fail("This order was changed on another phone. Showing the latest.", 409, { reload: true });
   return json({ ok: true, order: o });
 }
 
@@ -536,6 +644,7 @@ async function editItems(env, b) {
       if (!p) return fail("A product you added is no longer sold.", 409, { reload: true });
       if (p.out) return fail(`${p.name} is out of stock.`, 400);
       it = [p.id, p.name, p.size, q, p.price, p.old > p.price ? p.old : 0];
+      if (p.cost > 0) { if (!o.ic || typeof o.ic !== "object") o.ic = {}; o.ic[p.id] = p.cost; }
     }
     items.push(it);
     sub += q * it[4];
@@ -549,12 +658,113 @@ async function editItems(env, b) {
     if (base === null) base = o.fee || (areas.find(a => a.name === o.area) || {}).fee || 0;
   }
   const fee = free > 0 && sub >= free ? 0 : base;
+  // stock: take (or put back) only the change. Items ordered before the stock was counted are not taken.
+  const oldQ = new Map((o.items || []).map(it => [it[0], it[3]])), taken = takenOf(o), moves = [], stk = [];
+  const ids = new Set([...want.keys(), ...taken.keys()]);
+  const cnt = new Map((await allProducts(db)).filter(counted).map(p => [p.id, p]));
+  for (const id of ids) {
+    const was = taken.get(id) || 0, p = cnt.get(id);
+    const now = p ? Math.max(0, was + (want.get(id) || 0) - (oldQ.get(id) || 0)) : 0;
+    if (p && now - was > p.stock) return fail(`Only ${p.stock} more of ${p.name} in stock.`, 400);
+    if (now !== was) moves.push([id, was - now]);
+    if (now) stk.push([id, now]);
+  }
+  o.stk = stk;
+  if (o.ic && typeof o.ic === "object") for (const k of Object.keys(o.ic)) if (!want.has(+k)) delete o.ic[k];
   if (o.was == null) o.was = o.total;          // the total when the customer ordered
   o.ed = [...(Array.isArray(o.ed) ? o.ed : []), Date.now()].slice(-20);   // when the items were changed
   Object.assign(o, { items, sub, disc, fee, total: sub + fee, areaFee: base, freeOver: free });
-  const r = await db.prepare("UPDATE orders SET status = ?, data = ? WHERE no = ? AND status = ? AND data = ?").bind(row.status, JSON.stringify(o), no, row.status, row.data).run();
-  if (!r.meta.changes) return fail("This order was changed on another phone. Showing the latest.", 409, { reload: true });
+  const r = await saveOrder(db, row, o, moves);
+  if (r === "stock") return fail("Not enough stock for this change. Please check the quantities.", 409, { reload: true });
+  if (r !== "ok") return fail("This order was changed on another phone. Showing the latest.", 409, { reload: true });
   return json({ ok: true, order: o });
+}
+
+// the customer cancels their own order. Only while it is Placed (after that the shop is packing it: call the shop).
+async function cancelMine(env, me, b) {
+  const db = env.DB, no = String(b.no || "");
+  if (!/^KD\d{6}$/.test(no)) return fail("This order was not found.", 404);
+  const row = await db.prepare("SELECT no, status, data FROM orders WHERE no = ? AND phone = ?").bind(no, me.key).first();
+  const o = row && orderOut(row);
+  if (!o) return fail("This order was not found.", 404);
+  if (row.status === 4) return json({ ok: true, order: pubOrder(o) });
+  if (row.status !== 0) return fail("The shop is already packing this order. Please call the shop to cancel it.", 409, { reload: true });
+  const moves = [...takenOf(o)];
+  o.hist.push([4, Date.now()]);
+  o.status = 4; o.cby = "customer"; o.stk = [];
+  const r = await saveOrder(db, row, o, moves);
+  if (r !== "ok") return fail("This order was just changed by the shop. Please try again.", 409, { reload: true });
+  return json({ ok: true, order: pubOrder(o) });
+}
+
+// the shop got the cash of these delivered orders from the driver (undo: take the mark off again)
+async function cashIn(env, b) {
+  const db = env.DB, nos = Array.isArray(b.nos) ? [...new Set(b.nos.map(String))] : [];
+  if (!nos.length || nos.length > 500 || !nos.every(n => /^KD\d{6}$/.test(n))) return fail("Please choose the orders again.", 400, { reload: true });
+  const at = Date.now(), steps = [];
+  for (let i = 0; i < nos.length; i += 90) {
+    const part = nos.slice(i, i + 90), q = part.map(() => "?").join(",");
+    steps.push(b.undo
+      ? db.prepare(`UPDATE orders SET data = json_remove(data, '$.cashIn') WHERE no IN (${q}) AND json_extract(data, '$.cashIn') IS NOT NULL`).bind(...part)
+      : db.prepare(`UPDATE orders SET data = json_set(data, '$.cashIn', ?) WHERE no IN (${q}) AND status = 3 AND json_extract(data, '$.pay') = ? AND json_extract(data, '$.cashIn') IS NULL`).bind(at, ...part, PAY));
+  }
+  const r = await db.batch(steps);
+  return json({ ok: true, n: r.reduce((s, x) => s + (x.meta.changes || 0), 0), at });
+}
+
+// ---------- report (worked out by the database, so every order counts) ----------
+// Orders count from the day they were placed. Driver cash counts on the day it was delivered.
+// Cash with drivers: delivered cash orders that the shop has not marked as received (from the day this started).
+const CASH_FROM = Date.UTC(2026, 11, 6, 18, 30);   // 7 Dec 2026, 00:00 in Sri Lanka
+const DONE_AT = "COALESCE((SELECT MAX(json_extract(h.value, '$[1]')) FROM json_each(data, '$.hist') h WHERE json_extract(h.value, '$[0]') = 3), created)";
+async function report(env, url) {
+  const db = env.DB, from = int(Number(url.searchParams.get("from") || 0), 0, 1e14);
+  if (from === null) return fail("Please choose the time again.");
+  const ok = "created >= ? AND status != 4";
+  const [t, top, prof, days, cash, held] = await db.batch([
+    db.prepare(`SELECT SUM(status != 4) AS n, SUM(status = 4) AS cx,
+      SUM(CASE WHEN status != 4 THEN json_extract(data, '$.total') END) AS sales,
+      SUM(CASE WHEN status != 4 THEN COALESCE(json_extract(data, '$.sub'), json_extract(data, '$.total') - COALESCE(json_extract(data, '$.fee'), 0)) END) AS items,
+      SUM(CASE WHEN status != 4 THEN json_extract(data, '$.fee') END) AS fees,
+      SUM(CASE WHEN status != 4 THEN json_extract(data, '$.disc') END) AS disc,
+      SUM(status = 3) AS dn, SUM(CASE WHEN status = 3 THEN json_extract(data, '$.total') END) AS dt,
+      SUM(status < 3) AS opn, SUM(CASE WHEN status < 3 THEN json_extract(data, '$.total') END) AS ot
+      FROM orders WHERE created >= ?`).bind(from),
+    db.prepare(`SELECT json_extract(i.value, '$[0]') AS pid, MAX(json_extract(i.value, '$[1]')) AS name, MAX(json_extract(i.value, '$[2]')) AS size,
+      SUM(json_extract(i.value, '$[3]')) AS q, SUM(json_extract(i.value, '$[3]') * json_extract(i.value, '$[4]')) AS t
+      FROM orders o, json_each(o.data, '$.items') i WHERE o.${ok.replace("status", "o.status")} GROUP BY pid ORDER BY q DESC, t DESC LIMIT 10`).bind(from),
+    // the cost of one: what it was when ordered, or today's cost for older orders
+    db.prepare(`SELECT SUM(CASE WHEN c > 0 THEN q * pr END) AS sales, SUM(CASE WHEN c > 0 THEN q * c END) AS cost, SUM(c IS NULL OR c <= 0) AS miss, COUNT(*) AS lines FROM (
+      SELECT json_extract(i.value, '$[3]') AS q, json_extract(i.value, '$[4]') AS pr,
+        COALESCE(json_extract(o.data, '$.ic."' || json_extract(i.value, '$[0]') || '"'), p.cost) AS c
+      FROM orders o, json_each(o.data, '$.items') i LEFT JOIN products p ON p.id = json_extract(i.value, '$[0]')
+      WHERE o.created >= ? AND o.status != 4)`).bind(from),
+    db.prepare(`SELECT date((created + 19800000) / 1000, 'unixepoch') AS d, COUNT(*) AS n, SUM(json_extract(data, '$.total')) AS t
+      FROM orders WHERE ${ok} GROUP BY d ORDER BY d DESC LIMIT 400`).bind(from),
+    db.prepare(`SELECT drv, MAX(dn) AS name, COUNT(*) AS n, SUM(t) AS t FROM (
+      SELECT json_extract(data, '$.drv') AS drv, json_extract(data, '$.drvName') AS dn, json_extract(data, '$.total') AS t, ${DONE_AT} AS at
+      FROM orders WHERE status = 3 AND json_extract(data, '$.pay') = ? AND created >= ?) WHERE at >= ? GROUP BY drv ORDER BY t DESC`)
+      .bind(PAY, Math.max(0, from - 14 * 86400000), from),
+    db.prepare(`SELECT no, json_extract(data, '$.drv') AS drv, json_extract(data, '$.drvName') AS name, json_extract(data, '$.total') AS t, ${DONE_AT} AS at
+      FROM orders WHERE status = 3 AND json_extract(data, '$.pay') = ? AND json_extract(data, '$.drv') IS NOT NULL
+      AND json_extract(data, '$.cashIn') IS NULL AND created >= ? ORDER BY created LIMIT 2000`).bind(PAY, CASH_FROM)
+  ]);
+  const T = t.results[0] || {}, P = prof.results[0] || {}, n0 = v => +v || 0;
+  const hm = new Map();
+  for (const x of held.results) {
+    const c = hm.get(x.drv) || { drv: x.drv, name: x.name || "", n: 0, t: 0, nos: [], old: x.at };
+    c.n++; c.t += n0(x.t); if (c.nos.length < 500) c.nos.push(x.no); c.old = Math.min(c.old, x.at);
+    hm.set(x.drv, c);
+  }
+  return json({ ok: true, r: {
+    n: n0(T.n), cx: n0(T.cx), sales: n0(T.sales), items: n0(T.items), fees: n0(T.fees), disc: n0(T.disc),
+    dl: { n: n0(T.dn), t: n0(T.dt) }, open: { n: n0(T.opn), t: n0(T.ot) },
+    top: top.results.map(x => ({ id: x.pid, nm: x.name + (x.size ? " · " + x.size : ""), q: n0(x.q), t: n0(x.t) })),
+    profit: { sales: n0(P.sales), cost: n0(P.cost), miss: n0(P.miss), lines: n0(P.lines) },
+    days: days.results.map(x => ({ d: x.d, n: n0(x.n), t: n0(x.t) })),
+    cash: cash.results.map(x => ({ drv: x.drv, name: x.name || "", n: n0(x.n), t: n0(x.t) })),
+    held: [...hm.values()].sort((a, b) => b.t - a.t)
+  } });
 }
 
 // ---------- routes ----------
@@ -568,13 +778,19 @@ export async function shopGet(req, env, url, me) {
     const u = await me();
     if (!u) return fail("Please log in again.", 401, { restart: true });
     const rows = (await db.prepare("SELECT no, status, data FROM orders WHERE phone = ? ORDER BY created DESC LIMIT 50").bind(u.key).all()).results;
-    return json({ ok: true, orders: rows.map(orderOut).filter(Boolean) });
+    return json({ ok: true, orders: rows.map(orderOut).filter(Boolean).map(pubOrder) });
   }
   if (p === "/api/admin/me") return json({ ok: true, admin: await currentAdmin(req, env), google: googleId(env) });
   if (p === "/api/admin/orders") {
     if (!await currentAdmin(req, env)) return fail("Please log in as the shop admin.", 401, { admin: true });
     const rows = (await db.prepare("SELECT no, status, data FROM orders ORDER BY created DESC LIMIT 300").all()).results;
     return json({ ok: true, orders: rows.map(orderOut).filter(Boolean) });
+  }
+  if (p === "/api/admin/report" || p === "/api/admin/costs") {
+    if (!await currentAdmin(req, env)) return fail("Please log in as the shop admin.", 401, { admin: true });
+    if (p === "/api/admin/report") return report(env, url);
+    const rows = (await db.prepare("SELECT id, cost FROM products WHERE cost > 0").all()).results;
+    return json({ ok: true, costs: Object.fromEntries(rows.map(r => [r.id, r.cost])) });
   }
   return null;
 }
@@ -588,6 +804,11 @@ export async function shopPost(req, env, url, body, me) {
     if (!u) return fail("Please log in again.", 401, { restart: true });
     return placeOrder(env, u, body);
   }
+  if (p === "/api/order/cancel") {
+    const u = await me();
+    if (!u) return fail("Please log in again.", 401, { restart: true });
+    return cancelMine(env, u, body);
+  }
   if (!p.startsWith("/api/admin/")) return null;
   if (p === "/api/admin/login") return adminLogin(env, body);
   if (p === "/api/admin/logout") return adminLogout(req, env);
@@ -600,6 +821,7 @@ export async function shopPost(req, env, url, body, me) {
   if (p === "/api/admin/delivery") return saveDelivery(env, body);
   if (p === "/api/admin/order/status") return setStatus(env, body);
   if (p === "/api/admin/order/items") return editItems(env, body);
+  if (p === "/api/admin/cash") return cashIn(env, body);
   return null;
 }
 

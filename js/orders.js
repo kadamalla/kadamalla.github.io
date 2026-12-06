@@ -22,16 +22,33 @@ const drawOrd=()=>{
     ${drvCust(o)+(LIVE?"":`<details class="wa"${o.status<3?" open":""}><summary>WhatsApp messages (${o.hist.length})</summary><div class="wam">${o.hist.map(([x,ts])=>`<div class="wab">${esc(w[x])}<small>${fmtS(ts)}</small></div>`).join("")}</div></details>`)}
     ${pkTxt(o)?`<p class="odel"><b>Ready packs:</b> ${pkTxt(o)}</p>`:""}
     ${edNote(o)}<details><summary>Items (${o.items.length} products)</summary><div class="mini its">${o.items.map(([,nm,sz,q,pr,od])=>`<div><span>${q} × ${esc(nm)} <small>${esc(sz)}</small></span><span>${od>pr?`<s>${rs(q*od)}</s> `:""}${rs(q*pr)}</span></div>`).join("")}${sumRows(o)}</div></details>
-    <div class="btns"><button type="button" class="ghost" data-again="${o.no}">Order again</button></div>
+    <div class="btns"><button type="button" class="ghost" data-again="${o.no}">Order again</button>${o.status===0?`<button type="button" class="ghost aocx${ocx===o.no?" sure":""}" data-ocx="${o.no}"${ocBusy?" disabled":""}>${ocx===o.no?"Tap again to cancel":"Cancel order"}</button>`:""}</div>
+    ${o.status===4&&o.cby==="customer"?`<p class="odel">You cancelled this order.</p>`:""}
   </article>`}).join("")||`<div class="empty"><b>No orders yet</b>When you place an order, you can follow it here.<br><a href="#products" class="cta" style="margin-top:12px">Start shopping</a></div>`;
 };
 $("oList").addEventListener("click",e=>{
   if(e.target.closest("[data-oretry]")){drawOrd();return}
+  const cx=e.target.closest("[data-ocx]");if(cx){custCx(cx.dataset.ocx);return}
   const b=e.target.closest("[data-again]");if(!b)return;const o=(LIVE?mineO||[]:orders).find(x=>x.no===b.dataset.again);if(!o)return;
-  let a=0,sk=0;o.items.forEach(([id,,,q])=>{if(!byId(id)||isOut(id)){sk++;return}cart[id]=Math.min(MAXQ,(cart[id]||0)+q);a++});
+  let a=0,sk=0;o.items.forEach(([id,,,q])=>{if(!byId(id)||isOut(id)){sk++;return}cart[id]=Math.min(maxQ(id),(cart[id]||0)+q);a++});
   if(!a){toast("Sorry, these items are not available now.");return}
   drawCart();toast("Added "+a+" products to your pack"+(sk?" ("+sk+" not available)":""));location.hash="pack"});
 
+// the customer cancels: only while the order is still "Placed" (tap twice). Stock goes back.
+let ocx=null,ocBusy=false;
+const custCx=async no=>{
+  if(ocBusy)return;
+  if(ocx!==no){ocx=no;drawOrd();document.querySelector(`[data-ocx="${no}"]`)?.focus();return}
+  ocx=null;
+  if(!LIVE){const o=orders.find(x=>x.no===no);if(!o||o.status!==0){drawOrd();return}
+    histTo(o,4);o.cby="customer";(o.stk||[]).forEach(([id,q])=>{if(stkOf(id)!==null)pstk[id]=stkOf(id)+q});o.stk=[];svj("pstk",pstk);saveO();drawOrd();drawGrid();drawHP();
+    toast("Order "+no+" was cancelled.");return}
+  ocBusy=true;drawOrd();
+  const j=await sapi("/order/cancel",{no});ocBusy=false;
+  if(j.ok){const i=mineO?mineO.findIndex(x=>x.no===no):-1;if(i>=0)mineO[i]=j.order;drawOrd();toast("Order "+no+" was cancelled.");liveLoad();return}
+  if(j.restart){await Auth.out();toast("Please log in again.");location.hash="login";return}
+  toast(j.err||"Could not cancel. Please try again.");mineO=null;drawOrd();
+};
 // admin: orders
 let aoF="todo",aoCx=null,aoBusy=null;   // aoCx: the order waiting for a 2nd tap on Cancel; aoBusy: the order being saved
 const aoAll=()=>LIVE?admO||[]:orders;
@@ -53,6 +70,7 @@ const drawAO=()=>{
       <div><span>Delivery</span><b>${fmtDay(o.day)}<br>${esc(o.slot)}</b></div>
       <div><span>Payment</span><b>${esc(o.pay)}</b></div>
       <div><span>Total</span><b>${rs(o.total)}${o.was!=null&&o.was!==o.total?` <small>(was ${rs(o.was)})</small>`:""}</b></div>
+      ${o.status===4&&o.cby==="customer"?`<div><span>Cancelled</span><b>By the customer</b></div>`:""}
       ${o.disc>0?`<div><span>Offers saved</span><b>${rs(o.disc)}</b></div>`:""}
       ${pkTxt(o)?`<div><span>Ready packs</span><b>${pkTxt(o)}</b></div>`:""}
     </div>

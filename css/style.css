@@ -353,6 +353,9 @@ body.is-admin .toast{bottom:24px}
 .card.oos .pic{opacity:.45}
 .tag.oos{background:var(--ink);color:var(--bg)}
 .oosT{display:block;color:var(--red);font-weight:700;font-size:13px}
+.few{display:block;color:#b45309;font-weight:700;font-size:12px}
+.sfull{display:none;font-style:normal;font-weight:700;font-size:12px;color:var(--red)}
+.slots .opt.off .sfull{display:block}
 .lockT{display:block;color:var(--green);font-weight:600;font-size:13px}
 .pkin{border:1.5px solid var(--green);border-radius:14px;padding:12px 14px;margin-bottom:4px;background:var(--pill)}
 .pkin>p{margin:4px 0 6px;font-size:13px;color:var(--mute)}
@@ -504,7 +507,7 @@ body.is-driver .toast{bottom:24px}
  .aplist{grid-template-columns:1fr 1fr}
  .aolist{grid-template-columns:1fr 1fr;align-items:start}
  .dvrow{grid-template-columns:minmax(0,1.5fr) 130px 140px auto}
- .dvrow.slot{grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto}
+ .dvrow.slot{grid-template-columns:minmax(0,1fr) minmax(0,1fr) 120px auto}
  .dvrow .dvn,.dve{grid-column:auto}
  .toast{bottom:104px}
  .chips{margin:0;padding:2px 0 10px;flex-wrap:wrap}

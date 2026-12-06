@@ -63,7 +63,8 @@ $("coForm").addEventListener("submit",e=>{
   const bad=validate();
   if(bad){$("coMsg").textContent="Please fix the fields marked in red.";$("coMsg").classList.remove("ok");bad.focus();return}
   const{t,n,o:oo}=totals();if(oo){location.hash="pack";return}
-  const d=fee();const day=DAYS.find(x=>x.v===document.querySelector("[name=day]:checked").value);const sl=slots[document.querySelector("[name=slot]:checked").value];const ar=areas[$("cArea").value];
+  const sr=document.querySelector("[name=slot]:checked");if(!sr){$("coMsg").textContent="Please choose a delivery time.";$("coMsg").classList.remove("ok");$("slots").scrollIntoView({behavior:"smooth",block:"center"});return}
+  const d=fee();const day=DAYS.find(x=>x.v===document.querySelector("[name=day]:checked").value);const sl=slots[sr.value];const ar=areas[$("cArea").value];
   const card=document.querySelector("[name=pay]:checked").value==="card";
   const sel=addrs.find(a=>a.id===coSel);
   const pin=coPin?{...coPin}:null;   // the location is optional
@@ -77,6 +78,8 @@ $("coForm").addEventListener("submit",e=>{
     sub:t,fee:d,total:t+d,areaFee:ar.fee,freeOver:+site.freeOver||0,area:ar.name,addr:$("cAddr").value.trim(),pin,note:$("cNote").value.trim(),day:day.v,slot:sl.name+" "+sl.time,
     pay:card?"Card (PayHere)":"Cash on delivery",packs:pkNames(),status:0,hist:[[0,Date.now()]]};
   o.disc=o.items.reduce((s,x)=>s+(x[5]?x[3]*(x[5]-x[4]):0),0);   // what the offers saved
+  o.stk=o.items.filter(([id])=>stkOf(id)!==null).map(([id,,,q])=>{pstk[id]=Math.max(0,stkOf(id)-q);return[id,q]});
+  if(o.stk.length){svj("pstk",pstk);drawGrid();drawHP()}
   orders.unshift(o);saveO();lastOrder=o;
   $("dLead").textContent="We sent your order details to "+o.phone+" on WhatsApp (demo). You can follow your order in My orders.";
   coDone(o,n);
@@ -105,6 +108,7 @@ const coSend=async(day,sl,ar,pin,n,saveAddr)=>{
   const fe={name:"cName",addr:"cAddr",note:"cNote",area:"cArea",pin:"coLoc"}[j.field];
   if(fe){$(fe).closest(".f,.pinbox")?.classList.add("bad");$(fe).focus()}
   if(j.field==="pin"||j.field==="area")pinMsg(j.err,"bad");
+  if(j.field==="slot")$("slots").scrollIntoView({behavior:"smooth",block:"center"});
   if(j.reload)liveLoad().then(()=>{drawCart();if($("vCo").hidden)return;const T=totals();if(T.t<minO()||T.o)location.hash="pack";else drawCo()});
 };
 $("offerBtn").addEventListener("click",()=>{st.offers=!st.offers;$("offerBtn").setAttribute("aria-pressed",st.offers);drawGrid()});

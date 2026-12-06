@@ -23,7 +23,8 @@ const liveProd=x=>{
   if(!x||!CATS[x.cat])return null;
   const id=+x.id,np={id,name:x.name,size:x.size,cat:x.cat,price:+x.price,old:+x.old||0,old0:+x.old0||0,shape:x.shape,pop:+x.pop||0,desc:x.desc||""};
   let p=byId(id);if(p)Object.assign(p,np);else{p=np;P.push(p)}
-  pout=pout.filter(i=>i!==id);if(x.out)pout.push(id);
+  pout=pout.filter(i=>i!==id);if(x.off??x.out)pout.push(id);
+  if(x.stock===null||x.stock===undefined)delete pstk[id];else pstk[id]=+x.stock;
   pfav=pfav.filter(i=>i!==id);if(x.fav)pfav.push(id);
   pnew=pnew.filter(q=>q.id!==id);if(x.isnew)pnew.push(p);
   if(x.img)pimg[id]=x.img;else delete pimg[id];
@@ -34,19 +35,20 @@ const liveProd=x=>{
 const liveGone=id=>{
   id=+id;const i=P.findIndex(p=>p.id===id);if(i>=0)P.splice(i,1);
   pout=pout.filter(x=>x!==id);pfav=pfav.filter(x=>x!==id);pnew=pnew.filter(x=>x.id!==id);
-  delete pimg[id];delete pchg[id];
+  delete pimg[id];delete pchg[id];delete pstk[id];delete pcost[id];
   cartPk.forEach(k=>{k.items=k.items.filter(([x])=>x!==id)});cartPk=cartPk.filter(k=>k.items.length);
   if(cart[id]){delete cart[id];try{localStorage.setItem("cart",JSON.stringify(cart))}catch(e){}}
 };
 const liveApply=j=>{
   LIVE=true;
   P.length=0;for(const k in DESC)delete DESC[k];   // the server's text goes in p.desc
-  pout=[];pfav=[];pnew=[];pimg={};pchg={};pold={};
+  pout=[];pfav=[];pnew=[];pimg={};pchg={};pold={};pstk={};
   (Array.isArray(j.products)?j.products:[]).forEach(liveProd);
   packs=Array.isArray(j.packs)?j.packs:[];
   site=Object.assign({},SITE_DEF,j.site||{});
   if(Array.isArray(j.areas)&&j.areas.length)areas=j.areas;
   if(Array.isArray(j.slots)&&j.slots.length)slots=j.slots;
+  sfull=Array.isArray(j.full)?j.full:[];
   if(cartDemo){cart={};cartDemo=false}   // no sample pack on the real shop
   for(const id in cart)if(!byId(id))delete cart[id];
   cartPk=cartPk.filter(k=>{const pk=packs.find(x=>x.id===k.id);return pk&&k.items.every(([id,q])=>pk.items.some(([a,b])=>a===id&&b===q))});

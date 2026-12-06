@@ -67,7 +67,7 @@ let tT;const toast=m=>{const t=$("toast");t.textContent=m;t.classList.add("on");
 // popup: product details / ready pack items
 const dlg=$("dlg");let dq={id:0,q:1};
 const updDq=(sv=true)=>{
-  const p=byId(dq.id),mx=Math.max(1,MAXQ-(cart[p.id]||0));
+  const p=byId(dq.id),mx=Math.max(1,maxQ(p.id)-(cart[p.id]||0));
   dq.q=Math.max(1,Math.min(mx,(dq.q|0)||1));if(sv)$("dqI").value=dq.q;
   const add=dq.q*p.price,after=totals().t+add,left=Math.max(0,minO()-after);
   $("dqA").textContent=dq.q+" × "+rs(p.price)+" = "+rs(add);
@@ -84,7 +84,7 @@ const openP=id=>{
     <span class="price">${wasHTML(p,1)}${rs(p.price)}<small> each</small></span></div></div>
     <p class="ddesc">${DESC[p.id]||esc(p.desc||"")}</p>
     ${have?`<p class="dhave">You already have <b>${have}</b> in your pack.</p>`:""}
-    <div class="dq"><span id="dqL">How many to add?</span><div class="qty"><button type="button" data-dq="-1" aria-label="One less">−</button><input type="number" id="dqI" inputmode="numeric" min="1" max="${Math.max(1,MAXQ-have)}" value="1" aria-labelledby="dqL"><button type="button" data-dq="1" aria-label="One more">+</button></div></div>
+    <div class="dq"><span id="dqL">How many to add?</span><div class="qty"><button type="button" data-dq="-1" aria-label="One less">−</button><input type="number" id="dqI" inputmode="numeric" min="1" max="${Math.max(1,maxQ(p.id)-have)}" value="1" aria-labelledby="dqL"><button type="button" data-dq="1" aria-label="One more">+</button></div></div>
     <div class="dsum"><div><span>You are adding</span><b id="dqA"></b></div><div><span>Pack total after this</span><b id="dqT"></b></div></div>
     <p class="msg" id="dqM" style="margin:0"></p>
     <button class="order" type="button" id="dqGo"></button>`;
@@ -97,7 +97,7 @@ const addPk=(i,qm)=>{
   const all=pIts(pk),its=all.filter(({p})=>!isOut(p.id)).map(({p,q})=>({p,q,x:Math.max(q,qm?(qm[p.id]|0):q)})),sk=all.length-its.length;
   if(!its.length){toast("Sorry, the items in this pack are out of stock.");return}
   if(cartPk.length>=10){toast("You can add up to 10 ready packs in one order.");return}
-  const big=its.find(({p,x})=>(cart[p.id]||0)+x>MAXQ);if(big){toast("Sorry, that would be more than "+MAXQ+" × "+big.p.name+".");return}
+  const big=its.find(({p,x})=>(cart[p.id]||0)+x>maxQ(p.id));if(big){const m=maxQ(big.p.id);toast(m<MAXQ?"Sorry, only "+m+" left of "+big.p.name+".":"Sorry, that would be more than "+MAXQ+" × "+big.p.name+".");return}
   its.forEach(({p,x})=>{cart[p.id]=(cart[p.id]||0)+x});
   cartPk.push({id:pk.id,name:pk.name,items:its.map(({p,q})=>[p.id,q])});
   redraw();toast("Added "+pk.name+" · "+rs(its.reduce((s,{p,x})=>s+p.price*x,0))+(sk?" ("+sk+" out of stock, not added)":""));
@@ -115,7 +115,7 @@ const openPk=i=>{
     <ul class="pklist">${its.map(({p,q})=>{const out=isOut(p.id),n=esc(p.name);return`<li class="pkr${out?" out":""}" data-pkr="${p.id}">
       <i class="pkpic" style="${tint(CATS[p.cat][1])}">${ppic(p)}</i>
       <div class="pkn"><b>${n}</b><small>${esc(p.size)} · ${rs(p.price)} each</small>${out?'<small class="oos">Out of stock · not added</small>':`<small class="pkl" data-pkl="${p.id}"></small>`}</div>
-      ${out?"":`<div class="qty sm"><button type="button" data-pq="-1" data-id="${p.id}" aria-label="One less ${n}">−</button><input type="number" inputmode="numeric" min="${q}" max="${MAXQ}" value="${q}" data-pqi="${p.id}" aria-label="How many ${n}"><button type="button" data-pq="1" data-id="${p.id}" aria-label="One more ${n}">+</button></div>`}</li>`}).join("")}</ul>
+      ${out?"":`<div class="qty sm"><button type="button" data-pq="-1" data-id="${p.id}" aria-label="One less ${n}">−</button><input type="number" inputmode="numeric" min="${q}" max="${maxQ(p.id)}" value="${q}" data-pqi="${p.id}" aria-label="How many ${n}"><button type="button" data-pq="1" data-id="${p.id}" aria-label="One more ${n}">+</button></div>`}</li>`}).join("")}</ul>
     <div class="pkft"><div class="dsum"><div><span>This pack</span><b id="pkT"></b></div><div><span>Your pack total after this</span><b id="pkA"></b></div></div>
     <button class="order" type="button" id="pkGo"></button></div>`;
   updPk();dlg.showModal();$("pkGo").focus();
@@ -133,12 +133,12 @@ const updPk=()=>{
   const g=$("pkGo");g.disabled=!t;g.textContent=t?"Add pack · "+rs(t):"Add at least one item";
   $("pkReset").hidden=Object.keys(pkq.d).every(k=>pkq.d[k]===(pkq.q[k]||0));
 };
-const setPq=(id,v)=>{pkq.q[id]=Math.max(pkq.d[id]||0,Math.min(MAXQ,v|0));const x=dlg.querySelector(`[data-pqi="${id}"]`);if(x&&document.activeElement!==x)x.value=pkq.q[id];updPk()};
+const setPq=(id,v)=>{pkq.q[id]=Math.max(pkq.d[id]||0,Math.min(maxQ(id),v|0));const x=dlg.querySelector(`[data-pqi="${id}"]`);if(x&&document.activeElement!==x)x.value=pkq.q[id];updPk()};
 dlg.addEventListener("click",e=>{
   if(e.target===dlg||e.target.closest("[data-close]")){dlg.close();return}
   const b=e.target.closest("[data-dq]");if(b){dq.q+=+b.dataset.dq;updDq();return}
   if(e.target.closest("#dqGo")){if(isOut(dq.id))return;
-    const p=byId(dq.id),q=dq.q;setQ(p.id,(cart[p.id]||0)+q);dlg.close();
+    const p=byId(dq.id),q=dq.q;if((cart[p.id]||0)+q>maxQ(p.id)){toast("Sorry, only "+maxQ(p.id)+" left of "+p.name+".");return}setQ(p.id,(cart[p.id]||0)+q);dlg.close();
     toast("Added "+q+" × "+p.name+" · "+rs(q*p.price));
     document.querySelector(`main [data-inc="${p.id}"]`)?.focus();return}
   const pq=e.target.closest("[data-pq]");if(pq&&pkq){setPq(+pq.dataset.id,(pkq.q[pq.dataset.id]||0)+ +pq.dataset.pq);return}

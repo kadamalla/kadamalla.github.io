@@ -27,7 +27,14 @@ const SITE_DEF={heroH:"Groceries delivered to your door.",heroP:"Spices, rice, s
   evs:[]};
 let site=Object.assign({},SITE_DEF,ldj("site",{}));delete site.ann;
 let pchg=ldj("pchg",{}),pold=ldj("pold",{}),pfav=ldj("pfav",[]),pout=ldj("pout",[]),pnew=ldj("pnew",[]);
-const isOut=id=>pout.includes(+id);
+// stock count: pstk = {id: how many are left} (a product not in the list is not counted)
+// cost: pcost = {id: what the shop paid for one} (the admin only sees it)
+let pstk=ldj("pstk",{}),pcost=ldj("pcost",{});
+const stkOf=id=>{const v=pstk[+id];return v===undefined||v===null?null:+v};
+// out of stock: the admin turned it off, or none are left
+const isOut=id=>pout.includes(+id)||(stkOf(id)!==null&&stkOf(id)<=0);
+// the most a customer can buy of one product
+const maxQ=id=>{const s=stkOf(id);return s===null?MAXQ:Math.max(0,Math.min(MAXQ,s))};
 // how much less than the shop price, in % (0 = no shop price shown)
 const offP=p=>p.old>p.price?Math.max(1,Math.round((1-p.price/p.old)*100)):0;
 // the shop price crossed out, and how much less we are

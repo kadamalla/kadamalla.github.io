@@ -92,18 +92,35 @@ const chgTxt=id=>{const c=pchg[id];if(!c)return"";const d=new Date(c[1]),t=new D
 // the line next to the two prices: how much less we are than the shop price
 const offInfo=p=>!p.old0?["",""]:p.old0>p.price?[offP(p)+"% less than the shop price ✓"," ok"]:["Not shown to customers: the shop price must be more than our price"," warn"];
 const offSpan=p=>{const [t,c]=offInfo(p);return`<span class="apoff${c}" data-off="${p.id}">${t}</span>`};
-const setOff=id=>{const e=$("apList").querySelector(`[data-off="${id}"]`),p=byId(id);if(!e||!p)return;const [t,c]=offInfo(p);e.textContent=t;e.className="apoff"+c};
+// profit on one, from the cost price (only the admin sees the cost)
+const pfInfo=p=>{const c=+pcost[p.id]||0;if(!c)return["",""];const d=p.price-c;
+  return d>0?["Profit "+rs(d)+" each ("+Math.round(d/p.price*100)+"%)"," ok"]:d<0?["You lose "+rs(-d)+" on each one: the cost is more than our price"," warn"]:["No profit: the cost is the same as our price"," warn"]};
+const pfSpan=p=>{const [t,c]=pfInfo(p);return`<span class="apoff${c}" data-pf="${p.id}">${t}</span>`};
+const setOff=id=>{const p=byId(id);if(!p)return;
+  const e=$("apList").querySelector(`[data-off="${id}"]`);if(e){const [t,c]=offInfo(p);e.textContent=t;e.className="apoff"+c}
+  const f=$("apList").querySelector(`[data-pf="${id}"]`);if(f){const [t,c]=pfInfo(p);f.textContent=t;f.className="apoff"+c}};
+// the words next to the stock switch
+const stkLab=id=>pout.includes(+id)?"Out of stock":stkOf(id)!==null&&stkOf(id)<=0?"None left · add stock":stkOf(id)!==null&&stkOf(id)<=5?"In stock · only "+stkOf(id)+" left":"In stock";
+const setStk=id=>{const s=$("apList").querySelector(`[data-stk="${id}"]`);if(!s)return;s.checked=!pout.includes(+id);s.nextElementSibling.textContent=stkLab(id);s.closest(".aprow").classList.toggle("out",isOut(id))};
+// real shop: the cost prices come from the server (only for the admin)
+let pcostL=false;
+const loadCosts=async()=>{if(!LIVE||pcostL)return;pcostL=true;
+  const j=await sapi("/admin/costs");if(!j.ok){pcostL=false;return}
+  pcost={};for(const k in j.costs)pcost[+k]=+j.costs[k]||0;
+  $("apList").querySelectorAll("[data-cs]").forEach(i=>{if(document.activeElement!==i)i.value=pcost[+i.dataset.cs]||"";setOff(+i.dataset.cs)})};
 const drawAP=()=>{
-  const q=$("apQ").value.trim().toLowerCase(),nf=pfav.length,np=P.filter(p=>!pimg[p.id]).length;
-  $("apF").innerHTML=[["all","All",P.length],["fav","★ Favorites",nf],["nophoto","No photo",np],["out","Out of stock",P.filter(p=>isOut(p.id)).length]].map(([k,n,c])=>`<button type="button" class="chip" data-apf="${k}" aria-pressed="${apF===k}">${n} (${c})</button>`).join("");
-  const list=P.filter(p=>(apF!=="fav"||isFav(p.id))&&(apF!=="out"||isOut(p.id))&&(apF!=="nophoto"||!pimg[p.id])&&(!q||(p.name+" "+CATS[p.cat][0]).toLowerCase().includes(q)))
+  loadCosts();
+  const q=$("apQ").value.trim().toLowerCase(),nf=pfav.length,np=P.filter(p=>!pimg[p.id]).length,low=p=>!isOut(p.id)&&stkOf(p.id)!==null&&stkOf(p.id)<=5;
+  $("apF").innerHTML=[["all","All",P.length],["fav","★ Favorites",nf],["nophoto","No photo",np],["low","Low stock",P.filter(low).length],["out","Out of stock",P.filter(p=>isOut(p.id)).length]].map(([k,n,c])=>`<button type="button" class="chip" data-apf="${k}" aria-pressed="${apF===k}">${n} (${c})</button>`).join("");
+  const list=P.filter(p=>(apF!=="fav"||isFav(p.id))&&(apF!=="out"||isOut(p.id))&&(apF!=="low"||low(p))&&(apF!=="nophoto"||!pimg[p.id])&&(!q||(p.name+" "+CATS[p.cat][0]).toLowerCase().includes(q)))
     .sort((a,b)=>isFav(b.id)-isFav(a.id));
   $("apCount").textContent=list.length+(list.length===1?" product":" products");
   $("apList").innerHTML=list.map(p=>{const has=!!pimg[p.id],fv=isFav(p.id),out=isOut(p.id);return`<div class="aprow${fv?" isfav":""}${out?" out":""}">
     <div class="pic" style="${tint(CATS[p.cat][1])}">${ppic(p)}</div>
-    <div><b>${p.name}</b><small>${p.size} · ${CATS[p.cat][0]}${!LIVE&&p.id>=1000?" · Added by you":""}</small><span class="apst${has?" ok":""}">${has?"✓ Photo added":"No photo yet"}</span><span class="apst chg" data-chg="${p.id}">${chgTxt(p.id)}</span><label class="stk"><input type="checkbox" role="switch" data-stk="${p.id}"${out?"":" checked"} aria-label="In stock: ${p.name}"><span>${out?"Out of stock":"In stock"}</span></label>${LIVE||p.id>=1000?`<button type="button" class="rm del" data-pdel="${p.id}">${pDel===p.id?"Tap again to delete":"Delete product"}</button>`:""}</div>
+    <div><b>${p.name}</b><small>${p.size} · ${CATS[p.cat][0]}${!LIVE&&p.id>=1000?" · Added by you":""}</small><span class="apst${has?" ok":""}">${has?"✓ Photo added":"No photo yet"}</span><span class="apst chg" data-chg="${p.id}">${chgTxt(p.id)}</span><label class="stk"><input type="checkbox" role="switch" data-stk="${p.id}"${pout.includes(p.id)?"":" checked"} aria-label="In stock: ${p.name}"><span>${stkLab(p.id)}</span></label>${LIVE||p.id>=1000?`<button type="button" class="rm del" data-pdel="${p.id}">${pDel===p.id?"Tap again to delete":"Delete product"}</button>`:""}</div>
     <button type="button" class="fav" data-fav="${p.id}" aria-pressed="${fv}" aria-label="Favorite: ${p.name}" title="${fv?"Remove from favorites":"Add to favorites"}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1 6.2L12 17.3 6.5 20.2l1-6.2L3 9.6l6.2-.9z"/></svg></button>
-    <div class="prs"><label class="prw"><small>Our price</small><span class="prf">Rs<input type="number" inputmode="numeric" min="1" max="1000000" step="1" value="${p.price}" data-pr="${p.id}" aria-label="Our price of ${p.name} (Rs)"></span></label><label class="prw"><small>Shop price</small><span class="prf">Rs<input type="number" inputmode="numeric" min="1" max="1000000" step="1" value="${p.old0||""}" placeholder="None" data-op="${p.id}" aria-label="Shop price of ${p.name} (Rs)"></span></label>${offSpan(p)}</div>
+    <div class="prs"><label class="prw"><small>Our price</small><span class="prf">Rs<input type="number" inputmode="numeric" min="1" max="1000000" step="1" value="${p.price}" data-pr="${p.id}" aria-label="Our price of ${p.name} (Rs)"></span></label><label class="prw"><small>Shop price</small><span class="prf">Rs<input type="number" inputmode="numeric" min="1" max="1000000" step="1" value="${p.old0||""}" placeholder="None" data-op="${p.id}" aria-label="Shop price of ${p.name} (Rs)"></span></label>${offSpan(p)}
+      <label class="prw"><small>Cost (only you see it)</small><span class="prf">Rs<input type="number" inputmode="numeric" min="0" max="1000000" step="1" value="${pcost[p.id]||""}" placeholder="None" data-cs="${p.id}" aria-label="What ${p.name} costs the shop (Rs)"></span></label><label class="prw"><small>Stock left</small><span class="prf"><input type="number" inputmode="numeric" min="0" max="1000000" step="1" value="${stkOf(p.id)??""}" placeholder="Not counted" data-sq="${p.id}" aria-label="How many ${p.name} are left (empty = not counted)"></span></label>${pfSpan(p)}</div>
     <div class="apbtn"><label class="ghost upl"><input type="file" accept="image/*" class="sr" data-up="${p.id}" aria-label="${has?"Change":"Upload"} photo for ${p.name}">${has?"Change photo":"Add photo"}</label>${has?`<button type="button" class="rm" data-uprm="${p.id}" aria-label="Remove photo from ${p.name}">Remove</button>`:""}</div>
   </div>`}).join("")||`<p class="hint">${apF==="fav"&&!q?"No favorites yet. Tap the ☆ star on a product to add it here.":"No products found."}</p>`;
 };
@@ -162,23 +179,46 @@ const saveOld=inp=>{
   p.old0=v;p.old=v>p.price?v:0;if(v)pold[id]=v;else delete pold[id];svj("pold",pold);
   flash(box);setOff(id);drawGrid();drawHP();drawCart();toast(oldMsg(p));
 };
+// cost price (empty = none) and stock count (empty = not counted)
+const saveCS=inp=>{
+  const cs=inp.dataset.cs!==undefined,id=+(cs?inp.dataset.cs:inp.dataset.sq),p=byId(id),raw=inp.value.trim(),box=inp.closest(".prf");if(!p)return;
+  const cur=cs?(+pcost[id]||0):stkOf(id),back=()=>{inp.value=cs?(pcost[id]||""):(stkOf(id)??"")};
+  const v=raw===""?(cs?0:null):Number(raw);
+  if(v===cur){back();return}
+  if(v!==null&&(!Number.isInteger(v)||v<0||v>1e6)){back();toast("Please type a whole number from 0 to 1,000,000, or leave it empty.");return}
+  const flash=b=>{if(!b)return;b.classList.add("saved");setTimeout(()=>b.classList.remove("saved"),1500)};
+  const msg=()=>cs?(v?p.name+": cost "+rs(v)+" ✓":p.name+": cost removed"):v===null?p.name+": stock is not counted now":v?p.name+": "+v+" left ✓":p.name+": none left. Customers see Out of stock.";
+  const after=()=>{setOff(id);if(!cs){setStk(id);drawGrid();drawHP();drawCart()}toast(msg())};
+  if(LIVE){
+    box.classList.add("busy");
+    apSave(cs?{id,cost:v}:{id,stock:v}).then(j=>{box.classList.remove("busy");
+      if(j.ok&&cs)pcost[id]=+j.cost||0;
+      const now=$("apList").querySelector(cs?`[data-cs="${id}"]`:`[data-sq="${id}"]`);
+      if(now&&document.activeElement!==now)now.value=cs?(pcost[id]||""):(stkOf(id)??"");
+      if(!j.ok)return;flash(now?.closest(".prf"));after()});
+    return;
+  }
+  if(cs){if(v)pcost[id]=v;else delete pcost[id];svj("pcost",pcost)}else{if(v===null)delete pstk[id];else pstk[id]=v;svj("pstk",pstk)}
+  flash(box);after();
+};
 $("apList").addEventListener("keydown",e=>{
-  const inp=e.target.closest("[data-pr],[data-op]");if(!inp||e.key!=="Enter")return;e.preventDefault();
-  const k=inp.dataset.pr?"[data-pr]":"[data-op]";if(inp.dataset.pr)savePrice(inp);else saveOld(inp);
+  const inp=e.target.closest("[data-pr],[data-op],[data-cs],[data-sq]");if(!inp||e.key!=="Enter")return;e.preventDefault();
+  const k=["pr","op","cs","sq"].map(x=>"[data-"+x+"]").find(s=>inp.matches(s));if(inp.dataset.pr)savePrice(inp);else if(inp.dataset.op)saveOld(inp);else saveCS(inp);
   const all=[...$("apList").querySelectorAll(k)],nx=all[all.indexOf(inp)+1];
   if(nx){nx.focus();nx.select()}else inp.blur();
 });
-$("apList").addEventListener("focusin",e=>{const inp=e.target.closest("[data-pr],[data-op]");if(inp)setTimeout(()=>inp.select(),0)});
+$("apList").addEventListener("focusin",e=>{const inp=e.target.closest("[data-pr],[data-op],[data-cs],[data-sq]");if(inp)setTimeout(()=>inp.select(),0)});
 $("apF").addEventListener("click",e=>{const b=e.target.closest("[data-apf]");if(!b)return;apF=b.dataset.apf;drawAP();$("apF").querySelector(`[data-apf="${apF}"]`).focus()});
 $("apList").addEventListener("change",e=>{
   const sk=e.target.closest("[data-stk]");
   if(sk&&LIVE){const id=+sk.dataset.stk,inS=sk.checked;sk.disabled=true;
-    apSave({id,out:!inS}).then(j=>{drawAP();if(j.ok){drawGrid();drawHP();drawCart();toast(inS?j.p.name+" is in stock again ✓":j.p.name+" is now out of stock")}
+    apSave({id,out:!inS}).then(j=>{drawAP();if(j.ok){drawGrid();drawHP();drawCart();toast(!inS?j.p.name+" is now out of stock":isOut(id)?j.p.name+": none left. Type how many you have in Stock left.":j.p.name+" is in stock again ✓")}
       ($("apList").querySelector(`[data-stk="${id}"]`)||$("apF").querySelector('[aria-pressed="true"]')).focus()});return}
   if(sk){const id=+sk.dataset.stk,p=byId(id),inS=sk.checked;pout=inS?pout.filter(x=>x!==id):[...pout,id];svj("pout",pout);drawAP();drawGrid();drawHP();drawCart();
-    toast(inS?p.name+" is in stock again ✓":p.name+" is now out of stock");($("apList").querySelector(`[data-stk="${id}"]`)||$("apF").querySelector('[aria-pressed="true"]')).focus();return}
+    toast(!inS?p.name+" is now out of stock":isOut(id)?p.name+": none left. Type how many you have in Stock left.":p.name+" is in stock again ✓");($("apList").querySelector(`[data-stk="${id}"]`)||$("apF").querySelector('[aria-pressed="true"]')).focus();return}
   const pr=e.target.closest("[data-pr]");if(pr){savePrice(pr);return}
   const op=e.target.closest("[data-op]");if(op){saveOld(op);return}
+  const cq=e.target.closest("[data-cs],[data-sq]");if(cq){saveCS(cq);return}
   const inp=e.target.closest("[data-up]");if(!inp)return;
   const id=+inp.dataset.up,p=byId(id),f=inp.files[0];inp.value="";if(!f)return;
   if(!f.type.startsWith("image/")){toast("Please choose a photo (image file).");return}
@@ -217,7 +257,7 @@ const npOffShow=()=>{const pr=Number($("npPrice").value),op=Number($("npOld").va
   if(op<=pr){e.textContent="The shop price must be more than our price.";e.className="npoff full warn";return}
   e.textContent="Customers see "+rs(op)+" crossed out and "+offP({price:pr,old:op})+"% less ✓";e.className="npoff full ok"};
 ["npPrice","npOld"].forEach(i=>$(i).addEventListener("input",()=>{npOffShow();if($("npOld").closest(".f").classList.contains("bad"))mark("npOld",true)}));
-const npReset=()=>{$("npForm").reset();npImg=null;npThumb();npOffShow();["npName","npSize","npCat","npPrice","npOld"].forEach(i=>mark(i,true))};
+const npReset=()=>{$("npForm").reset();npImg=null;npThumb();npOffShow();["npName","npSize","npCat","npPrice","npOld","npCost","npQty"].forEach(i=>mark(i,true))};
 $("npOpen").addEventListener("click",()=>{npReset();$("npForm").hidden=false;$("npOpen").hidden=true;$("npName").focus()});
 $("npCancel").addEventListener("click",()=>{$("npForm").hidden=true;$("npOpen").hidden=false;$("npOpen").focus()});
 $("npPicRm").addEventListener("click",()=>{npImg=null;npThumb();$("npPic").focus()});
@@ -237,14 +277,16 @@ $("npForm").addEventListener("submit",async e=>{
   const clean=v=>v.replace(/[<>"&]/g,"").replace(/\s+/g," ").trim();
   const nm=clean($("npName").value),sz=clean($("npSize").value),ct=$("npCat").value,pr=Number($("npPrice").value),op=$("npOld").value===""?0:Number($("npOld").value);
   const prOk=$("npPrice").value!==""&&Number.isInteger(pr)&&pr>=1&&pr<=1e6;
-  const ids=["npName","npSize","npPrice","npOld","npCat"],ok=[mark("npName",nm.length>1),mark("npSize",!!sz),mark("npPrice",prOk),mark("npOld",op===0||(Number.isInteger(op)&&op<=1e6&&(!prOk||op>pr))),mark("npCat",!!ct)];
+  const cs=$("npCost").value===""?0:Number($("npCost").value),sq=$("npQty").value===""?null:Number($("npQty").value),n6=v=>Number.isInteger(v)&&v>=0&&v<=1e6;
+  const ids=["npName","npSize","npPrice","npOld","npCost","npQty","npCat"],ok=[mark("npName",nm.length>1),mark("npSize",!!sz),mark("npPrice",prOk),mark("npOld",op===0||(Number.isInteger(op)&&op<=1e6&&(!prOk||op>pr))),mark("npCost",n6(cs)),mark("npQty",sq===null||n6(sq)),mark("npCat",!!ct)];
   if(ok.includes(false)){$(ids[ok.indexOf(false)]).focus();return}
   if(P.some(p=>p.name.toLowerCase()===nm.toLowerCase()&&p.size.toLowerCase()===sz.toLowerCase())){mark("npName",false);$("npName").focus();toast("This product is already in the list.");return}
   if(LIVE){
-    const body={name:nm,size:sz,cat:ct,price:pr,old:op,desc:clean($("npDesc").value),out:!$("npStock").checked};if(npImg)body.img=npImg;
+    const body={name:nm,size:sz,cat:ct,price:pr,old:op,desc:clean($("npDesc").value),out:!$("npStock").checked,cost:cs,stock:sq};if(npImg)body.img=npImg;
     const sb=$("npForm").querySelector('[type="submit"]');npBusy=true;if(sb)sb.disabled=true;
     const j=await apSave(body);npBusy=false;if(sb)sb.disabled=false;
-    if(!j.ok){const f={name:"npName",size:"npSize",cat:"npCat",price:"npPrice",old:"npOld",desc:"npDesc"}[j.field];if(f){if(f!=="npDesc")mark(f,false);$(f).focus()}return}
+    if(!j.ok){const f={name:"npName",size:"npSize",cat:"npCat",price:"npPrice",old:"npOld",desc:"npDesc",cost:"npCost",stock:"npQty"}[j.field];if(f){if(f!=="npDesc")mark(f,false);$(f).focus()}return}
+    if(j.cost)pcost[j.p.id]=+j.cost;
     $("npForm").hidden=true;$("npOpen").hidden=false;apF="all";$("apQ").value="";drawAP();drawGrid();drawHP();toast("New product added: "+j.p.name+" ✓");
     $("apList").querySelector(`[data-pr="${j.p.id}"]`)?.focus();
     return;
@@ -253,6 +295,7 @@ $("npForm").addEventListener("submit",async e=>{
   const id=Math.max(999,...P.map(p=>p.id))+1,p={id,name:nm,size:sz,cat:ct,price:pr,old:op>pr?op:0,old0:op,shape:SH[ct]||"bag",pop:5,desc:clean($("npDesc").value)};
   P.push(p);pnew.push(p);svj("pnew",pnew);if(op){pold[id]=op;svj("pold",pold)}
   if(!$("npStock").checked){pout.push(id);svj("pout",pout)}
+  if(cs){pcost[id]=cs;svj("pcost",pcost)}if(sq!==null){pstk[id]=sq;svj("pstk",pstk)}
   let m="New product added: "+nm+" ✓";
   if(npImg){pimg[id]=npImg;if(!savePimg()){delete pimg[id];m+=" (photo not saved: not enough space)"}}
   $("npForm").hidden=true;$("npOpen").hidden=false;apF="all";$("apQ").value="";drawAP();drawGrid();toast(m);
@@ -265,5 +308,5 @@ $("apList").addEventListener("click",async e=>{const b=e.target.closest("[data-p
     if(!j.ok){if(!admFail(j)){toast(j.err);drawAP()}return}
     pDel=null;liveGone(id);drawAP();drawGrid();drawHP();drawCart();toast(p.name+" deleted");$("npOpen").focus();liveLoad();return}
   pDel=null;P.splice(P.indexOf(p),1);pnew=pnew.filter(x=>x.id!==id);svj("pnew",pnew);pout=pout.filter(x=>x!==id);svj("pout",pout);
-  pfav=pfav.filter(x=>x!==id);svj("pfav",pfav);delete pchg[id];svj("pchg",pchg);delete pold[id];svj("pold",pold);if(pimg[id]){delete pimg[id];savePimg()}delete cart[id];
+  pfav=pfav.filter(x=>x!==id);svj("pfav",pfav);delete pchg[id];svj("pchg",pchg);delete pold[id];svj("pold",pold);delete pstk[id];svj("pstk",pstk);delete pcost[id];svj("pcost",pcost);if(pimg[id]){delete pimg[id];savePimg()}delete cart[id];
   drawAP();drawGrid();drawHP();drawCart();toast(p.name+" deleted");$("npOpen").focus()});

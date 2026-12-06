@@ -12,7 +12,7 @@ const lockQ=id=>isOut(id)?0:cartPk.reduce((s,k)=>s+k.items.reduce((a,[pid,q])=>a
 const ctrl=p=>{
   const q=cart[p.id]||0;
   if(isOut(p.id))return`<button class="plus" disabled aria-label="${p.name} is out of stock"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>`;
-  return q?`<div class="step"><button data-dec="${p.id}" aria-label="One less ${p.name}"${q<=lockQ(p.id)?" disabled":""}>−</button><span aria-live="polite">${q}</span><button data-inc="${p.id}" aria-label="One more ${p.name}">+</button></div>`
+  return q?`<div class="step"><button data-dec="${p.id}" aria-label="One less ${p.name}"${q<=lockQ(p.id)?" disabled":""}>−</button><span aria-live="polite">${q}</span><button data-inc="${p.id}" aria-label="One more ${p.name}"${q>=maxQ(p.id)?" disabled":""}>+</button></div>`
           :`<button class="plus" data-inc="${p.id}" aria-label="Add ${p.name}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>`;
 };
 
@@ -20,7 +20,7 @@ const ctrl=p=>{
 const cardHTML=p=>{
   const c=CATS[p.cat][1],off=offP(p),out=isOut(p.id);
   const tag=out?`<span class="tag oos">Out of stock</span>`:off?`<span class="tag off">${off}% OFF</span>`:pnew.some(x=>x.id===p.id)?`<span class="tag new">New</span>`:p.pop>=10?`<span class="tag best">Best seller</span>`:"";
-  return`<article class="card${out?" oos":""}"><div class="pic" data-add="${p.id}" style="${tint(c)}">${ppic(p)}</div>${tag}<h3><button class="pname" data-add="${p.id}">${p.name}</button></h3><span class="size">${p.size}</span><div class="cfoot"><span class="price">${wasHTML(p)}${rs(p.price)}</span>${ctrl(p)}</div></article>`;
+  return`<article class="card${out?" oos":""}"><div class="pic" data-add="${p.id}" style="${tint(c)}">${ppic(p)}</div>${tag}<h3><button class="pname" data-add="${p.id}">${p.name}</button></h3><span class="size">${p.size}</span>${!out&&stkOf(p.id)!==null&&stkOf(p.id)<=10?`<span class="few">Only ${stkOf(p.id)} left</span>`:""}<div class="cfoot"><span class="price">${wasHTML(p)}${rs(p.price)}</span>${ctrl(p)}</div></article>`;
 };
 const drawPop=()=>{$("popGrid").innerHTML=P.filter(p=>!isOut(p.id)).sort((a,b)=>b.pop-a.pop).slice(0,10).map(cardHTML).join("")};
 
@@ -35,7 +35,7 @@ const drawGrid=()=>{
 };
 
 const totals=()=>{
-  let n=0,t=0,k=0,o=0;for(const[id,q]of Object.entries(cart)){const p=P.find(x=>x.id==id);if(p){n+=q;t+=q*p.price;k++;if(isOut(p.id))o++}}
+  let n=0,t=0,k=0,o=0;for(const[id,q]of Object.entries(cart)){const p=P.find(x=>x.id==id);if(p){n+=q;t+=q*p.price;k++;if(isOut(p.id)||q>maxQ(p.id))o++}}
   const m=minO();return{n,t,k,o,left:Math.max(0,m-t),pct:m?Math.min(100,t/m*100):n?100:0};
 };
 const drawCart=()=>{
@@ -58,27 +58,28 @@ const drawPack=()=>{
   const{n,t,k,left,pct,o}=totals();
   const items=Object.entries(cart).map(([id,q])=>({p:P.find(x=>x.id==id),q})).filter(x=>x.p);
   $("kCount").textContent=k?k+(k===1?" product":" products"):"";
-  $("rows").innerHTML=items.length?pkBox()+items.map(({p,q})=>{const c=CATS[p.cat][1],L=lockQ(p.id);return`<div class="row${isOut(p.id)?" oos":""}">
+  $("rows").innerHTML=items.length?pkBox()+items.map(({p,q})=>{const c=CATS[p.cat][1],L=lockQ(p.id),mx=maxQ(p.id),ov=!isOut(p.id)&&q>mx;return`<div class="row${isOut(p.id)||ov?" oos":""}">
       <div class="pic" style="${tint(c)}">${ppic(p)}</div>
-      <div><h3>${p.name}</h3><span class="size">${p.size} · ${rs(p.price)} each</span>${isOut(p.id)?`<span class="oosT">Out of stock. Please remove it.</span>`:L?`<span class="lockT">${L} in your ready pack · you can add more, not less</span>`:""}</div>
+      <div><h3>${p.name}</h3><span class="size">${p.size} · ${rs(p.price)} each</span>${isOut(p.id)?`<span class="oosT">Out of stock. Please remove it.</span>`:ov?`<span class="oosT">Only ${mx} left. Please change it to ${mx} or less.</span>`:L?`<span class="lockT">${L} in your ready pack · you can add more, not less</span>`:""}</div>
       <div class="rowb">
-        <div class="qty"><button data-dec="${p.id}" aria-label="Remove one ${p.name}"${q<=L?" disabled":""}>−</button><input type="number" inputmode="numeric" min="${L}" max="${MAXQ}" value="${q}" data-qty="${p.id}" aria-label="${p.name} quantity"><button data-inc="${p.id}" aria-label="Add one ${p.name}">+</button></div>
+        <div class="qty"><button data-dec="${p.id}" aria-label="Remove one ${p.name}"${q<=L?" disabled":""}>−</button><input type="number" inputmode="numeric" min="${L}" max="${mx}" value="${q}" data-qty="${p.id}" aria-label="${p.name} quantity"><button data-inc="${p.id}" aria-label="Add one ${p.name}"${q>=mx?" disabled":""}>+</button></div>
         <div style="text-align:right"><div class="line">${rs(p.price*q)}</div>${L?"":`<button class="rm" data-rm="${p.id}">Remove</button>`}</div>
       </div></div>`}).join("")
     :`<p class="empty"><b>Your pack is empty</b><a href="#products" class="cta" style="margin-top:10px">Browse products</a></p>`;
   $("kKinds").textContent=k;$("kQty").textContent=n;$("kTotal").textContent=rs(t);
   $("kMeter").style.width=pct+"%";{const w=$("kMeterWrap"),m=minO();w.setAttribute("aria-label",m?"Progress to "+rs(m)+" minimum":"No minimum order");w.setAttribute("aria-valuemax",m||100);w.setAttribute("aria-valuenow",m?Math.min(t,m):Math.round(pct))}
   const m=$("kMsg");m.classList.toggle("ok",!left&&n>0&&!o);m.classList.toggle("bad",!!o);
-  m.textContent=o?(o===1?"1 item is":o+" items are")+" out of stock. Remove "+(o===1?"it":"them")+" to place your order.":!n?"Add items to your pack.":left?"Add "+rs(left)+" more to place your order.":"Your pack is ready to order!";
+  m.textContent=o?(o===1?"1 item needs":o+" items need")+" a change (marked in red) before you can order.":!n?"Add items to your pack.":left?"Add "+rs(left)+" more to place your order.":"Your pack is ready to order!";
   const sug=left&&n?P.filter(p=>!cart[p.id]&&!isOut(p.id)).sort((a,b)=>b.pop-a.pop).slice(0,4):[];
   $("kSug").innerHTML=sug.length?`<p style="margin:0 0 6px;font-size:13px;color:var(--mute)">Quick add:</p><div class="sug">${sug.map(p=>`<button data-add="${p.id}">${p.name}<b>+ ${rs(p.price)}</b></button>`).join("")}</div>`:"";
   $("orderBtn").disabled=!!left||!n||o>0;
   // phone: checkout bar fixed above the bottom tabs
   $("packBar").hidden=!n;$("pbTotal").textContent=rs(t);$("pbBtn").disabled=$("orderBtn").disabled;
-  $("pbNote").textContent=o?"Remove out of stock items":left?"Add "+rs(left)+" more":"Pack total";
+  $("pbNote").textContent=o?"Change the items in red":left?"Add "+rs(left)+" more":"Pack total";
 };
 const redraw=()=>{drawCart();if(!$("vPack").hidden)drawPack();else drawGrid()};
 const setQ=(id,q)=>{q=Math.max(0,Math.min(MAXQ,q|0));if(q>(cart[id]||0)&&isOut(id)){toast("Sorry, this item is out of stock.");redraw();return}
+  const mx=maxQ(id);if(q>mx&&q>(cart[id]||0)){toast("Sorry, only "+mx+" left of "+(byId(id)?.name||"this item")+".");q=Math.max(mx,cart[id]||0)}
   const L=lockQ(id);if(q<L){toast("This item is in your ready pack. You can add more, but not less.");q=L}
   if(q)cart[id]=q;else delete cart[id];redraw()};
 
@@ -90,6 +91,9 @@ let areas=ldj("areas",null);
 // older saved areas have no map spot: use the new map areas
 if(!Array.isArray(areas)||!areas.length||!areas.every(a=>Number.isFinite(a.lat)&&Number.isFinite(a.km)))areas=DEF_AREAS.map(([name,lat,lng,km])=>({name,fee:150,days:1,on:true,lat,lng,km}));
 let slots=ldj("slots",null);if(!Array.isArray(slots))slots=[["Morning","9 am – 12 noon"],["Afternoon","12 – 4 pm"],["Evening","4 – 8 pm"]].map(([name,time])=>({name,time,on:true}));
+// time slots that have as many orders as the shop can take (slot.max, 0 = no limit). The real shop gets the list from the server.
+let sfull=[];
+const isFull=(d,s)=>{const t=s.name+" "+s.time;if(LIVE)return sfull.includes(d+"|"+t);const m=+s.max||0;return m>0&&orders.filter(o=>o.status!==4&&o.day===d&&o.slot===t).length>=m};
 const leadTxt=d=>d===1?"Next day":"In "+d+" days";
 const DAYS=[1,2,3].map(i=>{const d=new Date();d.setDate(d.getDate()+i);return{v:d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"),top:i===1?"Tomorrow":d.toLocaleDateString("en-GB",{weekday:"short"}),sub:d.toLocaleDateString("en-GB",{day:"numeric",month:"short"})}});
 const fillAreas=()=>{
@@ -99,7 +103,7 @@ const fillAreas=()=>{
   $("aArea").innerHTML=`<option value="">Choose…</option>`+areas.map((a,i)=>a.on?`<option value="${i}">${e(a.name)}</option>`:"").join("");
   $("cArea").value=cv;if($("cArea").selectedIndex<0)$("cArea").selectedIndex=0;
   $("aArea").value=av;if($("aArea").selectedIndex<0)$("aArea").selectedIndex=0;
-  $("slots").innerHTML=slots.map((x,i)=>x.on?`<label class="opt"><input type="radio" name="slot" value="${i}"><span><b>${e(x.name)}</b><small>${e(x.time)}</small></span></label>`:"").join("");
+  $("slots").innerHTML=slots.map((x,i)=>x.on?`<label class="opt"><input type="radio" name="slot" value="${i}"><span><b>${e(x.name)}</b><small>${e(x.time)}</small><i class="sfull">Full</i></span></label>`:"").join("");
   const r=$("slots").querySelector(`[value="${sv}"]`)||$("slots").querySelector("[name=slot]");if(r)r.checked=true;
 };
 $("days").innerHTML=DAYS.map((d,i)=>`<label class="opt"><input type="radio" name="day" value="${d.v}"${i?"":" checked"}><b>${d.top}</b><small>${d.sub}</small></label>`).join("");
@@ -118,6 +122,10 @@ const drawCo=()=>{
   const ar=d==null?null:areas[$("cArea").value],lead=ar?ar.days:1,dz=[...document.querySelectorAll("[name=day]")];
   dz.forEach((r,i)=>{r.disabled=i+1<lead;r.closest(".opt").classList.toggle("off",r.disabled)});
   if(dz.find(r=>r.checked)?.disabled)dz.find(r=>!r.disabled).checked=true;
+  const dv=dz.find(r=>r.checked)?.value,sz=[...document.querySelectorAll("[name=slot]")];
+  sz.forEach(r=>{r.disabled=!!dv&&isFull(dv,slots[r.value]);r.closest(".opt").classList.toggle("off",r.disabled)});
+  if(sz.find(r=>r.checked)?.disabled){sz.forEach(r=>r.checked=false);const r=sz.find(r=>!r.disabled);if(r)r.checked=true}
+  $("slotInfo").textContent=sz.length&&sz.every(r=>r.disabled)?"All delivery times on this day are full. Please choose another day.":"";
   $("dayInfo").textContent=ar?"To "+ar.name+", we can deliver from "+(lead===1?"tomorrow":DAYS[lead-1].top)+" ("+DAYS[lead-1].sub+").":"Choose your area first. Then you can see the delivery days.";
   $("placeBtn").textContent=document.querySelector('[name=pay]:checked').value==="card"?"Pay with PayHere":"Place order";
 };

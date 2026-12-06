@@ -74,7 +74,9 @@ CREATE TABLE IF NOT EXISTS products (
   fav     INTEGER NOT NULL DEFAULT 0,   -- 1 = admin favorite
   isnew   INTEGER NOT NULL DEFAULT 0,   -- 1 = added by the admin ("New")
   pic     INTEGER NOT NULL DEFAULT 0,   -- photo version (0 = no photo)
-  changed INTEGER NOT NULL DEFAULT 0    -- when the price was last changed (ms)
+  changed INTEGER NOT NULL DEFAULT 0,   -- when the price was last changed (ms)
+  stock   INTEGER CHECK (stock IS NULL OR stock >= 0),   -- how many are left (NULL = not counted)
+  cost    INTEGER NOT NULL DEFAULT 0    -- what the shop paid for one (0 = not set, admin only)
 );
 
 -- shop settings as JSON: packs, site (home page), areas, slots
