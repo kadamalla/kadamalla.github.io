@@ -87,23 +87,44 @@ const openP=id=>{
     <button class="order" type="button" id="dqGo"></button>`;
   updDq();dlg.showModal();(isOut(p.id)?dlg.querySelector("[data-close]"):$("dqGo")).focus();
 };
-const addPk=i=>{
+const addPk=(i,qm)=>{
   const pk=packs[i];if(!pk)return;
-  const all=pIts(pk),its=all.filter(({p})=>!isOut(p.id)),sk=all.length-its.length;
-  if(!its.length){toast("Sorry, the items in this pack are out of stock.");return}
+  const all=pIts(pk).map(({p,q})=>({p,q:qm?(qm[p.id]||0):q})).filter(x=>x.q>0),its=all.filter(({p})=>!isOut(p.id)),sk=all.length-its.length;
+  if(!its.length){toast(qm?"Please add at least one item.":"Sorry, the items in this pack are out of stock.");return}
   its.forEach(({p,q})=>{cart[p.id]=Math.min(MAXQ,(cart[p.id]||0)+q)});
   redraw();toast("Added "+pk.name+" · "+rs(its.reduce((s,{p,q})=>s+p.price*q,0))+(sk?" ("+sk+" out of stock, not added)":""));
 };
+// pack popup: what is inside, and change the amounts before adding (the saved pack does not change)
+let pkq=null;
 const openPk=i=>{
-  const pk=packs[i];if(!pk)return;const its=pIts(pk),t=pTot(pk);dq={id:0,q:1};
+  const pk=packs[i];if(!pk)return;const its=pIts(pk);dq={id:0,q:1};
+  pkq={i,q:{},d:{}};its.forEach(({p,q})=>{pkq.d[p.id]=pkq.q[p.id]=isOut(p.id)?0:q});
   $("dlgB").innerHTML=`${pk.img?`<img class="dpk" src="${pk.img}" alt="">`:""}<div class="dtop"><span class="dcat">Ready pack</span><h2 id="dlgT">${esc(pk.name)}</h2></div>
     ${pk.desc?`<p class="ddesc">${esc(pk.desc)}</p>`:""}
-    <div class="mini dlist">${its.map(({p,q})=>`<div><span>${q} × ${p.name} <small>${p.size}</small>${isOut(p.id)?' <small style="color:var(--red);font-weight:700">· Out of stock</small>':""}</span><span>${rs(p.price*q)}</span></div>`).join("")}</div>
-    <div class="dsum"><div><span>${its.length} products · ${pN(pk)} items</span><b>${rs(t)}</b></div><div><span>Your pack total after this</span><b>${rs(totals().t+t)}</b></div></div>
-    <p class="msg" style="margin:0;color:var(--mute);font-weight:500">You can change the amounts later in your pack.</p>
-    <button class="order" type="button" data-pkgo="${i}">Add pack · ${rs(t)}</button>`;
-  dlg.showModal();dlg.querySelector("[data-pkgo]").focus();
+    <div class="pksum" id="pkSum" aria-live="polite"></div>
+    <div class="pkhd"><h3>Items in this pack</h3><button type="button" class="lnk" id="pkReset" hidden>Reset amounts</button></div>
+    <p class="pkhint">Use − and + to change the amounts before you add the pack.</p>
+    <ul class="pklist">${its.map(({p,q})=>{const out=isOut(p.id),n=esc(p.name);return`<li class="pkr${out?" out":""}" data-pkr="${p.id}">
+      <i class="pkpic" style="${tint(CATS[p.cat][1])}">${ppic(p)}</i>
+      <div class="pkn"><b>${n}</b><small>${esc(p.size)} · ${rs(p.price)} each</small>${out?'<small class="oos">Out of stock · not added</small>':`<small class="pkl" data-pkl="${p.id}"></small>`}</div>
+      ${out?"":`<div class="qty sm"><button type="button" data-pq="-1" data-id="${p.id}" aria-label="One less ${n}">−</button><input type="number" inputmode="numeric" min="0" max="${MAXQ}" value="${q}" data-pqi="${p.id}" aria-label="How many ${n}"><button type="button" data-pq="1" data-id="${p.id}" aria-label="One more ${n}">+</button></div>`}</li>`}).join("")}</ul>
+    <div class="pkft"><div class="dsum"><div><span>This pack</span><b id="pkT"></b></div><div><span>Your pack total after this</span><b id="pkA"></b></div></div>
+    <button class="order" type="button" id="pkGo"></button></div>`;
+  updPk();dlg.showModal();$("pkGo").focus();
 };
+const updPk=()=>{
+  const pk=pkq&&packs[pkq.i];if(!pk)return;const all=pIts(pk);let n=0,c=0,t=0;const nm=[];
+  all.forEach(({p})=>{if(isOut(p.id))return;const q=pkq.q[p.id]||0;
+    dlg.querySelector(`[data-pkr="${p.id}"]`)?.classList.toggle("zero",!q);
+    const l=dlg.querySelector(`[data-pkl="${p.id}"]`);if(l)l.textContent=q?q+" × "+rs(p.price)+" = "+rs(q*p.price):"Not added";
+    if(q){n+=q;c++;t+=q*p.price;nm.push(q+" × "+p.name)}});
+  const out=all.filter(x=>isOut(x.p.id)).length;
+  $("pkSum").innerHTML=`<b>In this pack</b><span class="pkc">${c} products · ${n} items · ${rs(t)}</span><span class="pknm">${nm.length?esc(nm.join(", ")):"No items. Use + to add some."}</span>${out?`<span class="oos">${out} out of stock (not added)</span>`:""}`;
+  $("pkT").textContent=rs(t);$("pkA").textContent=rs(totals().t+t);
+  const g=$("pkGo");g.disabled=!t;g.textContent=t?"Add pack · "+rs(t):"Add at least one item";
+  $("pkReset").hidden=Object.keys(pkq.d).every(k=>pkq.d[k]===(pkq.q[k]||0));
+};
+const setPq=(id,v)=>{pkq.q[id]=Math.max(0,Math.min(MAXQ,v|0));const x=dlg.querySelector(`[data-pqi="${id}"]`);if(x&&document.activeElement!==x)x.value=pkq.q[id];updPk()};
 dlg.addEventListener("click",e=>{
   if(e.target===dlg||e.target.closest("[data-close]")){dlg.close();return}
   const b=e.target.closest("[data-dq]");if(b){dq.q+=+b.dataset.dq;updDq();return}
@@ -111,10 +132,15 @@ dlg.addEventListener("click",e=>{
     const p=byId(dq.id),q=dq.q;setQ(p.id,(cart[p.id]||0)+q);dlg.close();
     toast("Added "+q+" × "+p.name+" · "+rs(q*p.price));
     document.querySelector(`main [data-inc="${p.id}"]`)?.focus();return}
-  const g=e.target.closest("[data-pkgo]");if(g){dlg.close();addPk(+g.dataset.pkgo)}
+  const pq=e.target.closest("[data-pq]");if(pq&&pkq){setPq(+pq.dataset.id,(pkq.q[pq.dataset.id]||0)+ +pq.dataset.pq);return}
+  if(e.target.closest("#pkReset")&&pkq){Object.assign(pkq.q,pkq.d);dlg.querySelectorAll("[data-pqi]").forEach(x=>x.value=pkq.q[x.dataset.pqi]);updPk();return}
+  if(e.target.closest("#pkGo")&&pkq){const i=pkq.i,q={...pkq.q};dlg.close();addPk(i,q)}
 });
-dlg.addEventListener("input",e=>{if(e.target.id==="dqI"){const v=parseInt(e.target.value);if(v>0){dq.q=v;updDq(false)}}});
-dlg.addEventListener("change",e=>{if(e.target.id==="dqI"){dq.q=parseInt(e.target.value)||1;updDq()}});
+dlg.addEventListener("input",e=>{if(e.target.id==="dqI"){const v=parseInt(e.target.value);if(v>0){dq.q=v;updDq(false)}}
+  const pi=e.target.dataset.pqi;if(pi&&pkq){const v=parseInt(e.target.value);if(v>=0)setPq(+pi,v)}});
+dlg.addEventListener("change",e=>{if(e.target.id==="dqI"){dq.q=parseInt(e.target.value)||1;updDq()}
+  const pi=e.target.dataset.pqi;if(pi&&pkq){setPq(+pi,parseInt(e.target.value)||0);e.target.value=pkq.q[pi]}});
+dlg.addEventListener("close",()=>{pkq=null});
 
 // shop home page: big green box (hero) and offer banners (admin can edit them on #admin/home)
 const ICO={box:'<path d="M3 7l9-4 9 4-9 4-9-4z"/><path d="M3 7v10l9 4 9-4V7"/><path d="M12 11v10"/>',
@@ -128,7 +154,6 @@ const drawSite=()=>{
   const maxOff=P.filter(p=>p.old&&!isOut(p.id)).reduce((m,p)=>Math.max(m,offP(p)),0);
   const go=t=>`<span class="go">${t} <span aria-hidden="true">→</span></span>`;
   $("banners").innerHTML=[
-    packs.length?`<button type="button" class="ban" data-go="hpSec"><span><small>Ready packs</small><b>Everything for the month in one tap</b>${go("See packs")}</span>${svgI("box")}</button>`:"",
     site.freeOver>0?`<a class="ban sand" href="#products" data-cat="all"><span><small>Free delivery</small><b>On orders over ${rs(site.freeOver)}</b>${go("Start shopping")}</span>${svgI("truck")}</a>`:"",
     maxOff>0?`<a class="ban" href="#offers"><span><small>Offers</small><b>Save up to ${maxOff}% this week</b>${go("See offers")}</span>${svgI("tag")}</a>`:""
   ].join("");
