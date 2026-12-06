@@ -35,6 +35,7 @@ const liveGone=id=>{
   id=+id;const i=P.findIndex(p=>p.id===id);if(i>=0)P.splice(i,1);
   pout=pout.filter(x=>x!==id);pfav=pfav.filter(x=>x!==id);pnew=pnew.filter(x=>x.id!==id);
   delete pimg[id];delete pchg[id];
+  cartPk.forEach(k=>{k.items=k.items.filter(([x])=>x!==id)});cartPk=cartPk.filter(k=>k.items.length);
   if(cart[id]){delete cart[id];try{localStorage.setItem("cart",JSON.stringify(cart))}catch(e){}}
 };
 const liveApply=j=>{
@@ -48,6 +49,7 @@ const liveApply=j=>{
   if(Array.isArray(j.slots)&&j.slots.length)slots=j.slots;
   if(cartDemo){cart={};cartDemo=false}   // no sample pack on the real shop
   for(const id in cart)if(!byId(id))delete cart[id];
+  cartPk=cartPk.filter(k=>{const pk=packs.find(x=>x.id===k.id);return pk&&k.items.every(([id,q])=>pk.items.some(([a,b])=>a===id&&b===q))});
   if(!dirty)draft=clone(packs);
   if(!dvDirty){dvA=clone(areas);dvS=clone(slots)}
   if(!ahDirty)ahD=clone(site);

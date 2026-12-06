@@ -5,7 +5,7 @@
    Customer and shop page:
      GET  /api/shop              products and settings      -> {ok, products, packs, site, areas, slots}
      GET  /api/pic/<key>?v=..    a photo (product, pack, home page)
-     POST /api/order             {items:[[id,qty]], area, addr, note, day, slot, name, pay, lat?, lng?}
+     POST /api/order             {items:[[id,qty]], area, addr, note, day, slot, name, pay, lat?, lng?, packs?:[{id, items:[[id,qty]]}]}
                                  -> {ok, order}   (logged in only; prices come from the database)
      GET  /api/orders/mine       -> {ok, orders}  (logged in only)
 
@@ -31,6 +31,7 @@ import { CATS, SHAPES, PRODUCTS, PACKS, SITE, AREAS, SLOTS } from "./seed.js";
 // same numbers as the shop pages (js/data.js, js/home.js)
 const MIN = 5000, MAXQ = 99, MAXP = 6, MAX_SLOTS = 6, MAX_AREAS = 30;
 const MAX_ITEMS = 60;                     // different products in one order
+const MAX_PACKS_IN = 10;                  // ready packs in one order
 const ORDERS_PER_DAY = 20;                // per customer
 const PAY = "Cash on delivery";
 const ADM_COOKIE = "kd_adm", ADM_LIFE = 7 * 86400;
@@ -179,6 +180,25 @@ async function placeOrder(env, me, body) {
   }
   if (sub < MIN) return fail(`The minimum order is Rs ${MIN.toLocaleString("en-US")}.`);
 
+  // ready packs: [{id, items:[[productId, qty]]}] as they were added (items that were out of stock are left out).
+  // The customer can add more of a pack's items, but not less.
+  const pkIn = body.packs == null ? [] : body.packs;
+  if (!Array.isArray(pkIn) || pkIn.length > MAX_PACKS_IN) return fail("Please check the ready packs in your pack.");
+  const packs = [];
+  if (pkIn.length) {
+    const shopPacks = await getKv(db, "packs", []), need = new Map(), names = new Map();
+    for (const k of pkIn) {
+      const pk = shopPacks.find(x => x.id === (k && k.id)), its = k && Array.isArray(k.items) ? k.items : null;
+      if (!pk || !its || !its.length || !its.every(it => Array.isArray(it) && pk.items.some(([pid, q]) => pid === it[0] && q === it[1])))
+        return fail("A ready pack in your pack has changed. Please remove that pack and add it again.", 409, { reload: true });
+      for (const [pid, q] of its) need.set(pid, (need.get(pid) || 0) + q);
+      names.set(pk.name, (names.get(pk.name) || 0) + 1);
+    }
+    for (const [pid, q] of need) if ((want.get(pid) || 0) < q)
+      return fail(`${byId.get(pid)?.name || "An item"} is in a ready pack, so you need at least ${q}.`, 400, { reload: true });
+    packs.push(...names);
+  }
+
   const [areas, slots, site] = await Promise.all([getAreas(db), getKv(db, "slots", SLOTS), getKv(db, "site", SITE)]);
   const area = areas.find(a => a.on && a.name === body.area);
   if (!area) return fail("Please choose your area again.", 400, { field: "area", reload: true });
@@ -206,7 +226,7 @@ async function placeOrder(env, me, body) {
   const o = {
     no: "", date: ms, name, phone: fmt(me.key), items, sub, fee, total: sub + fee,
     area: area.name, addr, pin, note, day: String(body.day), slot: slot.name + " " + slot.time,
-    pay: PAY, status: 0, hist: [[0, ms]]
+    pay: PAY, ...(packs.length ? { packs } : {}), status: 0, hist: [[0, ms]]
   };
   for (let i = 0; i < 8; i++) {
     o.no = newOrderNo();

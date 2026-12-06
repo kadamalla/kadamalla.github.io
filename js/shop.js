@@ -7,10 +7,12 @@ const drawChips=()=>{
   $("chips").innerHTML=all.map(([k,n])=>`<button class="chip" data-cat="${k}" aria-pressed="${st.cat===k}">${n}</button>`).join("");
 };
 
+// how many of this product the ready packs in the cart hold: the customer can't go below this
+const lockQ=id=>isOut(id)?0:cartPk.reduce((s,k)=>s+k.items.reduce((a,[pid,q])=>a+(pid==id?q:0),0),0);
 const ctrl=p=>{
   const q=cart[p.id]||0;
   if(isOut(p.id))return`<button class="plus" disabled aria-label="${p.name} is out of stock"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>`;
-  return q?`<div class="step"><button data-dec="${p.id}" aria-label="One less ${p.name}">−</button><span aria-live="polite">${q}</span><button data-inc="${p.id}" aria-label="One more ${p.name}">+</button></div>`
+  return q?`<div class="step"><button data-dec="${p.id}" aria-label="One less ${p.name}"${q<=lockQ(p.id)?" disabled":""}>−</button><span aria-live="polite">${q}</span><button data-inc="${p.id}" aria-label="One more ${p.name}">+</button></div>`
           :`<button class="plus" data-inc="${p.id}" aria-label="Add ${p.name}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>`;
 };
 
@@ -43,19 +45,25 @@ const drawCart=()=>{
   $("cbTotal").textContent=rs(t);
   $("cbItems").textContent=left?"Add "+rs(left)+" more (min "+rs(MIN)+")":"Pack ready · "+n+" items";
   $("cbMeter").style.width=pct+"%";
-  try{localStorage.setItem("cart",JSON.stringify(cart))}catch(e){}
+  try{localStorage.setItem("cart",JSON.stringify(cart));localStorage.setItem("cartPk",JSON.stringify(cartPk))}catch(e){}
 };
+// the ready packs in the cart, on the My pack page
+const pkBox=()=>cartPk.length?`<div class="pkin"><b>Ready packs in your order</b><p>You can add more items, but you can't take items out of a ready pack. Changed your mind? Remove the whole pack.</p>${cartPk.map((k,i)=>{const its=k.items.filter(([id])=>byId(id)&&!isOut(id)),t=its.reduce((s,[id,q])=>s+byId(id).price*q,0);
+  return`<div class="pkinr"><span><b>${esc(k.name)}</b><small>${its.length} products · ${rs(t)}</small></span><button class="rm" data-rmpk="${i}">Remove pack</button></div>`}).join("")}</div>`:"";
+const rmPk=i=>{const k=cartPk[i];if(!k)return;cartPk.splice(i,1);
+  k.items.forEach(([id,q])=>{const v=(cart[id]||0)-q;if(v>0)cart[id]=v;else delete cart[id]});
+  redraw();toast("Removed "+k.name)};
 
 const drawPack=()=>{
   const{n,t,k,left,pct,o}=totals();
   const items=Object.entries(cart).map(([id,q])=>({p:P.find(x=>x.id==id),q})).filter(x=>x.p);
   $("kCount").textContent=k?k+(k===1?" product":" products"):"";
-  $("rows").innerHTML=items.length?items.map(({p,q})=>{const c=CATS[p.cat][1];return`<div class="row${isOut(p.id)?" oos":""}">
+  $("rows").innerHTML=items.length?pkBox()+items.map(({p,q})=>{const c=CATS[p.cat][1],L=lockQ(p.id);return`<div class="row${isOut(p.id)?" oos":""}">
       <div class="pic" style="${tint(c)}">${ppic(p)}</div>
-      <div><h3>${p.name}</h3><span class="size">${p.size} · ${rs(p.price)} each</span>${isOut(p.id)?`<span class="oosT">Out of stock. Please remove it.</span>`:""}</div>
+      <div><h3>${p.name}</h3><span class="size">${p.size} · ${rs(p.price)} each</span>${isOut(p.id)?`<span class="oosT">Out of stock. Please remove it.</span>`:L?`<span class="lockT">${L} in your ready pack · you can add more, not less</span>`:""}</div>
       <div class="rowb">
-        <div class="qty"><button data-dec="${p.id}" aria-label="Remove one ${p.name}">−</button><input type="number" inputmode="numeric" min="0" max="${MAXQ}" value="${q}" data-qty="${p.id}" aria-label="${p.name} quantity"><button data-inc="${p.id}" aria-label="Add one ${p.name}">+</button></div>
-        <div style="text-align:right"><div class="line">${rs(p.price*q)}</div><button class="rm" data-rm="${p.id}">Remove</button></div>
+        <div class="qty"><button data-dec="${p.id}" aria-label="Remove one ${p.name}"${q<=L?" disabled":""}>−</button><input type="number" inputmode="numeric" min="${L}" max="${MAXQ}" value="${q}" data-qty="${p.id}" aria-label="${p.name} quantity"><button data-inc="${p.id}" aria-label="Add one ${p.name}">+</button></div>
+        <div style="text-align:right"><div class="line">${rs(p.price*q)}</div>${L?"":`<button class="rm" data-rm="${p.id}">Remove</button>`}</div>
       </div></div>`}).join("")
     :`<p class="empty"><b>Your pack is empty</b><a href="#products" class="cta" style="margin-top:10px">Browse products</a></p>`;
   $("kKinds").textContent=k;$("kQty").textContent=n;$("kTotal").textContent=rs(t);
@@ -70,7 +78,9 @@ const drawPack=()=>{
   $("pbNote").textContent=o?"Remove out of stock items":left?"Add "+rs(left)+" more":"Pack total";
 };
 const redraw=()=>{drawCart();if(!$("vPack").hidden)drawPack();else drawGrid()};
-const setQ=(id,q)=>{q=Math.max(0,Math.min(MAXQ,q|0));if(q>(cart[id]||0)&&isOut(id)){toast("Sorry, this item is out of stock.");redraw();return}if(q)cart[id]=q;else delete cart[id];redraw()};
+const setQ=(id,q)=>{q=Math.max(0,Math.min(MAXQ,q|0));if(q>(cart[id]||0)&&isOut(id)){toast("Sorry, this item is out of stock.");redraw();return}
+  const L=lockQ(id);if(q<L){toast("This item is in your ready pack. You can add more, but not less.");q=L}
+  if(q)cart[id]=q;else delete cart[id];redraw()};
 
 // checkout: delivery areas, fees and time slots (the admin can change them)
 // each area: a town's centre (lat, lng) and how far around it we deliver (km). See js/map.js.

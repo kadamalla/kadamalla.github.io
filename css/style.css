@@ -353,6 +353,12 @@ body.is-admin .toast{bottom:24px}
 .card.oos .pic{opacity:.45}
 .tag.oos{background:var(--ink);color:var(--bg)}
 .oosT{display:block;color:var(--red);font-weight:700;font-size:13px}
+.lockT{display:block;color:var(--green);font-weight:600;font-size:13px}
+.pkin{border:1.5px solid var(--green);border-radius:14px;padding:12px 14px;margin-bottom:4px;background:var(--pill)}
+.pkin>p{margin:4px 0 6px;font-size:13px;color:var(--mute)}
+.pkinr{display:flex;align-items:center;justify-content:space-between;gap:8px;border-top:1px solid var(--line);padding-top:4px}
+.pkinr small{display:block;color:var(--mute);font-size:13px}
+.qty button:disabled,.step button:disabled{opacity:.35;cursor:not-allowed}
 .row.oos{border-color:var(--red)}
 .row.oos .pic,.aprow.out .pic{opacity:.45}
 .stk{display:inline-flex;align-items:center;gap:8px;min-height:40px;font-size:13px;font-weight:700;cursor:pointer;color:var(--green)}

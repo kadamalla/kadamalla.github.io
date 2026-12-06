@@ -14,6 +14,7 @@ const drawOrd=()=>{
     ${steps(o)}
     <p class="odel"><b>Delivery:</b> ${fmtDay(o.day)}, ${esc(o.slot)} · ${esc(o.area)}</p>
     ${drvCust(o)+(LIVE?"":`<details class="wa"${o.status<3?" open":""}><summary>WhatsApp messages (${o.hist.length})</summary><div class="wam">${o.hist.map(([x,ts])=>`<div class="wab">${esc(w[x])}<small>${fmtS(ts)}</small></div>`).join("")}</div></details>`)}
+    ${pkTxt(o)?`<p class="odel"><b>Ready packs:</b> ${pkTxt(o)}</p>`:""}
     <details><summary>Items (${o.items.length} products)</summary><div class="mini its">${o.items.map(([,nm,sz,q,pr])=>`<div><span>${q} × ${esc(nm)} <small>${esc(sz)}</small></span><span>${rs(q*pr)}</span></div>`).join("")}<div><span>Delivery fee</span><span>${o.fee?rs(o.fee):"Free"}</span></div></div></details>
     <div class="btns"><button type="button" class="ghost" data-again="${o.no}">Order again</button></div>
   </article>`}).join("")||`<div class="empty"><b>No orders yet</b>When you place an order, you can follow it here.<br><a href="#products" class="cta" style="margin-top:12px">Start shopping</a></div>`;
@@ -46,6 +47,7 @@ const drawAO=()=>{
       <div><span>Delivery</span><b>${fmtDay(o.day)}<br>${esc(o.slot)}</b></div>
       <div><span>Payment</span><b>${esc(o.pay)}</b></div>
       <div><span>Total</span><b>${rs(o.total)}</b></div>
+      ${pkTxt(o)?`<div><span>Ready packs</span><b>${pkTxt(o)}</b></div>`:""}
     </div>
     ${aoDrv(o)}
     <details><summary>Items: ${o.items.length} products · ${n} items</summary><div class="mini its">${o.items.map(([,nm,sz,q])=>`<div><span>${esc(nm)} <small>${esc(sz)}</small></span><b>× ${q}</b></div>`).join("")}</div></details>

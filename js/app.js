@@ -37,6 +37,7 @@ document.addEventListener("click",e=>{
   if(e.target.closest('[data-v="products"]'))st.cat="all";
   const a=e.target.closest("main [data-add],main [data-pk],main [data-pkadd]");
   if(a){if(a.dataset.add)openP(+a.dataset.add);else if(a.dataset.pk)openPk(+a.dataset.pk);else addPk(+a.dataset.pkadd);return}
+  const rp=e.target.closest("[data-rmpk]");if(rp){rmPk(+rp.dataset.rmpk);return}
   const g=e.target.closest("[data-go]");if(g){$(g.dataset.go)?.scrollIntoView({behavior:"smooth",block:"start"});return}
   const t=e.target.closest("[data-inc],[data-dec],[data-rm],[data-cat]");if(!t)return;
   if(t.dataset.inc||t.dataset.dec){
@@ -73,7 +74,7 @@ $("coForm").addEventListener("submit",e=>{
   const o={no:"SN"+String(Date.now()).slice(-6),date:Date.now(),name:$("cName").value.trim(),phone:$("cPhone").value.trim(),
     items:Object.entries(cart).map(([id,q])=>{const p=byId(id);return p?[p.id,p.name,p.size,q,p.price]:null}).filter(Boolean),
     sub:t,fee:d,total:t+d,area:ar.name,addr:$("cAddr").value.trim(),pin,note:$("cNote").value.trim(),day:day.v,slot:sl.name+" "+sl.time,
-    pay:card?"Card (PayHere)":"Cash on delivery",status:0,hist:[[0,Date.now()]]};
+    pay:card?"Card (PayHere)":"Cash on delivery",packs:pkNames(),status:0,hist:[[0,Date.now()]]};
   orders.unshift(o);saveO();lastOrder=o;
   $("dLead").textContent="We sent your order details to "+o.phone+" on WhatsApp (demo). You can follow your order in My orders.";
   coDone(o,n);
@@ -81,7 +82,7 @@ $("coForm").addEventListener("submit",e=>{
 // the order is placed: show the "thank you" page and empty the pack
 const coDone=(o,n)=>{
   $("dInfo").innerHTML=[["Order number",esc(o.no)],["Items",n+""],["Delivery",fmtDay(o.day)+", "+esc(o.slot)],["Address",esc(o.addr)+", "+esc(o.area)],["Payment",esc(o.pay)],["Total",rs(o.total)]].map(([a,b])=>`<div><span>${a}</span><b>${b}</b></div>`).join("");
-  $("coMsg").textContent="";cart={};drawCart();location.hash="done";
+  $("coMsg").textContent="";cart={};cartPk=[];drawCart();location.hash="done";
 };
 // the real shop: the server checks the prices and saves the order
 let coBusy=false;
@@ -89,7 +90,7 @@ const coSend=async(day,sl,ar,pin,n,saveAddr)=>{
   if(coBusy)return;coBusy=true;
   const b=$("placeBtn"),was=b.textContent,m=$("coMsg");b.disabled=true;b.textContent="Sending your order…";m.textContent="";m.classList.remove("ok");
   const j=await sapi("/order",{items:Object.entries(cart).map(([id,q])=>[+id,q]),name:$("cName").value.trim(),addr:$("cAddr").value.trim(),note:$("cNote").value.trim(),
-    area:ar.name,...(pin?{lat:pin.lat,lng:pin.lng}:{}),day:day.v,slot:sl.name+" "+sl.time,pay:"Cash on delivery"});
+    area:ar.name,...(pin?{lat:pin.lat,lng:pin.lng}:{}),day:day.v,slot:sl.name+" "+sl.time,pay:"Cash on delivery",packs:cartPk.map(k=>({id:k.id,items:k.items}))});
   coBusy=false;b.disabled=false;b.textContent=was;
   if(j.ok){
     saveAddr();lastOrder=j.order;if(mineO)mineO.unshift(j.order);

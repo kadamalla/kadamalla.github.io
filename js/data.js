@@ -38,6 +38,8 @@ const MIN=5000, MAXQ=99; // minimum pack total and max quantity per item
 const $=id=>document.getElementById(id);
 const rs=n=>"Rs "+n.toLocaleString("en-LK");
 let cart={};try{cart=JSON.parse(localStorage.getItem("cart")||"{}")||{}}catch(e){cart={}}
+// ready packs in the cart: [{id, name, items:[[productId, qty]]}]. The customer can add more of these items, but not less.
+let cartPk=[];try{cartPk=JSON.parse(localStorage.getItem("cartPk")||"[]");if(!Array.isArray(cartPk))cartPk=[]}catch(e){cartPk=[]}
 let cartDemo=false;
 if(!Object.keys(cart).length&&ldj("authMode","")!=="server"){cart={6:1,13:2};cartDemo=true} // demo only: a sample pack
 const st={cat:"all",offers:false,sort:"pop",q:""};

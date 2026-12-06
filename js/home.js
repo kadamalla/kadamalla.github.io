@@ -16,6 +16,9 @@ let packs=load("packs",null);if(!Array.isArray(packs))packs=clone(DEF_PACKS);
 const pIts=pk=>pk.items.map(([id,q])=>({p:byId(id),q})).filter(x=>x.p);
 const pTot=pk=>pIts(pk).reduce((s,{p,q})=>s+p.price*q,0);
 const pN=pk=>pIts(pk).reduce((s,{q})=>s+q,0);
+// the ready packs in the cart as [[name, how many]] (saved with the order)
+const pkNames=()=>{const m=new Map();cartPk.forEach(k=>m.set(k.name,(m.get(k.name)||0)+1));return[...m]};
+const pkTxt=o=>Array.isArray(o.packs)&&o.packs.length?o.packs.map(([n,c])=>esc(n)+(c>1?" × "+c:"")).join(", "):"";
 
 // orders (saved in this browser for the demo; on the real site they go to the shop server)
 const ST=["Placed","Packing","On the way","Delivered","Cancelled"];   // 4 = cancelled by the shop
@@ -87,12 +90,17 @@ const openP=id=>{
     <button class="order" type="button" id="dqGo"></button>`;
   updDq();dlg.showModal();(isOut(p.id)?dlg.querySelector("[data-close]"):$("dqGo")).focus();
 };
+// add a ready pack: its items are locked in the cart (the customer can add more, but not less).
+// qm: the amounts from the popup (never less than the pack's own amounts)
 const addPk=(i,qm)=>{
   const pk=packs[i];if(!pk)return;
-  const all=pIts(pk).map(({p,q})=>({p,q:qm?(qm[p.id]||0):q})).filter(x=>x.q>0),its=all.filter(({p})=>!isOut(p.id)),sk=all.length-its.length;
-  if(!its.length){toast(qm?"Please add at least one item.":"Sorry, the items in this pack are out of stock.");return}
-  its.forEach(({p,q})=>{cart[p.id]=Math.min(MAXQ,(cart[p.id]||0)+q)});
-  redraw();toast("Added "+pk.name+" · "+rs(its.reduce((s,{p,q})=>s+p.price*q,0))+(sk?" ("+sk+" out of stock, not added)":""));
+  const all=pIts(pk),its=all.filter(({p})=>!isOut(p.id)).map(({p,q})=>({p,q,x:Math.max(q,qm?(qm[p.id]|0):q)})),sk=all.length-its.length;
+  if(!its.length){toast("Sorry, the items in this pack are out of stock.");return}
+  if(cartPk.length>=10){toast("You can add up to 10 ready packs in one order.");return}
+  const big=its.find(({p,x})=>(cart[p.id]||0)+x>MAXQ);if(big){toast("Sorry, that would be more than "+MAXQ+" × "+big.p.name+".");return}
+  its.forEach(({p,x})=>{cart[p.id]=(cart[p.id]||0)+x});
+  cartPk.push({id:pk.id,name:pk.name,items:its.map(({p,q})=>[p.id,q])});
+  redraw();toast("Added "+pk.name+" · "+rs(its.reduce((s,{p,x})=>s+p.price*x,0))+(sk?" ("+sk+" out of stock, not added)":""));
 };
 // pack popup: what is inside, and change the amounts before adding (the saved pack does not change)
 let pkq=null;
@@ -103,11 +111,11 @@ const openPk=i=>{
     ${pk.desc?`<p class="ddesc">${esc(pk.desc)}</p>`:""}
     <div class="pksum" id="pkSum" aria-live="polite"></div>
     <div class="pkhd"><h3>Items in this pack</h3><button type="button" class="lnk" id="pkReset" hidden>Reset amounts</button></div>
-    <p class="pkhint">Use − and + to change the amounts before you add the pack.</p>
+    <p class="pkhint">This is a ready pack: use + to add more of any item. You can't take items out of the pack.</p>
     <ul class="pklist">${its.map(({p,q})=>{const out=isOut(p.id),n=esc(p.name);return`<li class="pkr${out?" out":""}" data-pkr="${p.id}">
       <i class="pkpic" style="${tint(CATS[p.cat][1])}">${ppic(p)}</i>
       <div class="pkn"><b>${n}</b><small>${esc(p.size)} · ${rs(p.price)} each</small>${out?'<small class="oos">Out of stock · not added</small>':`<small class="pkl" data-pkl="${p.id}"></small>`}</div>
-      ${out?"":`<div class="qty sm"><button type="button" data-pq="-1" data-id="${p.id}" aria-label="One less ${n}">−</button><input type="number" inputmode="numeric" min="0" max="${MAXQ}" value="${q}" data-pqi="${p.id}" aria-label="How many ${n}"><button type="button" data-pq="1" data-id="${p.id}" aria-label="One more ${n}">+</button></div>`}</li>`}).join("")}</ul>
+      ${out?"":`<div class="qty sm"><button type="button" data-pq="-1" data-id="${p.id}" aria-label="One less ${n}">−</button><input type="number" inputmode="numeric" min="${q}" max="${MAXQ}" value="${q}" data-pqi="${p.id}" aria-label="How many ${n}"><button type="button" data-pq="1" data-id="${p.id}" aria-label="One more ${n}">+</button></div>`}</li>`}).join("")}</ul>
     <div class="pkft"><div class="dsum"><div><span>This pack</span><b id="pkT"></b></div><div><span>Your pack total after this</span><b id="pkA"></b></div></div>
     <button class="order" type="button" id="pkGo"></button></div>`;
   updPk();dlg.showModal();$("pkGo").focus();
@@ -116,6 +124,7 @@ const updPk=()=>{
   const pk=pkq&&packs[pkq.i];if(!pk)return;const all=pIts(pk);let n=0,c=0,t=0;const nm=[];
   all.forEach(({p})=>{if(isOut(p.id))return;const q=pkq.q[p.id]||0;
     dlg.querySelector(`[data-pkr="${p.id}"]`)?.classList.toggle("zero",!q);
+    const m=dlg.querySelector(`[data-pq="-1"][data-id="${p.id}"]`);if(m)m.disabled=q<=(pkq.d[p.id]||0);
     const l=dlg.querySelector(`[data-pkl="${p.id}"]`);if(l)l.textContent=q?q+" × "+rs(p.price)+" = "+rs(q*p.price):"Not added";
     if(q){n+=q;c++;t+=q*p.price;nm.push(q+" × "+p.name)}});
   const out=all.filter(x=>isOut(x.p.id)).length;
@@ -124,7 +133,7 @@ const updPk=()=>{
   const g=$("pkGo");g.disabled=!t;g.textContent=t?"Add pack · "+rs(t):"Add at least one item";
   $("pkReset").hidden=Object.keys(pkq.d).every(k=>pkq.d[k]===(pkq.q[k]||0));
 };
-const setPq=(id,v)=>{pkq.q[id]=Math.max(0,Math.min(MAXQ,v|0));const x=dlg.querySelector(`[data-pqi="${id}"]`);if(x&&document.activeElement!==x)x.value=pkq.q[id];updPk()};
+const setPq=(id,v)=>{pkq.q[id]=Math.max(pkq.d[id]||0,Math.min(MAXQ,v|0));const x=dlg.querySelector(`[data-pqi="${id}"]`);if(x&&document.activeElement!==x)x.value=pkq.q[id];updPk()};
 dlg.addEventListener("click",e=>{
   if(e.target===dlg||e.target.closest("[data-close]")){dlg.close();return}
   const b=e.target.closest("[data-dq]");if(b){dq.q+=+b.dataset.dq;updDq();return}
@@ -137,7 +146,7 @@ dlg.addEventListener("click",e=>{
   if(e.target.closest("#pkGo")&&pkq){const i=pkq.i,q={...pkq.q};dlg.close();addPk(i,q)}
 });
 dlg.addEventListener("input",e=>{if(e.target.id==="dqI"){const v=parseInt(e.target.value);if(v>0){dq.q=v;updDq(false)}}
-  const pi=e.target.dataset.pqi;if(pi&&pkq){const v=parseInt(e.target.value);if(v>=0)setPq(+pi,v)}});
+  const pi=e.target.dataset.pqi;if(pi&&pkq){const v=parseInt(e.target.value);if(v>=(pkq.d[pi]||0))setPq(+pi,v)}});
 dlg.addEventListener("change",e=>{if(e.target.id==="dqI"){dq.q=parseInt(e.target.value)||1;updDq()}
   const pi=e.target.dataset.pqi;if(pi&&pkq){setPq(+pi,parseInt(e.target.value)||0);e.target.value=pkq.q[pi]}});
 dlg.addEventListener("close",()=>{pkq=null});
