@@ -229,8 +229,6 @@ body.on-pack,body.on-co{padding-bottom:calc(68px + env(safe-area-inset-bottom,0p
 /* ready packs on home */
 .hpsec h2{margin-bottom:2px}
 .hpsec .hint{margin:0 0 10px}
-#vHome>.hpsec:first-child h2{margin-top:6px}
-#vHome>.hpsec:first-child{margin-bottom:22px}
 .hps{display:grid;grid-auto-flow:column;grid-auto-columns:min(82%,320px);gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;margin:0 -12px;padding:2px 12px 6px}
 .hps::-webkit-scrollbar{display:none}
 .hpk{scroll-snap-align:start;border:1px solid var(--line);border-radius:18px;padding:12px;display:flex;flex-direction:column;gap:4px;background:var(--bg)}
