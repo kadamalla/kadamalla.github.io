@@ -37,7 +37,7 @@ const PAY = "Cash on delivery";
 const ADM_COOKIE = "kd_adm", ADM_LIFE = 7 * 86400;
 const PIC_MAX = 1500000;                  // characters of one photo (about 1.1 MB)
 const PIC_RE = /^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/]+=*)$/;
-const PIC_KEY = /^(p-\d{1,15}|k-\d{1,15}|hero|ad)$/;
+const PIC_KEY = /^(p-\d{1,15}|k-\d{1,15}|hero|ad|ev)$/;
 const SH = { hal: "sack", oil: "bottle", tea: "box", noodles: "box", biscuits: "box" };
 
 // ---------- the first products and settings (once) ----------
@@ -376,6 +376,22 @@ async function savePacks(env, b) {
   return json({ ok: true, packs: out });
 }
 
+// one ad or event post: on/off, photo and/or title, where a tap goes, colour, first and last day.
+// k is "ad" or "ev" (also the photo key and the start of the field names)
+async function promo(db, x, k, name, steps) {
+  const a = x && typeof x === "object" ? x : {}, DAY = /^\d{4}-\d{2}-\d{2}$/;
+  const h = clean(a.h || "", 60), p = clean(a.p || "", 140);
+  if (h === null) return fail(name + ": please use a shorter title.", 400, { field: k + "H" });
+  if (p === null) return fail(name + ": please use a shorter text.", 400, { field: k + "P" });
+  const from = DAY.test(a.from || "") ? a.from : "", to = DAY.test(a.to || "") ? a.to : "";
+  if (from && to && to < from) return fail(name + ": the last day is before the first day.", 400, { field: k + "To" });
+  const go = a.go === "products" || a.go === "offers" || (typeof a.go === "string" && CATS.includes(a.go.slice(4)) && a.go.startsWith("cat:")) ? a.go : "";
+  const col = ["lime", "yel", "red", "grn"].includes(a.col) ? a.col : "lime";
+  const img = await picField(db, k, a.img, steps);
+  if (img === false) return fail(name + ": the photo could not be saved. Please try another photo.", 400, { field: k + "Img" });
+  if (a.on && !img && !h) return fail(name + ": add a photo or a title, or turn it off.", 400, { field: k + "H" });
+  return { on: !!a.on, img, h, p, go, col, from, to };
+}
 async function saveSite(env, b) {
   const db = env.DB, s = b.site || {}, steps = [];
   const heroH = clean(s.heroH, 120), heroP = clean(s.heroP || "", 300), freeOver = int(s.freeOver, 0, 1e6);
@@ -384,20 +400,12 @@ async function saveSite(env, b) {
   if (freeOver === null) return fail("Free delivery amount: 0 to 1,000,000.", 400, { field: "freeOver" });
   const heroImg = await picField(db, "hero", s.heroImg, steps);
   if (heroImg === false) return fail("This photo could not be saved. Please try another photo.", 400, { field: "heroImg" });
-  // the shop ad: on/off, photo and/or title, where a tap goes, colour, first and last day
-  const a = s.ad && typeof s.ad === "object" ? s.ad : {}, DAY = /^\d{4}-\d{2}-\d{2}$/;
-  const adH = clean(a.h || "", 60), adP = clean(a.p || "", 140);
-  if (adH === null) return fail("Ad: please use a shorter title.", 400, { field: "adH" });
-  if (adP === null) return fail("Ad: please use a shorter text.", 400, { field: "adP" });
-  const from = DAY.test(a.from || "") ? a.from : "", to = DAY.test(a.to || "") ? a.to : "";
-  if (from && to && to < from) return fail("Ad: the last day is before the first day.", 400, { field: "adTo" });
-  const go = a.go === "products" || a.go === "offers" || (typeof a.go === "string" && CATS.includes(a.go.slice(4)) && a.go.startsWith("cat:")) ? a.go : "";
-  const col = ["lime", "yel", "red", "grn"].includes(a.col) ? a.col : "lime";
-  const adImg = await picField(db, "ad", a.img, steps);
-  if (adImg === false) return fail("The ad photo could not be saved. Please try another photo.", 400, { field: "adImg" });
-  if (a.on && !adImg && !adH) return fail("Ad: add a photo or a title, or turn the ad off.", 400, { field: "adH" });
-  const ad = { on: !!a.on, img: adImg, h: adH, p: adP, go, col, from, to };
-  const site = { heroH, heroP, heroImg, freeOver, ad };
+  // the shop ad (under the big green box) and the event post (under Popular products)
+  const ad = await promo(db, s.ad, "ad", "Ad", steps);
+  if (ad instanceof Response) return ad;
+  const ev = await promo(db, s.ev, "ev", "Event post", steps);
+  if (ev instanceof Response) return ev;
+  const site = { heroH, heroP, heroImg, freeOver, ad, ev };
   steps.push(putKv(db, "site", site));
   await db.batch(steps);
   return json({ ok: true, site });

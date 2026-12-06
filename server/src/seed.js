@@ -34,7 +34,7 @@ export const PRODUCTS = [
 
 export const PACKS = [{"id":1,"name":"Monthly family pack","desc":"Rice, dhal, sugar, oil and spices for a family of 4.","items":[[10,2],[6,2],[13,2],[18,1],[1,1],[2,1],[16,1]],"img":""},{"id":2,"name":"Rice and curry pack","desc":"All you need to cook rice and curry every day.","items":[[11,2],[13,2],[14,1],[18,1],[2,2],[3,1],[1,1]],"img":""},{"id":3,"name":"Tea time pack","desc":"Tea, sugar and biscuits for home or office.","items":[[16,2],[17,1],[6,2],[7,1],[20,3],[21,3],[8,1]],"img":""}];
 
-export const SITE = {"heroH":"Groceries delivered to your door.","heroP":"Spices, rice, sugar, noodles and more. You order, we deliver.","heroImg":"","freeOver":15000,"ad":{"on":false,"img":"","h":"","p":"","go":"products","col":"lime","from":"","to":""}};
+export const SITE = {"heroH":"Groceries delivered to your door.","heroP":"Spices, rice, sugar, noodles and more. You order, we deliver.","heroImg":"","freeOver":15000,"ad":{"on":false,"img":"","h":"","p":"","go":"products","col":"lime","from":"","to":""},"ev":{"on":false,"img":"","h":"","p":"","go":"products","col":"yel","from":"","to":""}};
 
 // delivery areas: a town's centre (lat/lng) and how far around it we deliver (km), around Marandagahamula
 export const AREAS = [{"name":"Marandagahamula","fee":150,"days":1,"on":true,"lat":7.229001,"lng":79.988591,"km":3},{"name":"Palliyapitiya","fee":150,"days":1,"on":true,"lat":7.247749,"lng":79.983988,"km":3},{"name":"Dunagaha","fee":150,"days":1,"on":true,"lat":7.231281,"lng":79.973632,"km":3},{"name":"Hunumulla","fee":150,"days":1,"on":true,"lat":7.244822,"lng":79.998166,"km":3},{"name":"Divulapitiya","fee":150,"days":1,"on":true,"lat":7.224779,"lng":80.019931,"km":3}];

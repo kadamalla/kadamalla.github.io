@@ -168,8 +168,25 @@ const adHtml=a=>{const g=adGo(a.go),T=g?"a":"div",txt=a.h||a.p;
     (a.img?`<img src="${esc(a.img)}" alt="${txt?"":"Ad"}">`:"")+
     (txt||g?`<span class="adt"><span>${a.h?`<b>${esc(a.h)}</b>`:""}${a.p?`<span class="adp">${esc(a.p)}</span>`:""}</span>${g?`<span class="adgo">${g[1]} <span aria-hidden="true">→</span></span>`:""}</span>`:"")+
     `</${T}>`};
+// the event post under Popular products: the poster slides in when it comes into view, then gently sways
+const evDay=s=>new Date(+s.slice(0,4),+s.slice(5,7)-1,+s.slice(8,10)).toLocaleDateString("en-GB",{day:"numeric",month:"short"});
+const evHtml=a=>{const g=adGo(a.go),T=g?"a":"div",txt=a.h||a.p;
+  return `<${T} class="ev c-${AD_COL[a.col]?a.col:"yel"}${a.img?"":" noimg"}" ${g?g[0]:""}>`+
+    (a.img?`<span class="evpic"><span class="evcard"><img src="${esc(a.img)}" alt="${txt?"":"Event"}"></span></span>`:"")+
+    (txt||g||a.to?`<span class="evt">${a.to?`<span class="evday">Until ${evDay(a.to)}</span>`:""}${a.h?`<b>${esc(a.h)}</b>`:""}${a.p?`<span class="evp">${esc(a.p)}</span>`:""}${g?`<span class="adgo">${g[1]} <span aria-hidden="true">→</span></span>`:""}</span>`:"")+
+    `</${T}>`};
+let evSeen=null;
+const evWatch=el=>{
+  if(!("IntersectionObserver" in window)){el.classList.add("in");return}
+  evSeen?.disconnect();
+  evSeen=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add("in");evSeen.disconnect()}}),{threshold:.25});
+  evSeen.observe(el);
+};
 const drawSite=()=>{
   const ad=$("homeAd"),on=adState(site.ad)==="on";ad.hidden=!on;ad.innerHTML=on?adHtml(site.ad):"";
+  // the event post is only drawn again when it changes, so it does not slide in again on every shop update
+  const ev=$("homeEv"),eOn=adState(site.ev)==="on",eh=eOn?evHtml(site.ev):"";ev.hidden=!eOn;
+  if(ev.dataset.h!==eh){ev.dataset.h=eh;ev.innerHTML=eh;if(eh)evWatch(ev.firstElementChild)}
   $("heroH").textContent=site.heroH||SITE_DEF.heroH;$("heroP").textContent=site.heroP||"";$("heroP").hidden=!site.heroP;
   $("hMin").textContent="Min. order "+rs(MIN);
   const im=$("heroImg");im.hidden=!site.heroImg;$("heroSvg").style.display=site.heroImg?"none":"";if(site.heroImg)im.src=site.heroImg;else im.removeAttribute("src");
