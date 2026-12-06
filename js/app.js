@@ -64,9 +64,9 @@ $("coForm").addEventListener("submit",e=>{
   const d=fee();const day=DAYS.find(x=>x.v===document.querySelector("[name=day]:checked").value);const sl=slots[document.querySelector("[name=slot]:checked").value];const ar=areas[$("cArea").value];
   const card=document.querySelector("[name=pay]:checked").value==="card";
   const sel=addrs.find(a=>a.id===coSel);
-  const pin={...coPin};
+  const pin=coPin?{...coPin}:null;   // the location is optional
   const saveAddr=()=>{
-    if(sel&&(!sel.pin||sel.pin.lat!==pin.lat||sel.pin.lng!==pin.lng)){sel.pin=pin;store(aKey(),addrs)}   // keep the house pin with the saved address
+    if(sel&&pin&&(!sel.pin||sel.pin.lat!==pin.lat||sel.pin.lng!==pin.lng)){sel.pin=pin;store(aKey(),addrs)}   // keep the location with the saved address
     if(!sel&&$("cSave").checked&&addrs.length<MAXA){const id=Date.now();addrs.push({id,lbl:addrs.some(a=>a.lbl==="Home")?"Other":"Home",addr:$("cAddr").value.trim(),area:+$("cArea").value,pin,note:$("cNote").value.trim(),def:!addrs.length});store(aKey(),addrs);coSel=id}};
   if(LIVE){coSend(day,sl,ar,pin,n,saveAddr);return}
   saveAddr();
@@ -89,7 +89,7 @@ const coSend=async(day,sl,ar,pin,n,saveAddr)=>{
   if(coBusy)return;coBusy=true;
   const b=$("placeBtn"),was=b.textContent,m=$("coMsg");b.disabled=true;b.textContent="Sending your order…";m.textContent="";m.classList.remove("ok");
   const j=await sapi("/order",{items:Object.entries(cart).map(([id,q])=>[+id,q]),name:$("cName").value.trim(),addr:$("cAddr").value.trim(),note:$("cNote").value.trim(),
-    area:ar.name,lat:pin.lat,lng:pin.lng,day:day.v,slot:sl.name+" "+sl.time,pay:"Cash on delivery"});
+    area:ar.name,...(pin?{lat:pin.lat,lng:pin.lng}:{}),day:day.v,slot:sl.name+" "+sl.time,pay:"Cash on delivery"});
   coBusy=false;b.disabled=false;b.textContent=was;
   if(j.ok){
     saveAddr();lastOrder=j.order;if(mineO)mineO.unshift(j.order);

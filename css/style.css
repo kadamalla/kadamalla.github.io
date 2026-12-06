@@ -828,8 +828,8 @@ div.dal .order{justify-self:start}
 .hmlist span{color:var(--mute);font-size:13px}
 .pinbox{display:grid;gap:8px;margin-top:14px}
 .pinbox>small{color:var(--mute);font-size:13px;margin-top:-6px}
-.pinbox .ghost{justify-self:start}
-.pinbox.bad .dmap{border-color:var(--red);box-shadow:0 0 0 1px var(--red)}
+.pinbtns{display:flex;flex-wrap:wrap;gap:8px}
+.pinbox.bad #coLoc{border-color:var(--red)}
 .pinmsg{margin:0;font-size:14px;font-weight:600;color:var(--mute)}
 .pinmsg.ok{color:var(--green)}
 .pinmsg.bad{color:var(--red)}

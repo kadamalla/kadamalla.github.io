@@ -127,8 +127,7 @@
     <div class="grid pop" id="popGrid"></div>
     <section class="hmap" id="hmSec" aria-labelledby="hmT">
       <h2 id="hmT">Where we deliver</h2>
-      <p class="hint">We deliver to homes in and near these towns (the blue area on the map).</p>
-      <div class="dmap" id="hmMap" aria-label="Map of our delivery areas"></div>
+      <p class="hint">We deliver to homes in and near these towns. You see the delivery fee at checkout.</p>
       <ul class="hmlist" id="hmList"></ul>
     </section>
   </section>
@@ -188,10 +187,9 @@
           <small class="full" id="saveFull" style="color:var(--mute)" hidden>Your profile already has 3 addresses, so this one won't be saved.</small>
         </div>
         <div class="pinbox" id="coPinBox">
-          <b>Mark your house on the map</b>
-          <small>So the driver can find you. Drag the pin to move it.</small>
-          <div class="dmap" id="coMap" aria-label="Map. Tap where your house is."></div>
-          <button type="button" class="ghost" id="coLoc">Use my location</button>
+          <b>Your location (optional)</b>
+          <small>It helps the driver find your house. Use it only when you are at home.</small>
+          <div class="pinbtns"><button type="button" class="ghost" id="coLoc">Use my location</button><button type="button" class="ghost" id="coLocRm" hidden>Remove location</button></div>
           <p class="pinmsg" id="coPinMsg" role="status"></p>
         </div>
       </div>

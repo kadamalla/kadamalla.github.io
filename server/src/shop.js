@@ -5,7 +5,7 @@
    Customer and shop page:
      GET  /api/shop              products and settings      -> {ok, products, packs, site, areas, slots}
      GET  /api/pic/<key>?v=..    a photo (product, pack, home page)
-     POST /api/order             {items:[[id,qty]], area, addr, note, day, slot, name, pay}
+     POST /api/order             {items:[[id,qty]], area, addr, note, day, slot, name, pay, lat?, lng?}
                                  -> {ok, order}   (logged in only; prices come from the database)
      GET  /api/orders/mine       -> {ok, orders}  (logged in only)
 
@@ -182,13 +182,15 @@ async function placeOrder(env, me, body) {
   const [areas, slots, site] = await Promise.all([getAreas(db), getKv(db, "slots", SLOTS), getKv(db, "site", SITE)]);
   const area = areas.find(a => a.on && a.name === body.area);
   if (!area) return fail("Please choose your area again.", 400, { field: "area", reload: true });
-  const pin = inLanka(body.lat, body.lng);
-  if (!pin) return fail("Please mark your house on the map.", 400, { field: "pin" });
-  if (kmBetween(pin, area) > area.km) {
+  // the customer's location is optional (it helps the driver). When it is sent, it must be near the chosen area.
+  const sent = body.lat != null && body.lng != null && body.lat !== "" && body.lng !== "";
+  const pin = sent ? inLanka(body.lat, body.lng) : null;
+  if (sent && !pin) return fail("This location is far from our delivery areas. Tap Remove location.", 400, { field: "pin" });
+  if (pin && kmBetween(pin, area) > area.km) {
     const other = areas.filter(a => a.on && kmBetween(pin, a) <= a.km).sort((x, y) => kmBetween(pin, x) - kmBetween(pin, y))[0];
     return other
-      ? fail(`Your pin is far from ${area.name}. Please choose ${other.name} as your area.`, 400, { field: "area" })
-      : fail("Sorry, we don't deliver to this place yet.", 400, { field: "pin" });
+      ? fail(`Your location is far from ${area.name}. Please choose ${other.name} as your area.`, 400, { field: "area" })
+      : fail("This location is far from our delivery areas. Tap Remove location.", 400, { field: "pin" });
   }
   const slot = slots.find(s => s.on && (s.name + " " + s.time === body.slot || s.name === body.slot));
   if (!slot) return fail("Please choose a delivery time again.", 400, { field: "slot", reload: true });

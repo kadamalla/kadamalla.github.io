@@ -74,6 +74,7 @@ const setQ=(id,q)=>{q=Math.max(0,Math.min(MAXQ,q|0));if(q>(cart[id]||0)&&isOut(i
 
 // checkout: delivery areas, fees and time slots (the admin can change them)
 // each area: a town's centre (lat, lng) and how far around it we deliver (km). See js/map.js.
+// customers see the delivery fee only in the order summary at the end of checkout
 const DEF_AREAS=[["Marandagahamula",7.229001,79.988591,3],["Palliyapitiya",7.247749,79.983988,3],["Dunagaha",7.231281,79.973632,3],["Hunumulla",7.244822,79.998166,3],["Divulapitiya",7.224779,80.019931,3]];
 let areas=ldj("areas",null);
 // older saved areas have no map spot: use the new map areas
@@ -84,7 +85,7 @@ const DAYS=[1,2,3].map(i=>{const d=new Date();d.setDate(d.getDate()+i);return{v:
 const fillAreas=()=>{
   const e=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
   const cv=$("cArea").value,av=$("aArea").value,sv=document.querySelector("[name=slot]:checked")?.value;
-  $("cArea").innerHTML=`<option value="">Choose…</option>`+areas.map((a,i)=>a.on?`<option value="${i}">${e(a.name)} (+${a.fee?rs(a.fee):"free"})</option>`:"").join("");
+  $("cArea").innerHTML=`<option value="">Choose…</option>`+areas.map((a,i)=>a.on?`<option value="${i}">${e(a.name)}</option>`:"").join("");
   $("aArea").innerHTML=`<option value="">Choose…</option>`+areas.map((a,i)=>a.on?`<option value="${i}">${e(a.name)}</option>`:"").join("");
   $("cArea").value=cv;if($("cArea").selectedIndex<0)$("cArea").selectedIndex=0;
   $("aArea").value=av;if($("aArea").selectedIndex<0)$("aArea").selectedIndex=0;
@@ -113,7 +114,7 @@ const drawCo=()=>{
 const phoneOk=v=>/^(?:\+?94|0)?7\d{8}$/.test(v.replace(/[\s-]/g,""));
 const checks=[["cName",v=>v.trim().length>1],["cPhone",phoneOk],["cAddr",v=>v.trim().length>5],["cArea",v=>v!==""]];
 const validate=()=>{let first=null;for(const[id,ok]of checks){const el=$(id),good=ok(el.value);el.closest(".f").classList.toggle("bad",!good);el.setAttribute("aria-invalid",!good);if(!good&&!first)first=el}
-  // the house must be marked on the map, inside the chosen area (js/map.js)
-  const pin=!pinProblem();$("coPinBox").classList.toggle("bad",!pin);drawPin();if(!pin&&!first)first=$("coLoc");
+  // the location is optional, but when shared it must be near the chosen area (js/map.js)
+  const pin=!pinProblem();drawPin();if(!pin&&!first)first=$("coLocRm");
   return first};
 let lastOrder=null;

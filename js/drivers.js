@@ -33,7 +33,7 @@ if(!places||typeof places!=="object"||Array.isArray(places)){
   savePl();saveO();
 }
 
-// map links (Google Maps opens the app on phones). No saved house spot yet: use the pin the customer put at checkout.
+// map links (Google Maps opens the app on phones). No saved house spot yet: use the location the customer shared at checkout (if any), else the address.
 const mapGo=(o,p)=>(p=p||o.pin,"https://www.google.com/maps/dir/?api=1&destination="+encodeURIComponent(p?p.lat+","+p.lng:o.addr+", "+o.area+", Sri Lanka"));
 const mapSee=p=>"https://www.google.com/maps/search/?api=1&query="+p.lat+","+p.lng;
 const mapEmbed=(o,p)=>(p=p||o.pin,"https://maps.google.com/maps?output=embed&z="+(p?18:16)+"&q="+encodeURIComponent(p?p.lat+","+p.lng:o.addr+", "+o.area+", Sri Lanka"));
