@@ -156,7 +156,20 @@ const ICO={box:'<path d="M3 7l9-4 9 4-9 4-9-4z"/><path d="M3 7v10l9 4 9-4V7"/><p
   truck:'<path d="M3 6h11v10H3z"/><path d="M14 10h4l3 3v3h-7"/><circle cx="7" cy="18" r="2"/><circle cx="17" cy="18" r="2"/>',
   tag:'<path d="M3 12V4h8l10 10-8 8L3 12z"/><circle cx="7.5" cy="8.5" r="1.5"/>'};
 const svgI=k=>`<i aria-hidden="true"><svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round">${ICO[k]}</svg></i>`;
+// the shop ad under the big green box: the admin turns it on or off and can set its first and last day (#admin/home)
+const AD_COL={lime:"Light green",yel:"Yellow",red:"Red",grn:"Dark green"};
+// "on" = showing now; otherwise why not: off / empty / soon / ended
+const adState=a=>{const t=ymd(new Date());
+  return !a||!a.on?"off":!(a.img||a.h)?"empty":a.from&&t<a.from?"soon":a.to&&t>a.to?"ended":"on"};
+const adGo=g=>g==="offers"?['href="#offers"',"See offers"]:g==="products"?['href="#products" data-cat="all"',"Shop now"]:
+  /^cat:/.test(g||"")&&CATS[g.slice(4)]?[`href="#products" data-cat="${g.slice(4)}"`,"Shop "+CATS[g.slice(4)][0].toLowerCase()]:null;
+const adHtml=a=>{const g=adGo(a.go),T=g?"a":"div",txt=a.h||a.p;
+  return `<${T} class="ad c-${AD_COL[a.col]?a.col:"lime"}" ${g?g[0]:""}>`+
+    (a.img?`<img src="${esc(a.img)}" alt="${txt?"":"Ad"}">`:"")+
+    (txt||g?`<span class="adt"><span>${a.h?`<b>${esc(a.h)}</b>`:""}${a.p?`<span class="adp">${esc(a.p)}</span>`:""}</span>${g?`<span class="adgo">${g[1]} <span aria-hidden="true">→</span></span>`:""}</span>`:"")+
+    `</${T}>`};
 const drawSite=()=>{
+  const ad=$("homeAd"),on=adState(site.ad)==="on";ad.hidden=!on;ad.innerHTML=on?adHtml(site.ad):"";
   $("heroH").textContent=site.heroH||SITE_DEF.heroH;$("heroP").textContent=site.heroP||"";$("heroP").hidden=!site.heroP;
   $("hMin").textContent="Min. order "+rs(MIN);
   const im=$("heroImg");im.hidden=!site.heroImg;$("heroSvg").style.display=site.heroImg?"none":"";if(site.heroImg)im.src=site.heroImg;else im.removeAttribute("src");

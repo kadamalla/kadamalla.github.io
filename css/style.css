@@ -577,6 +577,29 @@ body.is-driver .toast{bottom:24px}
 .ban i{width:64px;height:64px;border-radius:50%;background:var(--bg);display:grid;place-items:center;color:var(--green);flex:none}
 .ban:hover .go{text-decoration:underline}
 
+/* the shop ad under the big green box (#admin/home) */
+#homeAd{margin-top:14px}
+.ad{display:block;border-radius:22px;overflow:hidden;background:#B6E36B;color:#12301d}
+.ad.c-yel{background:#FFD23F;color:#17201a}
+.ad.c-red{background:#c0392b;color:#fff}
+.ad.c-grn{background:#1f6b3a;color:#fff}
+.ad img{display:block;width:100%;height:auto;max-height:420px;object-fit:cover}
+.adt{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 20px;padding:16px 20px}
+.adt>span:first-child{flex:1 1 260px}
+.adt b{display:block;font-size:clamp(18px,3.2vw,26px);line-height:1.2;letter-spacing:-.01em;text-wrap:balance}
+.adp{display:block;margin-top:2px;font-size:14px;opacity:.9}
+.adgo{display:inline-flex;align-items:center;gap:6px;height:44px;padding:0 18px;border-radius:12px;background:rgb(255 255 255/.92);color:#12301d;font-weight:700;font-size:15px;white-space:nowrap}
+a.ad:hover .adgo{text-decoration:underline}
+@media(min-width:900px){.adt{padding:20px 28px}}
+.adprev{border:1px dashed var(--line);border-radius:16px;padding:10px;background:var(--soft)}
+.adprev .ad{pointer-events:none;border-radius:16px}
+.adprev .adt b{font-size:19px}
+.adprev>p{margin:0;padding:18px 8px;text-align:center;color:var(--mute);font-size:14px}
+.adst{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:700;padding:3px 10px;border-radius:999px;background:var(--soft);color:var(--mute)}
+.adst.on{background:var(--green);color:var(--onGreen)}
+.adst.on::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
+.ad2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+
 .card{gap:3px;transition:border-color .15s,box-shadow .15s}
 .card:hover{border-color:color-mix(in srgb,var(--green) 35%,var(--line));box-shadow:0 8px 20px rgb(0 0 0/.06)}
 .tag{font-size:11px;letter-spacing:.02em;padding:4px 8px;border-radius:8px;line-height:1.2}

@@ -23,7 +23,7 @@ const svj=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
 // light mode is the default; the customer can switch to dark mode (saved in this browser)
 {const th=localStorage.getItem("theme");if(th==="dark"||th==="light")document.documentElement.dataset.theme=th}
 // home page settings (the admin changes them on the "Home page" admin tab)
-const SITE_DEF={heroH:"Groceries delivered to your door.",heroP:"Spices, rice, sugar, noodles and more. You order, we deliver.",heroImg:"",freeOver:15000};
+const SITE_DEF={heroH:"Groceries delivered to your door.",heroP:"Spices, rice, sugar, noodles and more. You order, we deliver.",heroImg:"",freeOver:15000,ad:{on:false,img:"",h:"",p:"",go:"products",col:"lime",from:"",to:""}};
 let site=Object.assign({},SITE_DEF,ldj("site",{}));delete site.ann;
 let pchg=ldj("pchg",{}),pold=ldj("pold",{}),pfav=ldj("pfav",[]),pout=ldj("pout",[]),pnew=ldj("pnew",[]);
 const isOut=id=>pout.includes(+id);
