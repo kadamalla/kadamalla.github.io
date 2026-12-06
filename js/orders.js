@@ -4,6 +4,12 @@
    the shop server (mineO / admO in live.js).
    All js files share the same names, so keep the order in index.html. */
 
+// the money part of an order (items total is after the offers; "You saved" is only to show)
+const sumRows=o=>(o.disc>0?`<div class="save"><span>You saved (offers)</span><span>${rs(o.disc)}</span></div>`:"")+
+  `<div><span>Delivery fee</span><span>${o.fee?rs(o.fee):"Free"}</span></div><div class="tot"><span>Total</span><span>${rs(o.total)}</span></div>`;
+// the shop changed the items of this order
+const edNote=o=>Array.isArray(o.ed)&&o.ed.length&&o.was!=null?`<p class="oedit">The shop changed your items on ${fmtT(o.ed[o.ed.length-1])}. New total ${rs(o.total)} (was ${rs(o.was)}).</p>`:"";
+
 // customer: my orders
 const drawOrd=()=>{
   if(LIVE&&!mineO){$("oCount").textContent="";$("oList").innerHTML=`<p class="hint">Loading your orders…</p>`;loadMine();return}
@@ -15,7 +21,7 @@ const drawOrd=()=>{
     <p class="odel"><b>Delivery:</b> ${fmtDay(o.day)}, ${esc(o.slot)} · ${esc(o.area)}</p>
     ${drvCust(o)+(LIVE?"":`<details class="wa"${o.status<3?" open":""}><summary>WhatsApp messages (${o.hist.length})</summary><div class="wam">${o.hist.map(([x,ts])=>`<div class="wab">${esc(w[x])}<small>${fmtS(ts)}</small></div>`).join("")}</div></details>`)}
     ${pkTxt(o)?`<p class="odel"><b>Ready packs:</b> ${pkTxt(o)}</p>`:""}
-    <details><summary>Items (${o.items.length} products)</summary><div class="mini its">${o.items.map(([,nm,sz,q,pr])=>`<div><span>${q} × ${esc(nm)} <small>${esc(sz)}</small></span><span>${rs(q*pr)}</span></div>`).join("")}<div><span>Delivery fee</span><span>${o.fee?rs(o.fee):"Free"}</span></div></div></details>
+    ${edNote(o)}<details><summary>Items (${o.items.length} products)</summary><div class="mini its">${o.items.map(([,nm,sz,q,pr,od])=>`<div><span>${q} × ${esc(nm)} <small>${esc(sz)}</small></span><span>${od>pr?`<s>${rs(q*od)}</s> `:""}${rs(q*pr)}</span></div>`).join("")}${sumRows(o)}</div></details>
     <div class="btns"><button type="button" class="ghost" data-again="${o.no}">Order again</button></div>
   </article>`}).join("")||`<div class="empty"><b>No orders yet</b>When you place an order, you can follow it here.<br><a href="#products" class="cta" style="margin-top:12px">Start shopping</a></div>`;
 };
@@ -46,17 +52,18 @@ const drawAO=()=>{
       ${o.note?`<div><span>Note</span><b>${esc(o.note)}</b></div>`:""}
       <div><span>Delivery</span><b>${fmtDay(o.day)}<br>${esc(o.slot)}</b></div>
       <div><span>Payment</span><b>${esc(o.pay)}</b></div>
-      <div><span>Total</span><b>${rs(o.total)}</b></div>
+      <div><span>Total</span><b>${rs(o.total)}${o.was!=null&&o.was!==o.total?` <small>(was ${rs(o.was)})</small>`:""}</b></div>
+      ${o.disc>0?`<div><span>Offers saved</span><b>${rs(o.disc)}</b></div>`:""}
       ${pkTxt(o)?`<div><span>Ready packs</span><b>${pkTxt(o)}</b></div>`:""}
     </div>
     ${aoDrv(o)}
-    <details><summary>Items: ${o.items.length} products · ${n} items</summary><div class="mini its">${o.items.map(([,nm,sz,q])=>`<div><span>${esc(nm)} <small>${esc(sz)}</small></span><b>× ${q}</b></div>`).join("")}</div></details>
-    ${aoBtns(o)}
+    ${aoEd&&aoEd.no===o.no&&o.status<3?edHTML(o):`<details><summary>Items: ${o.items.length} products · ${n} items</summary><div class="mini its">${o.items.map(([,nm,sz,q])=>`<div><span>${esc(nm)} <small>${esc(sz)}</small></span><b>× ${q}</b></div>`).join("")}</div></details>
+    ${aoBtns(o)}`}
   </article>`}).join("")||`<p class="hint">No orders here.</p>`;
 };
 // the buttons of one order (WhatsApp and Call only on the real shop: they open WhatsApp or the phone, nothing is sent by itself)
 const aoBtns=o=>{const s=o.status,dis=aoBusy===o.no?" disabled":"",wa=LIVE&&waLink(o),tel=LIVE&&telLink(o);
-  return`<div class="btns">${s<3?`<button type="button" class="order" data-next${dis}>Move to: ${ST[s+1]}</button>`:""}${s===4?`<button type="button" class="order" data-undo${dis}>Undo cancel</button>`:""}${wa?`<a class="ghost aowa" href="${wa}" target="_blank" rel="noopener">WhatsApp</a>`:""}${tel?`<a class="ghost" href="${tel}">Call</a>`:""}<button type="button" class="ghost" data-print>Print packing list</button>${s>0&&s<4?`<button type="button" class="ghost" data-back${dis}>Move back</button>`:""}${s<3?`<button type="button" class="ghost aocx${aoCx===o.no?" sure":""}" data-cx${dis}>${aoCx===o.no?"Tap again to cancel":"Cancel order"}</button>`:""}</div>`};
+  return`<div class="btns">${s<3?`<button type="button" class="order" data-next${dis}>Move to: ${ST[s+1]}</button>`:""}${s===4?`<button type="button" class="order" data-undo${dis}>Undo cancel</button>`:""}${wa?`<a class="ghost aowa" href="${wa}" target="_blank" rel="noopener">WhatsApp</a>`:""}${tel?`<a class="ghost" href="${tel}">Call</a>`:""}${s<3?`<button type="button" class="ghost" data-edit${dis}>Edit items</button>`:""}<button type="button" class="ghost" data-print>Print bill</button>${s>0&&s<4?`<button type="button" class="ghost" data-back${dis}>Move back</button>`:""}${s<3?`<button type="button" class="ghost aocx${aoCx===o.no?" sure":""}" data-cx${dis}>${aoCx===o.no?"Tap again to cancel":"Cancel order"}</button>`:""}</div>`};
 // the status steps an order went through (same rules as the shop server)
 const histTo=(o,to)=>{const ms=Date.now();
   if(to===4)o.hist.push([4,ms]);
@@ -78,11 +85,14 @@ const aoSet=async(o,to)=>{
   if(admFail(j))return;
   toast(j.err);aoRedraw();if(j.reload)loadAdmO();
 };
-const plHTML=o=>`<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Packing list ${o.no}</title><style>body{font:14px/1.5 system-ui,sans-serif;margin:24px;color:#000}h1{font-size:20px;margin:0 0 2px}table{width:100%;border-collapse:collapse;margin-top:14px}th,td{border:1px solid #888;padding:6px 8px;text-align:left}.c{width:36px}.q{width:60px;text-align:center}.g{display:grid;grid-template-columns:110px 1fr;gap:2px 10px;margin-top:12px}.g span{color:#555}</style></head><body>
-  <h1>Kadamalla · Packing list</h1><div>Order <b>${o.no}</b> · ${fmtT(o.date)}</div>
-  <div class="g"><span>Customer</span><div><b>${esc(o.name)}</b> · ${esc(o.phone)}</div><span>Address</span><div>${esc(o.addr)}, ${esc(o.area)}</div>${o.note?`<span>Note</span><div>${esc(o.note)}</div>`:""}<span>Delivery</span><div>${fmtDay(o.day)}, ${esc(o.slot)}</div><span>Payment</span><div>${o.pay==="Cash on delivery"?`Cash on delivery: collect <b>${rs(o.total)}</b>`:esc(o.pay)+": paid online"}</div>${drvPL(o)}</div>
-  <table><thead><tr><th class="c">✓</th><th>Product</th><th>Size</th><th class="q">Qty</th></tr></thead><tbody>${o.items.map(([,nm,sz,q])=>`<tr><td class="c"></td><td>${esc(nm)}</td><td>${esc(sz)}</td><td class="q"><b>${q}</b></td></tr>`).join("")}</tbody></table>
-  <p>${o.items.length} products · ${o.items.reduce((s,x)=>s+x[3],0)} items · Total ${rs(o.total)}</p><p style="margin-top:28px">Packed by: ____________________ &nbsp; Checked by: ____________________</p></body></html>`;
+// the bill and packing list (printed; it goes with the order)
+const plHTML=o=>{const sub=o.sub??o.total-(o.fee||0),n=o.items.reduce((s,x)=>s+x[3],0),cod=o.pay==="Cash on delivery",r=(a,b,c="")=>`<tr${c}><td colspan="5" class="n">${a}</td><td class="n">${b}</td></tr>`;
+  return`<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Bill ${o.no}</title><style>body{font:14px/1.5 system-ui,sans-serif;margin:24px;color:#000}h1{font-size:20px;margin:0 0 2px}table{width:100%;border-collapse:collapse;margin-top:14px}th,td{border:1px solid #888;padding:6px 8px;text-align:left}.c{width:36px}.q{width:50px;text-align:center}.n{text-align:right;white-space:nowrap}s{color:#666}tfoot td{border:0;padding:3px 8px}tfoot .t td{font-size:16px;font-weight:700;border-top:2px solid #000;padding-top:6px}.g{display:grid;grid-template-columns:110px 1fr;gap:2px 10px;margin-top:12px}.g span{color:#555}</style></head><body>
+  <h1>Kadamalla · Bill &amp; packing list</h1><div>Order <b>${o.no}</b> · ${fmtT(o.date)}</div>
+  <div class="g"><span>Customer</span><div><b>${esc(o.name)}</b> · ${esc(o.phone)}</div><span>Address</span><div>${esc(o.addr)}, ${esc(o.area)}</div>${o.note?`<span>Note</span><div>${esc(o.note)}</div>`:""}<span>Delivery</span><div>${fmtDay(o.day)}, ${esc(o.slot)}</div><span>Payment</span><div>${cod?`Cash on delivery: collect <b>${rs(o.total)}</b>`:esc(o.pay)+": paid online"}</div>${drvPL(o)}</div>
+  <table><thead><tr><th class="c">✓</th><th>Product</th><th>Size</th><th class="q">Qty</th><th class="n">Price</th><th class="n">Amount</th></tr></thead><tbody>${o.items.map(([,nm,sz,q,pr,od])=>`<tr><td class="c"></td><td>${esc(nm)}</td><td>${esc(sz)}</td><td class="q"><b>${q}</b></td><td class="n">${od>pr?`<s>${rs(od)}</s> `:""}${rs(pr)}</td><td class="n">${rs(q*pr)}</td></tr>`).join("")}</tbody>
+  <tfoot>${r(`Items total (${o.items.length} products · ${n} items)`,rs(sub))}${o.disc>0?r("You saved with offers (already taken off)",rs(o.disc)):""}${r("Delivery fee",o.fee?rs(o.fee):"Free")}${r(cod?"Total (cash to collect)":"Total",rs(o.total),' class="t"')}</tfoot></table>
+  ${o.was!=null&&o.was!==o.total?`<p>The shop changed the items. The total was ${rs(o.was)} when the customer ordered.</p>`:""}<p style="margin-top:28px">Packed by: ____________________ &nbsp; Checked by: ____________________</p></body></html>`};
 const printPL=o=>{
   const fr=document.createElement("iframe");fr.setAttribute("aria-hidden","true");fr.style.cssText="position:fixed;right:0;bottom:0;width:0;height:0;border:0";document.body.appendChild(fr);
   const d=fr.contentDocument;d.open();d.write(plHTML(o));d.close();
@@ -95,6 +105,14 @@ $("aoList").addEventListener("click",e=>{
   if(b.hasAttribute("data-print")){printPL(o);return}
   if(aoBusy)return;
   const s=o.status;
+  if(b.hasAttribute("data-edit")&&s<3){aoCx=null;aoEd={no:o.no,its:o.items.map(x=>[x[0],x[3]])};edDraw(`[data-no="${o.no}"] .aoed h3`);return}
+  if(aoEd&&aoEd.no===o.no){
+    const its=aoEd.its,i=its.findIndex(x=>String(x[0])===b.dataset.ei);
+    if(b.hasAttribute("data-eq")&&i>=0){its[i][1]=Math.max(1,Math.min(MAXQ,its[i][1]+(+b.dataset.eq)));edDraw(edSel(o,b));return}
+    if(b.hasAttribute("data-erm")&&i>=0){if(its.length<2){toast("Keep at least one item. To stop the order, tap Cancel order.");return}its.splice(i,1);edDraw(`[data-no="${o.no}"] .aoed h3`);return}
+    if(b.hasAttribute("data-ecan")){aoEd=null;edDraw(`[data-no="${o.no}"] [data-edit]`);return}
+    if(b.hasAttribute("data-esave")){aoEdSave(o);return}
+  }
   if(b.hasAttribute("data-next")&&s<3)aoSet(o,s+1);
   else if(b.hasAttribute("data-back")&&s>0&&s<4)aoSet(o,s-1);
   else if(b.hasAttribute("data-undo")&&s===4)aoSet(o,Math.max(0,...o.hist.filter(([x])=>x<4).map(([x])=>x)));
@@ -102,3 +120,108 @@ $("aoList").addEventListener("click",e=>{
 });
 // a tap anywhere else cancels the "Tap again to cancel"
 document.addEventListener("click",e=>{if(aoCx&&!e.target.closest("[data-cx]")){aoCx=null;if(!$("vAdmO").hidden)aoRedraw()}},true);
+
+// ---------- admin: change an order's items (a product is out, or the customer called) ----------
+// Items already in the order keep their price; new items get today's price.
+// The delivery fee follows the same rule as when it was ordered (same as the shop server).
+let aoEd=null;   // {no, its:[[id,qty]]} the order being changed
+const aoTyping=()=>!!document.activeElement?.closest?.(".aoed");   // do not draw again while the admin types
+const edCalc=(o,its)=>{
+  const was=new Map(o.items.map(x=>[x[0],x]));let sub=0,disc=0;
+  const items=its.map(([id,q])=>{let it=was.get(id);
+    if(it)it=[it[0],it[1],it[2],q,it[4],it[5]||0];
+    else{const p=byId(id);if(!p)return null;it=[p.id,p.name,p.size,q,p.price,p.old>p.price?p.old:0]}
+    sub+=q*it[4];if(it[5]>it[4])disc+=q*(it[5]-it[4]);return it}).filter(Boolean);
+  const ok=n=>Number.isInteger(n)&&n>=0;
+  const base=ok(o.areaFee)?o.areaFee:o.fee||(areas.find(a=>a.name===o.area)||{}).fee||0,free=ok(o.freeOver)?o.freeOver:+site.freeOver||0;
+  const fee=free>0&&sub>=free?0:base;
+  return{items,sub,disc,fee,total:sub+fee,base,free};
+};
+const edSum=(o,r)=>`<div><span>Items total</span><b>${rs(r.sub)}</b></div>${r.disc>0?`<div class="save"><span>Offers saved</span><span>${rs(r.disc)}</span></div>`:""}<div><span>Delivery fee</span><b>${r.fee?rs(r.fee):"Free"}</b></div><div class="tot"><span>New total</span><span>${rs(r.total)}${r.total!==o.total?` <small>(was ${rs(o.total)})</small>`:""}</span></div>`;
+const edHTML=o=>{
+  const r=edCalc(o,aoEd.its),inO=new Set(aoEd.its.map(x=>x[0])),busy=aoBusy===o.no,dis=busy?" disabled":"";
+  const add=P.filter(p=>!inO.has(p.id)&&!isOut(p.id)).sort((a,b)=>a.name.localeCompare(b.name));
+  return`<div class="aoed"><h3 tabindex="-1">Edit items</h3><p class="hint">Items already in the order keep their price. New items get today's price.</p>
+  ${r.items.map(([id,nm,sz,q,pr])=>`<div class="aoer"><span class="aoen"><b>${esc(nm)}</b> <small>${esc(sz)} · ${rs(pr)} each</small></span>
+    <div class="qty"><button type="button" data-eq="-1" data-ei="${id}" aria-label="One less ${esc(nm)}"${q<=1||busy?" disabled":""}>−</button><input type="number" inputmode="numeric" min="1" max="${MAXQ}" value="${q}" data-eqi="${id}" aria-label="${esc(nm)} quantity"${dis}><button type="button" data-eq="1" data-ei="${id}" aria-label="One more ${esc(nm)}"${q>=MAXQ||busy?" disabled":""}>+</button></div>
+    <b class="aoel" data-el="${id}">${rs(q*pr)}</b><button type="button" class="rm" data-erm data-ei="${id}"${dis}>Remove</button></div>`).join("")}
+  ${add.length?`<label class="f aoeadd">Add a product<select data-esel${dis}><option value="">Choose a product…</option>${add.map(p=>`<option value="${p.id}">${esc(p.name)} ${esc(p.size)} · ${rs(p.price)}</option>`).join("")}</select></label>`:""}
+  <div class="mini aoesum">${edSum(o,r)}</div>
+  <div class="btns"><button type="button" class="order" data-esave${dis}>${busy?"Saving…":"Save items"}</button><button type="button" class="ghost" data-ecan${dis}>Cancel</button></div></div>`;
+};
+const edSel=(o,b)=>`[data-no="${o.no}"] [data-eq="${b.dataset.eq}"][data-ei="${b.dataset.ei}"]`;
+const edDraw=sel=>{drawAO();const e=sel&&$("aoList").querySelector(sel);if(e&&!e.disabled)e.focus();else if(e)e.closest(".aoer")?.querySelector("[data-eqi]")?.focus()};
+// typing a quantity: only the amounts change (drawing again would lose the next tap)
+const edLive=c=>{
+  const o=aoAll().find(x=>x.no===aoEd.no);if(!o)return;const r=edCalc(o,aoEd.its);
+  r.items.forEach(it=>{const l=c.querySelector(`[data-el="${it[0]}"]`);if(l)l.textContent=rs(it[3]*it[4]);
+    const m=c.querySelector(`[data-eq="-1"][data-ei="${it[0]}"]`);if(m)m.disabled=it[3]<=1;const p=c.querySelector(`[data-eq="1"][data-ei="${it[0]}"]`);if(p)p.disabled=it[3]>=MAXQ});
+  const s=c.querySelector(".aoesum");if(s)s.innerHTML=edSum(o,r);
+};
+const edCard=e=>{const c=e.target.closest("[data-no]");return aoEd&&c&&c.dataset.no===aoEd.no?c:null};
+$("aoList").addEventListener("input",e=>{
+  const i=e.target.closest("[data-eqi]"),c=i&&edCard(e);if(!c)return;
+  const it=aoEd.its.find(x=>String(x[0])===i.dataset.eqi),v=Math.round(+i.value);if(!it||!(v>=1))return;
+  it[1]=Math.min(MAXQ,v);edLive(c);
+});
+$("aoList").addEventListener("change",e=>{
+  const c=edCard(e);if(!c)return;
+  const i=e.target.closest("[data-eqi]");
+  if(i){const it=aoEd.its.find(x=>String(x[0])===i.dataset.eqi);if(it)i.value=it[1];edLive(c);return}
+  const s=e.target.closest("[data-esel]");if(!s)return;
+  const id=+s.value;if(!id)return;
+  if(!aoEd.its.some(x=>x[0]===id))aoEd.its.push([id,1]);
+  edDraw(`[data-no="${aoEd.no}"] [data-eqi="${id}"]`);
+});
+const aoEdSave=async o=>{
+  const its=aoEd.its.map(x=>[...x]),r=edCalc(o,its);
+  const same=r.items.length===o.items.length&&r.items.every((x,i)=>o.items[i][0]===x[0]&&o.items[i][3]===x[3]);
+  if(same){aoEd=null;edDraw(`[data-no="${o.no}"] [data-edit]`);toast("No changes.");return}
+  if(!LIVE){
+    if(o.was==null)o.was=o.total;o.ed=[...(Array.isArray(o.ed)?o.ed:[]),Date.now()].slice(-20);
+    Object.assign(o,{items:r.items,sub:r.sub,disc:r.disc,fee:r.fee,total:r.total,areaFee:r.base,freeOver:r.free});
+    saveO();aoEd=null;edDraw(`[data-no="${o.no}"] [data-edit]`);toast("Saved. New total "+rs(o.total)+" (demo)");return;
+  }
+  aoBusy=o.no;aoRedraw();
+  const j=await sapi("/admin/order/items",{no:o.no,from:o.status,items:its});aoBusy=null;
+  if(j.ok){const i=admO?admO.findIndex(x=>x.no===o.no):-1;if(i>=0)admO[i]=j.order;aoEd=null;edDraw(`[data-no="${o.no}"] [data-edit]`);
+    toast("Saved. New total "+rs(j.order.total)+". Tap WhatsApp to tell the customer.");return}
+  if(admFail(j))return;
+  toast(j.err);if(j.reload){aoEd=null;loadAdmO()}aoRedraw();
+};
+
+// ---------- admin: report (sales, delivery fees, the cash each driver collected) ----------
+let arP="today";
+const AR_P=[["today","Today"],["7","Last 7 days"],["month","This month"],["all","All"]];
+const arFrom=k=>{if(k==="all")return 0;const d=new Date();d.setHours(0,0,0,0);if(k==="7")d.setDate(d.getDate()-6);else if(k==="month")d.setDate(1);return d.getTime()};
+const doneAt=o=>{let t=0;for(const[x,ts]of o.hist||[])if(x===3)t=ts;return t||o.date};   // when it was delivered
+const arTbl=(head,rows,foot)=>{const td=(c,i,t="td")=>`<${t}${i?' class="n"':""}>${c}</${t}>`;
+  return`<table class="artb"><thead><tr>${head.map((c,i)=>td(c,i,"th")).join("")}</tr></thead><tbody>${rows.map(r=>`<tr>${r.map((c,i)=>td(c,i)).join("")}</tr>`).join("")}</tbody>${foot?`<tfoot><tr>${foot.map((c,i)=>td(c,i)).join("")}</tr></tfoot>`:""}</table>`};
+const drawAR=()=>{
+  $("arF").innerHTML=AR_P.map(([k,n])=>`<button type="button" class="chip" data-arp="${k}" aria-pressed="${arP===k}">${n}</button>`).join("");
+  if(LIVE&&!admO){$("arCount").textContent="";$("arBody").innerHTML=`<p class="hint">Loading orders…</p>`;loadAdmO();return}
+  const from=arFrom(arP),all=aoAll(),inP=all.filter(o=>o.date>=from),ok=inP.filter(o=>o.status!==4),cx=inP.length-ok.length;
+  const sum=(L,f)=>L.reduce((s,x)=>s+(+f(x)||0),0);
+  const dl=ok.filter(o=>o.status===3),open=ok.filter(o=>o.status<3);
+  $("arCount").textContent=ok.length+(ok.length===1?" order":" orders");
+  const tile=(n,v,s="")=>`<div><span>${n}</span><b>${v}</b>${s?`<small>${s}</small>`:""}</div>`;
+  // cash: delivered cash on delivery orders, on the day they were delivered
+  const cm=new Map();
+  all.filter(o=>o.status===3&&o.pay==="Cash on delivery"&&doneAt(o)>=from).forEach(o=>{const n=drvOf(o)?.name||"No driver",c=cm.get(n)||{n:0,t:0};c.n++;c.t+=+o.total||0;cm.set(n,c)});
+  const cash=[...cm].sort((a,b)=>b[1].t-a[1].t);
+  // the products that sold most
+  const pm=new Map();
+  ok.forEach(o=>o.items.forEach(([id,nm,sz,q,pr])=>{const c=pm.get(id)||{nm:nm+(sz?" · "+sz:""),q:0,t:0};c.q+=q;c.t+=q*pr;pm.set(id,c)}));
+  const top=[...pm.values()].sort((a,b)=>b.q-a.q||b.t-a.t).slice(0,10);
+  // day by day
+  const dm=new Map();
+  ok.forEach(o=>{const d=new Date(o.date);d.setHours(0,0,0,0);const k=d.getTime(),c=dm.get(k)||{n:0,t:0};c.n++;c.t+=+o.total||0;dm.set(k,c)});
+  const days=[...dm].sort((a,b)=>b[0]-a[0]),fd=k=>new Date(k).toLocaleDateString("en-GB",{weekday:"short",day:"numeric",month:"short"});
+  $("arBody").innerHTML=`<div class="arst">${tile("Orders",ok.length,cx?cx+" cancelled (not counted)":"")}${tile("Sales",rs(sum(ok,o=>o.total)),"Items + delivery")}${tile("Items",rs(sum(ok,o=>o.sub??o.total-(o.fee||0))))}${tile("Delivery fees",rs(sum(ok,o=>o.fee)))}${tile("Offers saved",rs(sum(ok,o=>o.disc)),"What customers saved")}${tile("Delivered",dl.length,rs(sum(dl,o=>o.total)))}${tile("Not delivered yet",open.length,rs(sum(open,o=>o.total)))}</div>
+  <div class="box"><h2>Cash from drivers</h2><p class="hint">Cash on delivery orders that were delivered${arP==="all"?"":" in this time"}. Each driver should give you this amount.</p>${cash.length?arTbl(["Driver","Orders","Cash"],cash.map(([n,c])=>[esc(n),c.n,rs(c.t)]),["Total",sum(cash,x=>x[1].n),rs(sum(cash,x=>x[1].t))]):`<p class="hint" style="margin:0">No cash orders delivered${arP==="all"?"":" in this time"}.</p>`}</div>
+  <div class="box"><h2>Top products</h2>${top.length?arTbl(["Product","Qty","Amount"],top.map(p=>[esc(p.nm),p.q,rs(p.t)])):`<p class="hint" style="margin:0">No orders${arP==="all"?"":" in this time"}.</p>`}</div>
+  ${days.length>1?`<div class="box"><h2>By day</h2>${arTbl(["Day","Orders","Sales"],days.map(([k,c])=>[fd(k),c.n,rs(c.t)]))}</div>`:""}
+  ${LIVE&&all.length>=300?`<p class="hint">Only the newest 300 orders are counted.</p>`:""}`;
+};
+$("arF").addEventListener("click",e=>{const b=e.target.closest("[data-arp]");if(!b)return;arP=b.dataset.arp;drawAR();$("arF").querySelector(`[data-arp="${arP}"]`).focus()});
+$("arBody").addEventListener("click",e=>{if(e.target.closest("[data-arretry]"))drawAR()});

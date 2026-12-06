@@ -36,14 +36,14 @@ const drawGrid=()=>{
 
 const totals=()=>{
   let n=0,t=0,k=0,o=0;for(const[id,q]of Object.entries(cart)){const p=P.find(x=>x.id==id);if(p){n+=q;t+=q*p.price;k++;if(isOut(p.id))o++}}
-  return{n,t,k,o,left:Math.max(0,MIN-t),pct:Math.min(100,t/MIN*100)};
+  const m=minO();return{n,t,k,o,left:Math.max(0,m-t),pct:m?Math.min(100,t/m*100):n?100:0};
 };
 const drawCart=()=>{
   const{n,t,k,left,pct}=totals();
   document.querySelectorAll("[data-count]").forEach(b=>b.textContent=k||"");
   $("cartbar").hidden=!n;document.body.classList.toggle("has-cart",!!n);
   $("cbTotal").textContent=rs(t);
-  $("cbItems").textContent=left?"Add "+rs(left)+" more (min "+rs(MIN)+")":"Pack ready · "+n+" items";
+  $("cbItems").textContent=left?"Add "+rs(left)+" more (min "+rs(minO())+")":"Pack ready · "+n+" items";
   $("cbMeter").style.width=pct+"%";
   try{localStorage.setItem("cart",JSON.stringify(cart));localStorage.setItem("cartPk",JSON.stringify(cartPk))}catch(e){}
 };
@@ -67,7 +67,7 @@ const drawPack=()=>{
       </div></div>`}).join("")
     :`<p class="empty"><b>Your pack is empty</b><a href="#products" class="cta" style="margin-top:10px">Browse products</a></p>`;
   $("kKinds").textContent=k;$("kQty").textContent=n;$("kTotal").textContent=rs(t);
-  $("kMeter").style.width=pct+"%";$("kMeterWrap").setAttribute("aria-valuenow",Math.min(t,MIN));
+  $("kMeter").style.width=pct+"%";{const w=$("kMeterWrap"),m=minO();w.setAttribute("aria-label",m?"Progress to "+rs(m)+" minimum":"No minimum order");w.setAttribute("aria-valuemax",m||100);w.setAttribute("aria-valuenow",m?Math.min(t,m):Math.round(pct))}
   const m=$("kMsg");m.classList.toggle("ok",!left&&n>0&&!o);m.classList.toggle("bad",!!o);
   m.textContent=o?(o===1?"1 item is":o+" items are")+" out of stock. Remove "+(o===1?"it":"them")+" to place your order.":!n?"Add items to your pack.":left?"Add "+rs(left)+" more to place your order.":"Your pack is ready to order!";
   const sug=left&&n?P.filter(p=>!cart[p.id]&&!isOut(p.id)).sort((a,b)=>b.pop-a.pop).slice(0,4):[];

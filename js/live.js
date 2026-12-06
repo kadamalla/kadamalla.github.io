@@ -131,9 +131,11 @@ const loadAdmO=()=>admBusy||(admBusy=(async()=>{
   const j=await sapi("/admin/orders");admBusy=null;
   if(j.ok){
     const nw=Array.isArray(j.orders)?j.orders:[],same=admO&&JSON.stringify(nw)===JSON.stringify(admO);admO=nw;
-    aoBadge();if(!same&&!$("vAdmO").hidden)aoRedraw();if(!same&&drvLoaded&&!$("vAdmDr").hidden)drawADr();
+    aoBadge();if(!same&&!$("vAdmO").hidden&&!aoTyping())aoRedraw();if(!same&&drvLoaded&&!$("vAdmDr").hidden)drawADr();if(!same&&!$("vAdmR").hidden)drawAR();
   }
-  else if(!admFail(j)&&!$("vAdmO").hidden&&!admO)$("aoList").innerHTML=`<p class="hint">${esc(j.err)}</p><button type="button" class="ghost" data-aoretry>Try again</button>`;
+  else if(!admFail(j)&&!admO){const t=`<p class="hint">${esc(j.err)}</p>`;
+    if(!$("vAdmO").hidden)$("aoList").innerHTML=t+`<button type="button" class="ghost" data-aoretry>Try again</button>`;
+    if(!$("vAdmR").hidden)$("arBody").innerHTML=t+`<button type="button" class="ghost" data-arretry>Try again</button>`}
 })());
 // draw the orders again and keep the keyboard focus on the same button
 const aoRedraw=()=>{
@@ -149,7 +151,10 @@ setInterval(()=>{if(!LIVE||!admWho||document.hidden)return;admTick++;
 document.addEventListener("visibilitychange",()=>{if(LIVE&&admWho&&!document.hidden)loadAdmO()});
 
 // WhatsApp and call buttons for the customer's number (opens WhatsApp, nothing is sent by itself)
-const waLink=o=>{const k=Auth.key(o.phone);return k?`https://wa.me/94${k.slice(1)}?text=${encodeURIComponent(WA(o)[o.status])}`:""};
+const waLink=o=>{const k=Auth.key(o.phone);if(!k)return"";
+  const h=o.hist||[],ed=Array.isArray(o.ed)&&o.ed.length?o.ed[o.ed.length-1]:0,chg=o.status<3&&ed>(h.length?h[h.length-1][1]:0);
+  const t=chg?`Hi, we changed the items of your order ${o.no}: ${o.items.map(x=>x[3]+" × "+x[1]).join(", ")}. New total ${rs(o.total)}.`:WA(o)[o.status];
+  return`https://wa.me/94${k.slice(1)}?text=${encodeURIComponent(t)}`};
 const telLink=o=>{const k=Auth.key(o.phone);return k?"tel:+94"+k.slice(1):""};
 
 // ---------- start (called by app.js, before the first page is drawn) ----------

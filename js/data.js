@@ -23,7 +23,7 @@ const svj=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
 // light mode is the default; the customer can switch to dark mode (saved in this browser)
 {const th=localStorage.getItem("theme");if(th==="dark"||th==="light")document.documentElement.dataset.theme=th}
 // home page settings (the admin changes them on the "Home page" admin tab)
-const SITE_DEF={heroH:"Groceries delivered to your door.",heroP:"Spices, rice, sugar, noodles and more. You order, we deliver.",heroImg:"",freeOver:15000,ad:{on:false,img:"",h:"",p:"",go:"products",col:"lime",from:"",to:""},
+const SITE_DEF={heroH:"Groceries delivered to your door.",heroP:"Spices, rice, sugar, noodles and more. You order, we deliver.",heroImg:"",freeOver:15000,minOrder:5000,ad:{on:false,img:"",h:"",p:"",go:"products",col:"lime",from:"",to:""},
   evs:[]};
 let site=Object.assign({},SITE_DEF,ldj("site",{}));delete site.ann;
 let pchg=ldj("pchg",{}),pold=ldj("pold",{}),pfav=ldj("pfav",[]),pout=ldj("pout",[]),pnew=ldj("pnew",[]);
@@ -35,7 +35,9 @@ const wasHTML=(p,long)=>p.old?`<span class="was"><span class="sr">Shop price </s
 pnew.forEach(p=>{if(!P.some(x=>x.id===p.id))P.push(p)}); // products added by the admin
 P.forEach(p=>{p.old0=p.id in pold?+pold[p.id]||0:p.old;const c=pchg[p.id];if(c&&c[0]>0)p.price=c[0];p.old=p.old0>p.price?p.old0:0});
 
-const MIN=5000, MAXQ=99; // minimum pack total and max quantity per item
+const MAXQ=99; // max quantity per item
+// the minimum order (the admin sets it on the "Home page" admin tab; 0 = no minimum)
+const minO=()=>{const m=site.minOrder,v=+m;return m!=null&&m!==""&&Number.isInteger(v)&&v>=0?v:5000};
 const $=id=>document.getElementById(id);
 const rs=n=>"Rs "+n.toLocaleString("en-LK");
 let cart={};try{cart=JSON.parse(localStorage.getItem("cart")||"{}")||{}}catch(e){cart={}}

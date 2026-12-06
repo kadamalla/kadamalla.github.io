@@ -5,21 +5,22 @@
 
 const view=()=>{
   const h=location.hash.slice(1)||"home";
-  const T=totals();if(h==="checkout"&&(T.t<MIN||T.o)){location.replace("#pack");return}
+  const T=totals();if(h==="checkout"&&(T.t<minO()||T.o)){location.replace("#pack");return}
   if(h==="done"&&!lastOrder){location.replace("#home");return}
   if(h==="admin"){location.replace("#admin/orders");return}
   // login needed for checkout, my orders and my profile (browsing and the pack are open)
   if((h==="checkout"||h==="orders"||h==="account")&&!Auth.isIn()){lgNext=h;location.replace("#login");return}
   if(h==="login"&&Auth.isIn()){location.replace("#"+(lgNext||"account"));return}
   const isL=h==="login";$("vLog").hidden=!isL;if(isL)drawLogin();
-  let isP=h==="products"||h==="offers", isK=h==="pack", isC=h==="checkout", isD=h==="done", isA=h==="account", isM=h==="admin/packs", isMP=h==="admin/products", isO=h==="orders", isAO=h==="admin/orders", isAD=h==="admin/delivery", isADr=h==="admin/drivers", isDr=h==="driver"||h.startsWith("driver/"), isAH=h==="admin/home", adm=isM||isMP||isAO||isAD||isADr||isAH;
+  let isP=h==="products"||h==="offers", isK=h==="pack", isC=h==="checkout", isD=h==="done", isA=h==="account", isM=h==="admin/packs", isMP=h==="admin/products", isO=h==="orders", isAO=h==="admin/orders", isAD=h==="admin/delivery", isADr=h==="admin/drivers", isDr=h==="driver"||h.startsWith("driver/"), isAH=h==="admin/home", isAR=h==="admin/report", adm=isM||isMP||isAO||isAD||isADr||isAH||isAR;
   // the real shop: admin pages only after the admin login
   const gate=adm&&(LIVE?!admWho:livePending());
-  if(gate)isM=isMP=isAO=isAD=isADr=isAH=false;
+  if(gate)isM=isMP=isAO=isAD=isADr=isAH=isAR=false;
   $("vAdmL").hidden=!gate;if(gate)drawAdmL();$("aTop").classList.toggle("gate",gate);$("admOut").hidden=!(LIVE&&admWho);
   document.body.classList.toggle("is-admin",adm);$("aTop").hidden=!adm;$("admNote").hidden=!adm;$("vAdmP").hidden=!isMP;if(isMP){pDel=null;drawAP()}
   $("vAdmO").hidden=!isAO;if(isAO){aoCx=null;drawAO();if(LIVE&&admO)loadAdmO();if(LIVE&&admWho)loadAdmD()}$("vAdmD").hidden=!isAD;if(isAD){if(!dvDirty){dvA=clone(areas);dvS=clone(slots);$("dvMsg").textContent=""}drawDV()}
   $("vAdmDr").hidden=!isADr;if(isADr){if(LIVE&&drvLoaded){loadAdmD();if(!admO)loadAdmO()}drawADr()}$("vAdmH").hidden=!isAH;if(isAH)drawAH();
+  $("vAdmR").hidden=!isAR;if(isAR){drawAR();if(LIVE&&admO)loadAdmO();if(LIVE&&admWho)loadAdmD()}
   document.body.classList.toggle("is-driver",isDr);$("dTop").hidden=!isDr;$("vDrv").hidden=!isDr;if(isDr){dHtml="";drawDrv(h.slice(7))}
   $("vOrd").hidden=!isO;if(isO){drawOrd();if(LIVE&&mineO)loadMine()}aoBadge();
   document.querySelectorAll("[data-av]").forEach(a=>a.toggleAttribute("aria-current",adm&&h==="admin/"+a.dataset.av));
@@ -52,7 +53,7 @@ document.addEventListener("click",e=>{
   else{st.cat=t.dataset.cat;if(t.classList.contains("chip")){drawChips();drawGrid()}}
 });
 document.addEventListener("change",e=>{const i=e.target.closest("[data-qty]");if(i)setQ(i.dataset.qty,+i.value)});
-$("orderBtn").addEventListener("click",()=>{const T=totals();if(T.t>=MIN&&!T.o)location.hash="checkout"});
+$("orderBtn").addEventListener("click",()=>{const T=totals();if(T.t>=minO()&&!T.o)location.hash="checkout"});
 $("pbBtn").addEventListener("click",()=>$("orderBtn").click());
 $("coForm").addEventListener("change",e=>{
   if(e.target.name==="sa"){const was=coSel;coSel=e.target.value==="new"?"new":+e.target.value;if(coSel==="new"&&was!=="new"){$("cAddr").value="";$("cArea").value="";$("cNote").value="";setPin(null,true)}applySel();if(coSel==="new")$("cAddr").focus()}
@@ -72,9 +73,10 @@ $("coForm").addEventListener("submit",e=>{
   if(LIVE){coSend(day,sl,ar,pin,n,saveAddr);return}
   saveAddr();
   const o={no:"SN"+String(Date.now()).slice(-6),date:Date.now(),name:$("cName").value.trim(),phone:$("cPhone").value.trim(),
-    items:Object.entries(cart).map(([id,q])=>{const p=byId(id);return p?[p.id,p.name,p.size,q,p.price]:null}).filter(Boolean),
-    sub:t,fee:d,total:t+d,area:ar.name,addr:$("cAddr").value.trim(),pin,note:$("cNote").value.trim(),day:day.v,slot:sl.name+" "+sl.time,
+    items:Object.entries(cart).map(([id,q])=>{const p=byId(id);return p?[p.id,p.name,p.size,q,p.price,p.old>p.price?p.old:0]:null}).filter(Boolean),
+    sub:t,fee:d,total:t+d,areaFee:ar.fee,freeOver:+site.freeOver||0,area:ar.name,addr:$("cAddr").value.trim(),pin,note:$("cNote").value.trim(),day:day.v,slot:sl.name+" "+sl.time,
     pay:card?"Card (PayHere)":"Cash on delivery",packs:pkNames(),status:0,hist:[[0,Date.now()]]};
+  o.disc=o.items.reduce((s,x)=>s+(x[5]?x[3]*(x[5]-x[4]):0),0);   // what the offers saved
   orders.unshift(o);saveO();lastOrder=o;
   $("dLead").textContent="We sent your order details to "+o.phone+" on WhatsApp (demo). You can follow your order in My orders.";
   coDone(o,n);
@@ -90,7 +92,8 @@ const coSend=async(day,sl,ar,pin,n,saveAddr)=>{
   if(coBusy)return;coBusy=true;
   const b=$("placeBtn"),was=b.textContent,m=$("coMsg");b.disabled=true;b.textContent="Sending your order…";m.textContent="";m.classList.remove("ok");
   const j=await sapi("/order",{items:Object.entries(cart).map(([id,q])=>[+id,q]),name:$("cName").value.trim(),addr:$("cAddr").value.trim(),note:$("cNote").value.trim(),
-    area:ar.name,...(pin?{lat:pin.lat,lng:pin.lng}:{}),day:day.v,slot:sl.name+" "+sl.time,pay:"Cash on delivery",packs:cartPk.map(k=>({id:k.id,items:k.items}))});
+    area:ar.name,...(pin?{lat:pin.lat,lng:pin.lng}:{}),day:day.v,slot:sl.name+" "+sl.time,pay:"Cash on delivery",packs:cartPk.map(k=>({id:k.id,items:k.items})),
+    total:totals().t+(fee()||0)});   // the total the customer saw: the server says if a price changed meanwhile
   coBusy=false;b.disabled=false;b.textContent=was;
   if(j.ok){
     saveAddr();lastOrder=j.order;if(mineO)mineO.unshift(j.order);
@@ -102,7 +105,7 @@ const coSend=async(day,sl,ar,pin,n,saveAddr)=>{
   const fe={name:"cName",addr:"cAddr",note:"cNote",area:"cArea",pin:"coLoc"}[j.field];
   if(fe){$(fe).closest(".f,.pinbox")?.classList.add("bad");$(fe).focus()}
   if(j.field==="pin"||j.field==="area")pinMsg(j.err,"bad");
-  if(j.reload)liveLoad().then(()=>{if(!$("vCo").hidden)drawCo()});
+  if(j.reload)liveLoad().then(()=>{drawCart();if($("vCo").hidden)return;const T=totals();if(T.t<minO()||T.o)location.hash="pack";else drawCo()});
 };
 $("offerBtn").addEventListener("click",()=>{st.offers=!st.offers;$("offerBtn").setAttribute("aria-pressed",st.offers);drawGrid()});
 $("sort").addEventListener("change",e=>{st.sort=e.target.value;drawGrid()});

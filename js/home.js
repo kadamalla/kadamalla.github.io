@@ -69,7 +69,7 @@ const dlg=$("dlg");let dq={id:0,q:1};
 const updDq=(sv=true)=>{
   const p=byId(dq.id),mx=Math.max(1,MAXQ-(cart[p.id]||0));
   dq.q=Math.max(1,Math.min(mx,(dq.q|0)||1));if(sv)$("dqI").value=dq.q;
-  const add=dq.q*p.price,after=totals().t+add,left=Math.max(0,MIN-after);
+  const add=dq.q*p.price,after=totals().t+add,left=Math.max(0,minO()-after);
   $("dqA").textContent=dq.q+" × "+rs(p.price)+" = "+rs(add);
   $("dqT").textContent=rs(after);
   const m=$("dqM");m.classList.toggle("ok",!left);
@@ -190,7 +190,7 @@ const drawSite=()=>{
   const ev=$("homeEv"),eh=evsHtml(site.evs);ev.hidden=!eh;
   if(ev.dataset.h!==eh){ev.dataset.h=eh;ev.innerHTML=eh;if(eh)evWatch(ev.firstElementChild)}
   $("heroH").textContent=site.heroH||SITE_DEF.heroH;$("heroP").textContent=site.heroP||"";$("heroP").hidden=!site.heroP;
-  $("hMin").textContent="Min. order "+rs(MIN);
+  $("hMin").textContent=minO()?"Min. order "+rs(minO()):"No minimum order";
   const im=$("heroImg");im.hidden=!site.heroImg;$("heroSvg").style.display=site.heroImg?"none":"";if(site.heroImg)im.src=site.heroImg;else im.removeAttribute("src");
   const maxOff=P.filter(p=>p.old&&!isOut(p.id)).reduce((m,p)=>Math.max(m,offP(p)),0);
   const go=t=>`<span class="go">${t} <span aria-hidden="true">→</span></span>`;

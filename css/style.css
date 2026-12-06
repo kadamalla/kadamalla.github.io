@@ -933,3 +933,34 @@ div.dal .order{justify-self:start}
 .dvpin small{color:var(--mute);font-size:13px}
 .dvpin .err{width:100%}
 @media (min-width:900px){.dmap{height:340px}.dmap.adm{height:400px}}
+
+/* admin: change an order's items (#admin/orders, js/orders.js edHTML) */
+.aoed{display:grid;gap:10px;border:1px solid var(--line);border-radius:16px;padding:12px;margin-top:12px}
+.aoed h3{margin:0;font-size:17px}
+.aoed h3:focus{outline:none}
+.aoed .hint{margin:0}
+.aoer{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:6px 12px;padding-top:10px;border-top:1px solid var(--line)}
+.aoen{grid-column:1/-1}
+.aoen small{color:var(--mute)}
+.aoel{text-align:right;white-space:nowrap}
+.aoed .btns{margin-top:2px}
+.aoesum{max-height:none}
+/* order money rows: total and what the offers saved */
+.mini .tot{border-top:1px solid var(--line);padding-top:6px;font-weight:800}
+.mini .tot span{color:var(--ink)}
+.mini .save span:last-child{color:var(--green);font-weight:700}
+.mini s{color:var(--mute);font-weight:400}
+.oedit{background:var(--pill);border-radius:12px;padding:8px 12px;font-size:14px;margin:10px 0}
+/* admin: report (#admin/report) */
+.arst{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.arst div{background:var(--soft);border-radius:14px;padding:12px;display:grid;gap:2px;align-content:start}
+.arst span{font-size:13px;color:var(--mute)}
+.arst b{font-size:20px;line-height:1.2}
+.arst small{font-size:12px;color:var(--mute)}
+@media(min-width:700px){.arst{grid-template-columns:repeat(4,minmax(0,1fr))}}
+#vAdmR .box h2{margin:0 0 4px;font-size:18px}
+.artb{width:100%;border-collapse:collapse;font-size:14px}
+.artb th,.artb td{padding:8px 6px;border-bottom:1px solid var(--line);text-align:left}
+.artb th{font-size:13px;color:var(--mute);font-weight:600}
+.artb .n{text-align:right;white-space:nowrap}
+.artb tfoot td{font-weight:800;border-bottom:0}

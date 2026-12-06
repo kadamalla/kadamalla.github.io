@@ -81,6 +81,7 @@
       <a href="#admin/products" data-av="products">Products &amp; prices</a>
       <a href="#admin/delivery" data-av="delivery">Delivery</a>
       <a href="#admin/drivers" data-av="drivers">Drivers</a>
+      <a href="#admin/report" data-av="report">Report</a>
     </nav>
     <a class="aback" href="#home">View shop <span aria-hidden="true">↗</span></a>
     <button class="aback" id="admOut" type="button" hidden>Log out</button>
@@ -462,9 +463,10 @@
         <div class="adprev evprev" id="evPrev" aria-label="How the event posters look"></div>
         <div id="evSlots"></div>
       </div>
-      <div class="box"><div class="ahead"><h2>Free delivery</h2></div>
+      <div class="box"><div class="ahead"><h2>Free delivery and minimum order</h2></div>
         <div class="fgrid">
           <label class="f">Free delivery for orders over (Rs)<input id="ahFree" type="number" inputmode="numeric" min="0" max="1000000" step="1" placeholder="e.g. 15000"><small>Type 0 to turn free delivery off.</small><span class="err">Enter a whole number from 0 to 1,000,000</span></label>
+          <label class="f">Minimum order (Rs)<input id="ahMin" type="number" inputmode="numeric" min="0" max="1000000" step="1" placeholder="e.g. 5000"><small>Customers can order when their pack total reaches this. Type 0 for no minimum.</small><span class="err">Enter a whole number from 0 to 1,000,000</span></label>
         </div></div>
       <div class="box msave">
         <p class="msg" id="ahMsg" role="status" style="margin:0 0 10px"></p>
@@ -492,6 +494,13 @@
         <p class="hint">Drivers save the exact spot at the customer's gate. When the same customer orders again to the same address, the driver sees that spot on the map.</p>
         <div class="dvlist" id="plList"></div></div>
     </div>
+  </section>
+
+  <section id="vAdmR" hidden>
+    <div class="phead"><h1>Report</h1><span id="arCount"></span></div>
+    <p class="rules">Sales, delivery fees and the cash each driver collected. Orders count on the day they were placed, driver cash on the day it was delivered. Cancelled orders are not counted.</p>
+    <div class="chips" id="arF" role="toolbar" aria-label="Time" style="margin-top:12px"></div>
+    <div class="acc" id="arBody" style="margin-top:4px"></div>
   </section>
 
   <section id="vDrv" hidden>

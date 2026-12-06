@@ -66,7 +66,7 @@ const drawEvs=()=>{for(let i=0;i<EVN;i++)drawEv(i);drawEvPrev()};
 
 const drawAH=()=>{
   if(!ahDirty){ahD=clone(site);ahMsg("")}
-  $("ahH").value=ahD.heroH||"";$("ahP").value=ahD.heroP||"";$("ahFree").value=ahD.freeOver;
+  $("ahH").value=ahD.heroH||"";$("ahP").value=ahD.heroP||"";$("ahFree").value=ahD.freeOver;$("ahMin").value=ahD.minOrder??5000;
   for(const k in PR){const a=ahPr(k);
     $(k+"Go").innerHTML=[["","Nothing (only show the "+PR[k].n+")"],["products","All products"],["offers","Offers"],...Object.entries(CATS).map(([c,[n]])=>["cat:"+c,"Category: "+n])]
       .map(([v,n])=>`<option value="${v}">${n}</option>`).join("");
@@ -88,6 +88,7 @@ $("vAdmH").addEventListener("input",e=>{
   if(id==="ahH")ahD.heroH=e.target.value;
   else if(id==="ahP")ahD.heroP=e.target.value;
   else if(id==="ahFree")ahD.freeOver=e.target.value;
+  else if(id==="ahMin")ahD.minOrder=e.target.value;
   else if(m){const k=m[1];ahPr(k)[PR_IN[m[2]]]=m[2]==="On"?e.target.checked:e.target.value;
     if(m[2]==="From"||m[2]==="To")$(k+"To").closest(".f").classList.remove("bad");
     if(m[2]==="On")$(k+"H").closest(".f").classList.remove("bad");drawPrPrev(k)}
@@ -138,10 +139,11 @@ $("ahUndo").addEventListener("click",()=>{ahDirty=false;drawAH();ahMsg("Changes 
 let ahBusy=false;
 $("ahSave").addEventListener("click",async()=>{
   if(ahBusy)return;
-  const h=$("ahH"),fr=$("ahFree"),fv=Number(fr.value);let bad=null;
+  const h=$("ahH"),fr=$("ahFree"),fv=Number(fr.value),mn=$("ahMin"),mv=Number(mn.value);let bad=null;
   const mark=(el,ok)=>{el.closest(".f").classList.toggle("bad",!ok);if(!ok&&!bad)bad=el};
   mark(h,!!h.value.trim());
   mark(fr,fr.value.trim()!==""&&Number.isInteger(fv)&&fv>=0&&fv<=1e6);
+  mark(mn,mn.value.trim()!==""&&Number.isInteger(mv)&&mv>=0&&mv<=1e6);
   const pr={};
   for(const k in PR){const a=ahPr(k);
     mark($(k+"H"),!a.on||!!a.img||!!(a.h||"").trim());
@@ -156,15 +158,15 @@ $("ahSave").addEventListener("click",async()=>{
     mark($(`ev${i}To`),!a.from||!a.to||a.to>=a.from);
     return {on:!!a.on,img:a.img||"",h:(a.h||"").trim(),go,link:go==="link"?link:"",from:a.from||"",to:a.to||""}});
   if(bad){ahMsg("Please fix the fields marked in red.");bad.type==="file"?bad.closest(".f").scrollIntoView({block:"center"}):bad.focus();return}
-  const next={heroH:ahD.heroH.trim(),heroP:ahD.heroP.trim(),heroImg:ahD.heroImg||"",freeOver:fv,ad:pr.ad,evs};
+  const next={heroH:ahD.heroH.trim(),heroP:ahD.heroP.trim(),heroImg:ahD.heroImg||"",freeOver:fv,minOrder:mv,ad:pr.ad,evs};
   if(LIVE){
     ahBusy=true;$("ahSave").disabled=true;ahMsg("Saving…");
     const j=await sapi("/admin/site",{site:next});ahBusy=false;$("ahSave").disabled=false;
-    if(j.ok){site=Object.assign({},SITE_DEF,j.site);ahD=clone(site);ahDirty=false;drawAH();drawSite();if(!$("vCo").hidden)drawCo();
+    if(j.ok){site=Object.assign({},SITE_DEF,j.site);ahD=clone(site);ahDirty=false;drawAH();drawSite();redraw();if(!$("vCo").hidden)drawCo();
       ahMsg("Saved. The shop home page is updated.",true);toast("Home page saved ✓");return}
     if(admFail(j))return;
     ahMsg(j.err);
-    const f=j.field||"",el={heroH:h,freeOver:fr,heroP:$("ahP"),heroImg:$("ahPic"),adH:$("adH"),adP:$("adP"),adTo:$("adTo"),adImg:$("adPic")}[f]
+    const f=j.field||"",el={heroH:h,freeOver:fr,minOrder:mn,heroP:$("ahP"),heroImg:$("ahPic"),adH:$("adH"),adP:$("adP"),adTo:$("adTo"),adImg:$("adPic")}[f]
       ||(/^ev[0-2](H|Link|To)$/.test(f)?$(f):/^ev[0-2]Img$/.test(f)?$(f.slice(0,3)+"Pic"):null);
     if(el){if(el.type==="file"){el.closest(".f")?.classList.add("bad");el.closest(".f")?.scrollIntoView({block:"center"})}else{el.closest(".f")?.classList.add("bad");el.focus()}}
     return;
@@ -172,6 +174,6 @@ $("ahSave").addEventListener("click",async()=>{
   try{localStorage.setItem("site",JSON.stringify(next))}
   catch(err){ahMsg("Not enough space to save the photos. Try smaller photos, or remove one.");return}
   site=next;ahD=clone(site);ahDirty=false;
-  drawSite();if(!$("vCo").hidden)drawCo();
+  drawSite();redraw();if(!$("vCo").hidden)drawCo();
   ahMsg("Saved. The shop home page is updated.",true);toast("Home page saved ✓");
 });

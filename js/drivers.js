@@ -140,7 +140,7 @@ const loadAdmD=()=>drvBusy||(drvBusy=(async()=>{
   if(j.ok){
     drivers=Array.isArray(j.drivers)?j.drivers:[];places=j.places&&typeof j.places==="object"?j.places:{};drvLoaded=true;
     if(!$("vAdmDr").hidden)drawADr();
-    if(!$("vAdmO").hidden&&!document.activeElement?.matches?.("#aoList select"))aoRedraw();
+    if(!$("vAdmO").hidden&&!document.activeElement?.matches?.("#aoList select")&&!aoTyping())aoRedraw();
   }
   else if(!admFail(j)&&!$("vAdmDr").hidden)$("drList").innerHTML=`<p class="hint">${esc(j.err)}</p>`;
 })());

@@ -5,8 +5,9 @@
    Customer and shop page:
      GET  /api/shop              products and settings      -> {ok, products, packs, site, areas, slots}
      GET  /api/pic/<key>?v=..    a photo (product, pack, home page)
-     POST /api/order             {items:[[id,qty]], area, addr, note, day, slot, name, pay, lat?, lng?, packs?:[{id, items:[[id,qty]]}]}
-                                 -> {ok, order}   (logged in only; prices come from the database)
+     POST /api/order             {items:[[id,qty]], area, addr, note, day, slot, name, pay, lat?, lng?, packs?:[{id, items:[[id,qty]]}], total?}
+                                 -> {ok, order}   (logged in only; prices come from the database.
+                                    total = what the customer saw; if prices changed meanwhile -> 409 + reload)
      GET  /api/orders/mine       -> {ok, orders}  (logged in only)
 
    Shop admin (only Google accounts in the ADMIN_EMAILS secret):
@@ -21,6 +22,11 @@
      GET  /api/admin/orders      -> {ok, orders}  (newest 300)
      POST /api/admin/order/status {no, from, status}  0 Placed, 1 Packing, 2 On the way,
                                                       3 Delivered, 4 Cancelled
+     POST /api/admin/order/items {no, from, items:[[id,qty]]}  change the items before delivery
+                                 (totals are worked out again) -> {ok, order}
+
+   An order's items: [id, name, size, qty, price, shop price (0 = no offer)].
+   sub = items total, disc = what the offers saved, fee = delivery, total = sub + fee.
 
    Photos are made small in the browser and kept in the database (table pics). */
 
@@ -28,7 +34,7 @@ import { checkGoogleToken } from "./google.js";
 import { now, key, fmt, json, fail, sha256, randomToken, googleId, readHexCookie } from "./util.js";
 import { CATS, SHAPES, PRODUCTS, PACKS, SITE, AREAS, SLOTS } from "./seed.js";
 
-// same numbers as the shop pages (js/data.js, js/home.js)
+// same numbers as the shop pages (js/data.js, js/home.js). MIN: the minimum order when the admin has not set one
 const MIN = 5000, MAXQ = 99, MAXP = 6, MAX_SLOTS = 6, MAX_AREAS = 30;
 const MAX_ITEMS = 60;                     // different products in one order
 const MAX_PACKS_IN = 10;                  // ready packs in one order
@@ -134,6 +140,9 @@ async function shopData(db) {
   return { ok: true, products: products.map(prodOut), packs, site: { ...SITE, ...site }, areas, slots };
 }
 
+// the minimum order (the admin sets it on the Home page tab; 0 = no minimum)
+const minOf = site => { const m = int(site && site.minOrder, 0, 1e6); return m === null ? MIN : m; };
+
 // ---------- Sri Lanka dates (UTC + 5:30) ----------
 const slDay = (ms, add) => new Date(ms + 5.5 * 3600000 + add * 86400000).toISOString().slice(0, 10);
 const okDays = lead => {
@@ -170,15 +179,19 @@ async function placeOrder(env, me, body) {
 
   const byId = new Map((await allProducts(db)).map(p => [p.id, p]));
   const items = [];
-  let sub = 0;
+  let sub = 0, disc = 0;
   for (const [id, q] of want) {
     const p = byId.get(id);
     if (!p) return fail("A product in your pack is no longer sold. Please check your pack.", 409, { reload: true });
     if (p.out) return fail(`Sorry, ${p.name} is out of stock. Please remove it from your pack.`, 409, { reload: true });
-    items.push([p.id, p.name, p.size, q, p.price]);
+    const old = p.old > p.price ? p.old : 0;
+    items.push([p.id, p.name, p.size, q, p.price, old]);
     sub += q * p.price;
+    if (old) disc += q * (old - p.price);
   }
-  if (sub < MIN) return fail(`The minimum order is Rs ${MIN.toLocaleString("en-US")}.`);
+  const site = await getKv(db, "site", SITE);
+  const min = minOf(site);
+  if (sub < min) return fail(`The minimum order is Rs ${min.toLocaleString("en-US")}.`, 409, { reload: true });
 
   // ready packs: [{id, items:[[productId, qty]]}] as they were added (items that were out of stock are left out).
   // The customer can add more of a pack's items, but not less.
@@ -199,7 +212,7 @@ async function placeOrder(env, me, body) {
     packs.push(...names);
   }
 
-  const [areas, slots, site] = await Promise.all([getAreas(db), getKv(db, "slots", SLOTS), getKv(db, "site", SITE)]);
+  const [areas, slots] = await Promise.all([getAreas(db), getKv(db, "slots", SLOTS)]);
   const area = areas.find(a => a.on && a.name === body.area);
   if (!area) return fail("Please choose your area again.", 400, { field: "area", reload: true });
   // the customer's location is optional (it helps the driver). When it is sent, it must be near the chosen area.
@@ -218,13 +231,16 @@ async function placeOrder(env, me, body) {
 
   const free = int(site.freeOver, 0, 1e6) || 0;
   const fee = free > 0 && sub >= free ? 0 : area.fee;
+  // the customer's page showed a total. If a price or the delivery fee changed after that, show the new total first.
+  if (body.total != null && body.total !== "" && Number(body.total) !== sub + fee)
+    return fail("Some prices changed. Please check the new total, then tap Place order again.", 409, { reload: true, field: "total" });
 
   const ms = Date.now();
   const recent = await db.prepare("SELECT COUNT(*) AS n FROM orders WHERE phone = ? AND created > ?").bind(me.key, ms - 86400000).first();
   if (recent.n >= ORDERS_PER_DAY) return fail("Too many orders today. Please call the shop.", 429);
 
   const o = {
-    no: "", date: ms, name, phone: fmt(me.key), items, sub, fee, total: sub + fee,
+    no: "", date: ms, name, phone: fmt(me.key), items, sub, disc, fee, total: sub + fee, areaFee: area.fee, freeOver: free,
     area: area.name, addr, pin, note, day: String(body.day), slot: slot.name + " " + slot.time,
     pay: PAY, ...(packs.length ? { packs } : {}), status: 0, hist: [[0, ms]]
   };
@@ -418,9 +434,12 @@ async function evPost(db, x, i, steps) {
 async function saveSite(env, b) {
   const db = env.DB, s = b.site || {}, steps = [];
   const heroH = clean(s.heroH, 120), heroP = clean(s.heroP || "", 300), freeOver = int(s.freeOver, 0, 1e6);
+  // a page from before the minimum order setting does not send it: keep the saved one
+  const minOrder = s.minOrder === undefined ? minOf(await getKv(db, "site", SITE)) : int(s.minOrder, 0, 1e6);
   if (!heroH) return fail("Enter the big title.", 400, { field: "heroH" });
   if (heroP === null) return fail("Please use a shorter text.", 400, { field: "heroP" });
   if (freeOver === null) return fail("Free delivery amount: 0 to 1,000,000.", 400, { field: "freeOver" });
+  if (minOrder === null) return fail("Minimum order: 0 to 1,000,000.", 400, { field: "minOrder" });
   const heroImg = await picField(db, "hero", s.heroImg, steps);
   if (heroImg === false) return fail("This photo could not be saved. Please try another photo.", 400, { field: "heroImg" });
   // the shop ad (under the big green box)
@@ -436,7 +455,7 @@ async function saveSite(env, b) {
     evs.push(e);
   }
   steps.push(db.prepare("DELETE FROM pics WHERE k = ?").bind("ev")); // the photo of the old single event post
-  const site = { heroH, heroP, heroImg, freeOver, ad, evs };
+  const site = { heroH, heroP, heroImg, freeOver, minOrder, ad, evs };
   steps.push(putKv(db, "site", site));
   await db.batch(steps);
   return json({ ok: true, site });
@@ -485,6 +504,59 @@ async function setStatus(env, b) {
   return json({ ok: true, order: o });
 }
 
+// the admin changes an order's items (a product is out, or the customer called).
+// Items already in the order keep the price of the day it was ordered; new items get today's price.
+// The delivery fee follows the same rule as when it was ordered (free over the free delivery amount).
+async function editItems(env, b) {
+  const db = env.DB, no = String(b.no || ""), from = int(b.from, 0, 4);
+  if (!/^KD\d{6}$/.test(no)) return fail("Not found.", 404);
+  if (!Array.isArray(b.items) || !b.items.length) return fail("Keep at least one item. To stop the order, tap Cancel order.");
+  const want = new Map();
+  for (const it of b.items) {
+    const id = Array.isArray(it) ? int(it[0], 1, 1e15) : null, q = Array.isArray(it) ? int(it[1], 1, MAXQ) : null;
+    if (id === null || q === null) return fail(`Please check the quantities (1 to ${MAXQ}).`);
+    want.set(id, Math.min(MAXQ, (want.get(id) || 0) + q));
+  }
+  if (want.size > MAX_ITEMS) return fail("Too many different products in one order.");
+  const row = await db.prepare("SELECT no, status, data FROM orders WHERE no = ?").bind(no).first();
+  const o = row && orderOut(row);
+  if (!o) return fail("This order was not found.", 404);
+  if (from !== null && from !== row.status) return fail("This order was changed on another phone. Showing the latest.", 409, { reload: true });
+  if (row.status >= 3) return fail("This order is already " + (row.status === 3 ? "delivered" : "cancelled") + ". Its items can not be changed now.", 409, { reload: true });
+  const was = new Map((o.items || []).map(it => [it[0], it]));
+  let prods = null;
+  const items = [];
+  let sub = 0, disc = 0;
+  for (const [id, q] of want) {
+    let it = was.get(id);
+    if (it) it = [it[0], it[1], it[2], q, it[4], it[5] || 0];
+    else {
+      if (!prods) prods = new Map((await allProducts(db)).map(p => [p.id, p]));
+      const p = prods.get(id);
+      if (!p) return fail("A product you added is no longer sold.", 409, { reload: true });
+      if (p.out) return fail(`${p.name} is out of stock.`, 400);
+      it = [p.id, p.name, p.size, q, p.price, p.old > p.price ? p.old : 0];
+    }
+    items.push(it);
+    sub += q * it[4];
+    if (it[5] > it[4]) disc += q * (it[5] - it[4]);
+  }
+  // older orders did not keep the area fee and the free delivery amount: use the area's fee and today's amount
+  let base = int(o.areaFee, 0, 1e5), free = int(o.freeOver, 0, 1e6);
+  if (base === null || free === null) {
+    const [areas, site] = await Promise.all([getAreas(db), getKv(db, "site", SITE)]);
+    if (free === null) free = int(site.freeOver, 0, 1e6) || 0;
+    if (base === null) base = o.fee || (areas.find(a => a.name === o.area) || {}).fee || 0;
+  }
+  const fee = free > 0 && sub >= free ? 0 : base;
+  if (o.was == null) o.was = o.total;          // the total when the customer ordered
+  o.ed = [...(Array.isArray(o.ed) ? o.ed : []), Date.now()].slice(-20);   // when the items were changed
+  Object.assign(o, { items, sub, disc, fee, total: sub + fee, areaFee: base, freeOver: free });
+  const r = await db.prepare("UPDATE orders SET status = ?, data = ? WHERE no = ? AND status = ? AND data = ?").bind(row.status, JSON.stringify(o), no, row.status, row.data).run();
+  if (!r.meta.changes) return fail("This order was changed on another phone. Showing the latest.", 409, { reload: true });
+  return json({ ok: true, order: o });
+}
+
 // ---------- routes ----------
 // GET requests. me() gives the logged-in customer or null.
 export async function shopGet(req, env, url, me) {
@@ -527,6 +599,7 @@ export async function shopPost(req, env, url, body, me) {
   if (p === "/api/admin/site") return saveSite(env, body);
   if (p === "/api/admin/delivery") return saveDelivery(env, body);
   if (p === "/api/admin/order/status") return setStatus(env, body);
+  if (p === "/api/admin/order/items") return editItems(env, body);
   return null;
 }
 

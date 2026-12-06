@@ -23,7 +23,7 @@ const drawAdm=()=>{
         <span class="line">${rs(p.price*q)}</span><button type="button" class="rm" data-mrm="${p.id}">Remove</button></div>`).join("")
         :`<p class="hint" style="margin:0">No products yet. Add at least one below.</p>`}</div>
       <div class="madd"><select data-msel aria-label="Choose a product to add to pack ${i+1}"><option value="">Choose a product…</option>${P.filter(p=>!pk.items.some(([id])=>id==p.id)).map(p=>`<option value="${p.id}">${p.name} (${p.size}) – ${rs(p.price)}</option>`).join("")}</select><button type="button" class="ghost" data-madd>Add</button></div>
-      ${its.length?`<p class="msg ${t>=MIN?"ok":"warn2"}" style="margin:10px 0 0">${t>=MIN?`${pN(pk)} items · ${rs(t)}. Customers can order this pack as it is.`:`Total is under ${rs(MIN)}. Customers will need to add ${rs(MIN-t)} more before they can order.`}</p>`:""}
+      ${its.length?`<p class="msg ${t>=minO()?"ok":"warn2"}" style="margin:10px 0 0">${t>=minO()?`${pN(pk)} items · ${rs(t)}. Customers can order this pack as it is.`:`Total is under ${rs(minO())}. Customers will need to add ${rs(minO()-t)} more before they can order.`}</p>`:""}
       <div class="acts"><button type="button" class="del" data-mdel>${mDel===i?"Tap again to delete":"Delete this pack"}</button></div>
     </div>`}).join("")||`<p class="hint" style="margin:0">No ready packs. The home page will not show this section.</p>`;
   const full=draft.length>=MAXP;$("mAdd").disabled=full;$("mAdd").textContent=full?"You have "+MAXP+" packs (the limit)":"+ Add new pack";
