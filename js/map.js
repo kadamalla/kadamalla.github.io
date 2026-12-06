@@ -1,6 +1,7 @@
 /* js/map.js
    Delivery areas on a map (OpenStreetMap, drawn with Leaflet).
-   Each area is a circle: centre (lat, lng) and size (km).
+   Each area: a town's centre (lat, lng) and how far around it we deliver (km).
+   The areas show as one light blue patch, with no lines around them.
    Home page: where we deliver. Checkout: the customer marks the house.
    Admin (js/admin-delivery.js): set each area's centre and size.
    If the map can't load, "Use my location" at checkout still works.
@@ -14,7 +15,7 @@ const kmBetween=(a,b)=>{
 };
 const hasSpot=a=>!!a&&Number.isFinite(a.lat)&&Number.isFinite(a.lng)&&Number.isFinite(+a.km);
 const inArea=(p,a)=>!!(a&&a.on&&hasSpot(a)&&kmBetween(p,a)<=+a.km);
-// the area (index) a point is in; the nearest centre wins where circles overlap; -1 = we don't deliver there
+// the area (index) a point is in; the nearest town wins where areas overlap; -1 = we don't deliver there
 const areaAt=p=>{let best=-1,bd=1e9;areas.forEach((a,i)=>{if(!inArea(p,a))return;const d=kmBetween(p,a);if(d<bd){bd=d;best=i}});return best};
 const onAreas=()=>areas.filter(a=>a.on&&hasSpot(a));
 
@@ -29,13 +30,26 @@ const lazyMap=(el,make,show)=>{
     const big=Math.abs(nw-w)>w*.25;w=nw;
     if(m){m.invalidateSize();if((gone||big)&&show)show(m);gone=false;return}
     m=L.map(el,{scrollWheelZoom:false,zoomSnap:.5});
+    // the areas are drawn solid inside see-through layers, so where they overlap they look like one patch
+    [["zone",.32],["zoneOff",.14]].forEach(([n,o])=>{const p=m.createPane(n);p.style.opacity=o;p.style.zIndex=399});
     L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,
       attribution:'&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>'}).addTo(m);
-    make(m);
+    m.on("zoomend",()=>tidy(m));
+    make(m);tidy(m);
   }).observe(el);
   return()=>m;
 };
-const circ=(a,o)=>L.circle([a.lat,a.lng],{radius:a.km*1000,color:"#1f6b3a",weight:2,fillColor:"#B6E36B",fillOpacity:.3,...o});
+// town names: when two would cover each other, hide the later one (zoom in to see it)
+const tidy=m=>requestAnimationFrame(()=>{
+  const seen=[];
+  m.getPane("tooltipPane").querySelectorAll(".mlbl").forEach(t=>{
+    t.style.visibility="";const r=t.getBoundingClientRect();
+    if(seen.some(o=>r.left<o.right+2&&r.right>o.left-2&&r.top<o.bottom+2&&r.bottom>o.top-2))t.style.visibility="hidden";
+    else seen.push(r);
+  });
+});
+const BLUE="#38a3f1";
+const circ=(a,o)=>L.circle([a.lat,a.lng],{radius:a.km*1000,pane:"zone",stroke:false,fillColor:BLUE,fillOpacity:1,interactive:false,...o});
 const label=(c,t)=>c.bindTooltip(esc(t),{permanent:true,direction:"center",className:"mlbl"});
 // zoom the map so all these circles show
 const fitTo=(m,list,max)=>{
@@ -52,8 +66,8 @@ const drawHomeMap=()=>{
   $("hmList").innerHTML=on.map(a=>`<li><b>${esc(a.name)}</b><span>${a.fee?rs(a.fee)+" delivery":"Free delivery"}</span></li>`).join("");
   $("hmSec").hidden=!on.length;
   const m=hmMap();if(!m)return;
-  hmLayer.clearLayers();on.forEach(a=>label(circ(a,{interactive:false}),a.name).addTo(hmLayer));
-  fitTo(m,on);
+  hmLayer.clearLayers();on.forEach(a=>label(circ(a),a.name).addTo(hmLayer));
+  fitTo(m,on);tidy(m);
 };
 
 // ---------- checkout: mark the house ----------
@@ -67,20 +81,20 @@ const pinMsg=(t,c)=>{const e=$("coPinMsg");e.textContent=t;e.className="pinmsg"+
 // is the pin OK for the chosen area?  "" = yes, otherwise the problem in words
 const pinProblem=()=>{
   if(!coPin)return"Mark your house on the map.";
-  const i=areaAt(coPin);
-  if(i<0)return"Sorry, we don't deliver here yet. We deliver only to "+onAreas().map(a=>a.name).join(", ")+".";
-  if($("cArea").value!==""&&+$("cArea").value!==i)return"Your pin is in "+areas[i].name+". Choose "+areas[i].name+" as your area, or move the pin.";
+  const i=areaAt(coPin),c=areas[$("cArea").value];
+  if(i<0)return"Sorry, we don't deliver here yet. We deliver only near "+onAreas().map(a=>a.name).join(", ")+".";
+  if(c&&!inArea(coPin,c))return"Your pin is far from "+c.name+". Choose "+areas[i].name+" as your area, or move the pin.";
   return"";
 };
 const drawPin=()=>{
   const p=pinProblem();
   const box=$("coPinBox");box.classList.toggle("bad",!!p&&(!!coPin||box.classList.contains("bad")));  // red after a wrong pin, or after Place order
   if(!coPin){pinMsg(HAS_MAP?"Tap the map where your house is, or use your location.":"Tap Use my location to mark your house.");return}
-  pinMsg(p||"✓ Your house is in "+areas[areaAt(coPin)].name+". We deliver here.",p?"bad":"ok");
+  pinMsg(p||"✓ We deliver here ("+(areas[$("cArea").value]||areas[areaAt(coPin)]).name+" area).",p?"bad":"ok");
 };
 const drawCoMap=fit=>{
   const m=coMap();if(!m)return;
-  coLayer.clearLayers();onAreas().forEach(a=>label(circ(a,{interactive:false,fillOpacity:.18}),a.name).addTo(coLayer));
+  coLayer.clearLayers();onAreas().forEach(a=>label(circ(a),a.name).addTo(coLayer));
   if(coPin){
     if(!coMk){coMk=L.marker(coPin,{draggable:true,keyboard:false,title:"Your house"}).addTo(m);coMk.on("dragend",()=>setPin(coMk.getLatLng()))}
     else coMk.setLatLng(coPin);
@@ -89,6 +103,7 @@ const drawCoMap=fit=>{
     if(coMk){coMk.remove();coMk=null}
     if(fit){const a=areas[$("cArea").value];a&&hasSpot(a)?fitTo(m,[a],16):fitTo(m,onAreas())}
   }
+  tidy(m);
 };
 // set or clear the pin (from a tap, a drag, the phone's location or a saved address)
 const setPin=(p,fit)=>{

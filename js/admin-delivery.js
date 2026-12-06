@@ -10,7 +10,7 @@ const dvRow=(x,i,k)=>`<div class="dvrow${k==="s"?" slot":""}${x.on?"":" off"}" d
   <label class="f${k==="a"?" dvn":""}">${k==="a"?"Area name":"Slot name"}<input data-k="name" value="${esc(x.name)}" maxlength="40" placeholder="${k==="a"?"e.g. Kandy town":"e.g. Night"}"><span class="err">Enter a name</span></label>
   ${k==="a"?`<label class="f">Delivery fee (Rs)<input data-k="fee" type="number" inputmode="numeric" min="0" max="100000" step="1" value="${esc(x.fee)}"><span class="err">0 to 100,000</span></label>
   <label class="f">Delivery time<select data-k="days">${[1,2,3].map(d=>`<option value="${d}"${+x.days===d?" selected":""}>${leadTxt(d)}</option>`).join("")}</select></label>
-  <label class="f">Size (km from centre)<input data-k="km" type="number" inputmode="decimal" min="0.3" max="20" step="0.1" value="${esc(x.km??"")}"><span class="err">0.3 to 20 km</span></label>
+  <label class="f">Deliver up to (km from town)<input data-k="km" type="number" inputmode="decimal" min="0.3" max="20" step="0.1" value="${esc(x.km??"")}"><span class="err">0.3 to 20 km</span></label>
   <div class="f dvpin${dvPick===i?" on":""}"><span>Place on map</span><button type="button" class="ghost" data-k="pick" data-dvpick aria-pressed="${dvPick===i}">${dvPick===i?"Now tap the map…":hasSpot(x)?"Move on map":"Set on map"}</button><small>${hasSpot(x)?"✓ Set":"Not set yet"}</small><span class="err">Set it on the map</span></div>`
   :`<label class="f">Time<input data-k="time" value="${esc(x.time)}" maxlength="30" placeholder="e.g. 8 – 10 pm"><span class="err">Enter the time</span></label>`}
   <div class="dve"><label class="stk"><input type="checkbox" role="switch" data-k="on"${x.on?" checked":""} aria-label="${k==="a"?"We deliver to this area":"Customers can choose this time"}"><span>${x.on?"On":"Off"}</span></label>${x.nw?`<button type="button" class="rm" data-dvrm>Remove</button>`:""}</div>
@@ -23,15 +23,15 @@ const drawDV=()=>{
   $("dvSAdd").disabled=dvS.length>=6;
   drawDvMap(false);
 };
-// the map: every area as a circle. "Set on map" on an area, then tap the map to put its centre there.
+// the map: every area as a light blue patch (areas that are Off are paler). "Set on map" on an area, then tap the map to put its centre there.
 let dvLayer=null;
 const dvMap=lazyMap($("dvMap"),m=>{
   dvLayer=L.layerGroup().addTo(m);
   m.on("click",e=>{
     if(dvPick===null||!dvA[dvPick]){$("dvMapT").textContent="First tap Set on map (or Move on map) on an area below, then tap here.";return}
-    const x=dvA[dvPick];x.lat=+e.latlng.lat.toFixed(6);x.lng=+e.latlng.lng.toFixed(6);if(!(+x.km>0))x.km=1.5;
+    const x=dvA[dvPick];x.lat=+e.latlng.lat.toFixed(6);x.lng=+e.latlng.lng.toFixed(6);if(!(+x.km>0))x.km=3;
     const i=dvPick;dvPick=null;dvChanged();drawDV();
-    $("dvMapT").textContent=(x.name||"The new area")+" is set. Change its size in km if needed.";
+    $("dvMapT").textContent=(x.name||"The new area")+" is set. Change how far (km) if needed.";
     $("vAdmD").querySelector(`.dvrow[data-t="a"][data-i="${i}"] [data-k="km"]`)?.focus({preventScroll:true});
   });
   drawDvMap(true);
@@ -41,9 +41,9 @@ const drawDvMap=fit=>{
   dvLayer.clearLayers();
   const ok=dvA.filter(x=>hasSpot(x)&&+x.km>0);
   dvA.forEach((x,i)=>{if(!hasSpot(x)||!(+x.km>0))return;
-    label(circ({...x,km:+x.km},{interactive:false,dashArray:x.on?null:"6 6",fillOpacity:x.on?.3:.08,color:dvPick===i?"#c0392b":"#1f6b3a"}),x.name||"New area").addTo(dvLayer)});
+    label(circ({...x,km:+x.km},dvPick===i?{pane:"overlayPane",fillColor:"#c0392b",fillOpacity:.25}:x.on?{}:{pane:"zoneOff",fillColor:"#7a8a99"}),x.name||"New area").addTo(dvLayer)});
   if(fit)fitTo(m,ok.map(x=>({...x,km:+x.km})));
-  m.getContainer().classList.toggle("picking",dvPick!==null);
+  m.getContainer().classList.toggle("picking",dvPick!==null);tidy(m);
 };
 const dvArr=r=>r.dataset.t==="a"?dvA:dvS;
 const dvChanged=()=>{dvDirty=true;dvSt("You have changes that are not saved yet.","warn2")};
@@ -58,7 +58,7 @@ $("vAdmD").addEventListener("click",e=>{
     $("dvMapT").textContent=dvPick===null?"":"Now tap the map where the centre of "+(dvA[i].name||"the new area")+" is.";
     if(dvPick!==null)$("dvMap").scrollIntoView({behavior:"smooth",block:"center"});return}
   const b=e.target.closest("[data-dvrm]");if(!b)return;dvPick=null;const r=b.closest(".dvrow"),t=r.dataset.t;dvArr(r).splice(+r.dataset.i,1);dvChanged();drawDV();$(t==="a"?"dvAAdd":"dvSAdd").focus()});
-$("dvAAdd").addEventListener("click",()=>{if(dvA.length>=30)return;dvA.push({name:"",fee:150,days:1,on:true,km:1.5,nw:true});dvPick=dvA.length-1;$("dvMapT").textContent="Enter the name, then tap the map where the centre of the new area is.";dvChanged();drawDV();$("dvA").lastElementChild.querySelector('[data-k="name"]').focus()});
+$("dvAAdd").addEventListener("click",()=>{if(dvA.length>=30)return;dvA.push({name:"",fee:150,days:1,on:true,km:3,nw:true});dvPick=dvA.length-1;$("dvMapT").textContent="Enter the name, then tap the map where the centre of the new area is.";dvChanged();drawDV();$("dvA").lastElementChild.querySelector('[data-k="name"]').focus()});
 $("dvSAdd").addEventListener("click",()=>{if(dvS.length>=6)return;dvS.push({name:"",time:"",on:true,nw:true});dvChanged();drawDV();$("dvS").lastElementChild.querySelector('[data-k="name"]').focus()});
 $("dvUndo").addEventListener("click",()=>{dvA=clone(areas);dvS=clone(slots);dvDirty=false;dvPick=null;$("dvMapT").textContent="";drawDV();drawDvMap(true);dvSt("Changes removed. Showing the saved areas and times.")});
 let dvBusy=false;

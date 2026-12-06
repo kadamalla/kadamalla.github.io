@@ -185,9 +185,9 @@ async function placeOrder(env, me, body) {
   const pin = inLanka(body.lat, body.lng);
   if (!pin) return fail("Please mark your house on the map.", 400, { field: "pin" });
   if (kmBetween(pin, area) > area.km) {
-    const other = areas.find(a => a.on && kmBetween(pin, a) <= a.km);
+    const other = areas.filter(a => a.on && kmBetween(pin, a) <= a.km).sort((x, y) => kmBetween(pin, x) - kmBetween(pin, y))[0];
     return other
-      ? fail(`Your pin is in ${other.name}. Please choose ${other.name} as your area.`, 400, { field: "area" })
+      ? fail(`Your pin is far from ${area.name}. Please choose ${other.name} as your area.`, 400, { field: "area" })
       : fail("Sorry, we don't deliver to this place yet.", 400, { field: "pin" });
   }
   const slot = slots.find(s => s.on && (s.name + " " + s.time === body.slot || s.name === body.slot));

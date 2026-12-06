@@ -73,8 +73,8 @@ const redraw=()=>{drawCart();if(!$("vPack").hidden)drawPack();else drawGrid()};
 const setQ=(id,q)=>{q=Math.max(0,Math.min(MAXQ,q|0));if(q>(cart[id]||0)&&isOut(id)){toast("Sorry, this item is out of stock.");redraw();return}if(q)cart[id]=q;else delete cart[id];redraw()};
 
 // checkout: delivery areas, fees and time slots (the admin can change them)
-// each area is a circle on the map: centre (lat, lng) and size (km). See js/map.js.
-const DEF_AREAS=[["Marandagahamula",7.229001,79.988591,2],["Palliyapitiya",7.247749,79.983988,1.5],["Dunagaha",7.231281,79.973632,1.5],["Hunumulla",7.244822,79.998166,1.5],["Divulapitiya",7.224779,80.019931,2]];
+// each area: a town's centre (lat, lng) and how far around it we deliver (km). See js/map.js.
+const DEF_AREAS=[["Marandagahamula",7.229001,79.988591,3],["Palliyapitiya",7.247749,79.983988,3],["Dunagaha",7.231281,79.973632,3],["Hunumulla",7.244822,79.998166,3],["Divulapitiya",7.224779,80.019931,3]];
 let areas=ldj("areas",null);
 // older saved areas have no map spot: use the new map areas
 if(!Array.isArray(areas)||!areas.length||!areas.every(a=>Number.isFinite(a.lat)&&Number.isFinite(a.km)))areas=DEF_AREAS.map(([name,lat,lng,km])=>({name,fee:150,days:1,on:true,lat,lng,km}));

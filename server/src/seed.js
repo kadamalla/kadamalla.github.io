@@ -36,7 +36,7 @@ export const PACKS = [{"id":1,"name":"Monthly family pack","desc":"Rice, dhal, s
 
 export const SITE = {"heroH":"Groceries delivered to your door.","heroP":"Spices, rice, sugar, noodles and more. You order, we deliver.","heroImg":"","freeOver":15000};
 
-// delivery areas: a circle on the map (centre lat/lng, size km) around Marandagahamula
-export const AREAS = [{"name":"Marandagahamula","fee":150,"days":1,"on":true,"lat":7.229001,"lng":79.988591,"km":2},{"name":"Palliyapitiya","fee":150,"days":1,"on":true,"lat":7.247749,"lng":79.983988,"km":1.5},{"name":"Dunagaha","fee":150,"days":1,"on":true,"lat":7.231281,"lng":79.973632,"km":1.5},{"name":"Hunumulla","fee":150,"days":1,"on":true,"lat":7.244822,"lng":79.998166,"km":1.5},{"name":"Divulapitiya","fee":150,"days":1,"on":true,"lat":7.224779,"lng":80.019931,"km":2}];
+// delivery areas: a town's centre (lat/lng) and how far around it we deliver (km), around Marandagahamula
+export const AREAS = [{"name":"Marandagahamula","fee":150,"days":1,"on":true,"lat":7.229001,"lng":79.988591,"km":3},{"name":"Palliyapitiya","fee":150,"days":1,"on":true,"lat":7.247749,"lng":79.983988,"km":3},{"name":"Dunagaha","fee":150,"days":1,"on":true,"lat":7.231281,"lng":79.973632,"km":3},{"name":"Hunumulla","fee":150,"days":1,"on":true,"lat":7.244822,"lng":79.998166,"km":3},{"name":"Divulapitiya","fee":150,"days":1,"on":true,"lat":7.224779,"lng":80.019931,"km":3}];
 
 export const SLOTS = [{"name":"Morning","time":"9 am – 12 noon","on":true},{"name":"Afternoon","time":"12 – 4 pm","on":true},{"name":"Evening","time":"4 – 8 pm","on":true}];
