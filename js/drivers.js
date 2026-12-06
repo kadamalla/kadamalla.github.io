@@ -44,8 +44,9 @@ const waOf=s=>{const d=digits(s);return"https://wa.me/"+(d.startsWith("0")?"94"+
 const aoDrv=o=>{
   const p=placeOf(o),d=drvOf(o);
   return`<div class="aodrv">
-    <div class="house${p?" ok":""}">${p
+    <div class="house${p?" ok":o.pin?" pin":""}">${p
       ?`<b>✓ Exact house location saved</b>${p.notes?`<span>${esc(p.notes)}</span>`:""}${p.alt?`<span>Other phone: ${esc(p.alt)}</span>`:""}<a href="${mapSee(p)}" target="_blank" rel="noopener">See on map ↗</a>`
+      :o.pin?`<b>📍 Customer shared their location</b><span>Shared when ordering. The driver's map goes there. The driver can save the exact house at the door.</span><a href="${mapSee(o.pin)}" target="_blank" rel="noopener">See on map ↗</a>`
       :`<b>No saved house location yet</b><span>The driver can save it at the door.</span>`}</div>
     ${o.status<3?`<div class="drvpick"><label class="f">Driver<select data-drvsel aria-label="Driver for ${o.no}"><option value="">${LIVE&&!drvLoaded?"Loading drivers…":drivers.length?"Choose a driver":"No drivers yet. Add them on the Drivers page."}</option>${drivers.map(x=>`<option value="${x.id}"${x.id===o.drv?" selected":""}>${esc(x.name)} (${drvJobs(x.id).length} now)</option>`).join("")}</select></label><button type="button" class="ghost" data-send>${d&&o.sent?"Send again":"Send to driver"}</button></div>`:""}
     ${d&&o.sent?`<p class="drvst">${o.status===3?"Delivered by":"Sent to"} <b>${esc(d.name)}</b> · ${esc(d.vehicle)}${o.status<3?` · ${o.seen?`<span class="seen">✓ Driver has seen it${typeof o.seen==="number"?" "+fmtT(o.seen):""}</span>`:"Not seen yet"}`:""}</p>`:""}

@@ -390,7 +390,9 @@ async function deleteAccount(req, env) {
     db.prepare("DELETE FROM google_links WHERE phone = ?").bind(me.key),
     db.prepare("DELETE FROM codes WHERE phone = ?").bind(me.key),
     db.prepare("DELETE FROM users WHERE phone = ?").bind(me.key),
-    forgetOrders(db, me.key)
+    forgetOrders(db, me.key),
+    // the house locations drivers saved for this customer (key: phone digits | address | area, see drivers.js)
+    db.prepare("DELETE FROM places WHERE k LIKE ?").bind(String(me.key).replace(/\D/g, "") + "|%")
   ]);
   return json({ ok: true }, 200, clearCookies());
 }

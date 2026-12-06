@@ -20,6 +20,8 @@
 --lime:#B6E36B;
 --onLime:#12301d;
 --pill:light-dark(#eef7df,#24331c);
+--sky:light-dark(#e6f3fd,#17283a);   /* the customer shared their location (not checked yet) */
+--skyt:light-dark(#165d94,#7cc0f5);
 --sand:light-dark(#f7efe0,#2a261d);
 --red:light-dark(#c0392b,#ff7a6b);
 --tur:#FFD23F;
@@ -413,6 +415,8 @@ a.ghost{display:inline-flex;align-items:center;justify-content:center}
 .house b{font-size:14px}
 .house.ok{background:var(--pill)}
 .house.ok>b{color:var(--green)}
+.house.pin{background:var(--sky)}
+.house.pin>b{color:var(--skyt)}
 .house a{color:var(--green);font-weight:700;text-decoration:underline;justify-self:start;min-height:32px;display:inline-flex;align-items:center}
 .drvpick{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:end}
 .drvpick .ghost{height:48px}
@@ -450,6 +454,7 @@ body.is-driver .toast{bottom:24px}
 .dchips{display:flex;flex-wrap:wrap;gap:6px}
 .dchips span{font-size:13px;font-weight:700;border-radius:999px;padding:3px 10px;background:var(--soft);color:var(--mute)}
 .dchips span.ok{background:var(--pill);color:var(--green)}
+.dchips span.pin{background:var(--sky);color:var(--skyt)}
 .dsub{margin:10px 0 0;font-size:18px}
 .dback{color:var(--green);font-weight:700;min-height:44px;display:inline-flex;align-items:center;justify-self:start}
 .dmap{margin-top:10px;border-radius:14px;overflow:hidden;border:1px solid var(--line);height:clamp(220px,42vh,360px);background:var(--soft)}

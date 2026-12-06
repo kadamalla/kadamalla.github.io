@@ -458,7 +458,7 @@ export async function shopPost(req, env, url, body, me) {
   return null;
 }
 
-// "Delete my account": the customer's orders lose the name, number and address
+// "Delete my account": the customer's orders lose the name, number, address and shared location
 export function forgetOrders(db, phone) {
-  return db.prepare("UPDATE orders SET phone = 'deleted', data = json_set(data, '$.name', 'Deleted', '$.phone', '', '$.addr', '', '$.note', '') WHERE phone = ?").bind(phone);
+  return db.prepare("UPDATE orders SET phone = 'deleted', data = json_remove(json_set(data, '$.name', 'Deleted', '$.phone', '', '$.addr', '', '$.note', ''), '$.pin') WHERE phone = ?").bind(phone);
 }

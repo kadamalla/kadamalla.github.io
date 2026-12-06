@@ -134,7 +134,7 @@ const gpsTxt=p=>`Got it: ${p.lat.toFixed(5)}, ${p.lng.toFixed(5)} (± ${p.acc} m
 const dCard=o=>{const p=placeOf(o);return`<a class="box dcard" href="#driver/${o.no}">
   <div class="ohead"><div><b>${o.no}${o.seen?"":` <em class="dtag">New</em>`}</b><small>${fmtDay(o.day)}, ${esc(o.slot)}</small></div><span class="ost s${o.status}">${ST[o.status]}</span></div>
   <p class="daddr"><b>${esc(o.name)}</b><br>${esc(o.addr)}, ${esc(o.area)}</p>
-  <div class="dchips"><span class="${p?"ok":""}">${p?"✓ House saved":"No saved location"}</span><span>${isCOD(o)&&o.status<3?"Collect "+rs(o.total):isCOD(o)?"Cash "+rs(o.total):"Paid online"}</span></div>
+  <div class="dchips"><span class="${p?"ok":o.pin?"pin":""}">${p?"✓ House saved":o.pin?"📍 Customer shared location":"No saved location"}</span><span>${isCOD(o)&&o.status<3?"Collect "+rs(o.total):isCOD(o)?"Cash "+rs(o.total):"Paid online"}</span></div>
 </a>`};
 
 const drawDrv=no=>{
@@ -177,7 +177,8 @@ const drawDrv=no=>{
     h=`<a class="dback" href="#driver">← My deliveries</a>${alert}
     <div class="box"><div class="ohead"><div><b>Order ${o.no}</b><small>${fmtDay(o.day)}, ${esc(o.slot)}</small></div><span class="ost s${o.status}">${ST[o.status]}</span></div>${steps(o)}</div>
     <div class="box"><h2>Where to go</h2>
-      <div class="house${p?" ok":""}">${p?`<b>✓ Exact house location saved</b><span>Saved ${fmtT(p.ts)}${p.by?" by "+esc(p.by):""}</span>${p.notes?`<span><b>How to find it:</b> ${esc(p.notes)}</span>`:""}`
+      <div class="house${p?" ok":o.pin?" pin":""}">${p?`<b>✓ Exact house location saved</b><span>Saved ${fmtT(p.ts)}${p.by?" by "+esc(p.by):""}</span>${p.notes?`<span><b>How to find it:</b> ${esc(p.notes)}</span>`:""}`
+        :o.pin?`<b>📍 The customer shared their location</b><span>They shared it when ordering, so the map goes there. It may be a little off. At the gate, check it is the right house, then save the house location below.</span>`
         :`<b>No saved location for this house yet</b><span>Use the address and call the customer. At the gate, save the location below.</span>`}</div>
       <div class="dmap"><iframe title="Map of the delivery place" loading="lazy" referrerpolicy="no-referrer" src="${mapEmbed(o,p)}"></iframe></div>
       <div class="dbtns"><a class="order" href="${mapGo(o,p)}" target="_blank" rel="noopener">Drive with Google Maps ↗</a><a class="ghost" href="${telOf(o.phone)}">Call customer</a></div>
