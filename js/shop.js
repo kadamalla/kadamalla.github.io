@@ -24,7 +24,7 @@ const szBtns=(p,G)=>`<div class="sizes" role="group" aria-label="Size of ${p.nam
 const cardHTML=(p,G)=>{
   const c=CATS[p.cat][1],off=offP(p),out=isOut(p.id);
   const tag=out?`<span class="tag oos">Out of stock</span>`:off?`<span class="tag off">${off}% OFF</span>`:pnew.some(x=>x.id===p.id)?`<span class="tag new">New</span>`:p.pop>=10?`<span class="tag best">Best seller</span>`:"";
-  return`<article class="card${out?" oos":""}"><div class="pic" data-add="${p.id}" style="${tint(c)}">${ppic(p)}</div>${tag}<h3><button class="pname" data-add="${p.id}">${p.name}</button></h3>${G&&G.length>1?szBtns(p,G):`<span class="size">${p.size}</span>`}${!out&&stkOf(p.id)!==null&&stkOf(p.id)<=10?`<span class="few">Only ${stkOf(p.id)} left</span>`:""}<div class="cfoot"><span class="price">${wasHTML(p)}${rs(p.price)}</span>${ctrl(p)}</div></article>`;
+  return`<article class="card${out?" oos":""}"><div class="pic" data-add="${p.id}" style="${tint(c)}">${ppic(p)}</div>${tag}<h3><button class="pname" data-add="${p.id}">${p.name}</button></h3>${G&&G.length>1?szBtns(p,G):`<span class="size">${p.size}</span>`}${!out&&stkOf(p.id)!==null&&stkOf(p.id)<=10?`<span class="few">Only ${stkOf(p.id)} left</span>`:""}${!out?walTag(p):""}<div class="cfoot"><span class="price">${wasHTML(p)}${rs(p.price)}</span>${ctrl(p)}</div></article>`;
 };
 const drawPop=()=>{$("popGrid").innerHTML=P.filter(p=>!isOut(p.id)).sort((a,b)=>b.pop-a.pop).slice(0,10).map(cardHTML).join("")};
 
@@ -137,13 +137,21 @@ $("days").innerHTML=DAYS.map((d,i)=>`<label class="opt"><input type="radio" name
 fillAreas();
 // delivery fee for the chosen area (free when the pack is over the free delivery amount)
 const fee=()=>{const a=areas[$("cArea").value];if($("cArea").value===""||!a)return null;return site.freeOver>0&&totals().t>=site.freeOver?0:a.fee};
+// wallet money (cents) to use for this bill: whole rupees, not more than the wallet or the bill (real shop)
+const coWal=bill=>LIVE&&$("coW").checked&&wBal>=100?Math.min(Math.floor(wBal/100)*100,Math.max(0,bill)*100):0;
 const drawCo=()=>{
   const{t}=totals();const items=Object.entries(cart).map(([id,q])=>({p:P.find(x=>x.id==id),q})).filter(x=>x.p);
   $("coItems").innerHTML=items.map(({p,q})=>`<div class="mi"><i style="${tint(CATS[p.cat][1])}">${ppic(p)}</i><span>${q} × ${p.name}</span><span>${rs(p.price*q)}</span></div>`).join("");
   // subtotal is at the normal price; the discount row shows what the offers save
   const sub=items.reduce((a,{p,q})=>a+(p.old||p.price)*q,0),disc=sub-t;
   const d=fee();$("coSub").textContent=rs(sub);$("coDiscR").hidden=!disc;$("coDisc").textContent="− "+rs(disc);
-  $("coDel").textContent=d==null?"Choose your area":d?rs(d):"Free";$("coTot").textContent=rs(t+(d||0));
+  $("coDel").textContent=d==null?"Choose your area":d?rs(d):"Free";
+  // the wallet: pay a part with it, and what this order gives back when it is delivered
+  const W=coWal(t+(d||0)),earn=shareOn?items.reduce((a,{p,q})=>a+(p.wal||0)*q,0):0;
+  $("coWR").hidden=!(LIVE&&wBal>=100);$("coWT").textContent="Use my wallet (you have "+rsC(wBal||0)+")";
+  $("coWuR").hidden=!W;$("coWu").textContent="− "+rsC(W);
+  $("coTot").textContent=rs(t+(d||0)-W/100);
+  $("coEarn").textContent=earn>0?"You get "+rsC(earn)+" back to your wallet when this order is delivered.":"";
   $("coFree").textContent=site.freeOver>0?(t<site.freeOver?"Add "+rs(site.freeOver-t)+" more for free delivery.":"You get free delivery on this order."):"";
   // some areas need more days: turn off days that are too soon
   const ar=d==null?null:areas[$("cArea").value],lead=ar?ar.days:1,dz=[...document.querySelectorAll("[name=day]")];

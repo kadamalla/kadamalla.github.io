@@ -220,7 +220,10 @@
         <div class="r"><span>Subtotal</span><span id="coSub"></span></div>
         <div class="r disc" id="coDiscR" hidden><span>Discount</span><span id="coDisc"></span></div>
         <div class="r"><span>Delivery fee</span><span id="coDel"></span></div>
+        <label class="chk wchk" id="coWR" hidden><input type="checkbox" id="coW"><span id="coWT">Use my wallet</span></label>
+        <div class="r disc" id="coWuR" hidden><span>Paid from wallet</span><span id="coWu"></span></div>
         <div class="r tot"><span>Total</span><span id="coTot"></span></div>
+        <p class="freen wnote" id="coEarn"></p>
         <p class="freen" id="coFree"></p>
         <p class="msg" id="coMsg" style="margin:0"></p>
         <button class="order" id="placeBtn" type="submit">Place order</button>
@@ -235,6 +238,7 @@
       <h1>Order received!</h1>
       <p style="margin:0;color:var(--mute)" id="dLead"></p>
       <div class="box mini" id="dInfo" style="max-height:none"></div>
+      <div class="box mini gain" id="dGain" hidden style="max-height:none"></div>
       <div class="btns" style="justify-content:center;flex-wrap:wrap;margin:0"><a class="cta" href="#orders" style="height:52px">Track my order</a><a class="ghost" href="#products">Keep shopping</a></div>
     </div>
   </section>
@@ -324,6 +328,11 @@
         <button type="button" class="lgout" id="pOut">Log out</button>
         <button type="button" class="lgdel" id="pDel">Delete my account</button>
       </form>
+      <div class="box" id="wBox" hidden>
+        <div class="ahead"><h2>My wallet</h2><span class="cnt" id="wBalT"></span></div>
+        <p class="hint">You get money back to your wallet when an order is delivered. At checkout, tick "Use my wallet" to pay with it.</p>
+        <div class="mini" id="wList" style="max-height:none" aria-live="polite"></div>
+      </div>
       <div class="box">
         <div class="ahead"><h2>My addresses</h2><span class="cnt" id="aCount"></span></div>
         <p class="hint">You can save up to 3 addresses. At checkout, just pick one.</p>
@@ -365,7 +374,20 @@
   <section id="vAdmP" hidden>
     <div class="phead"><h1>Products &amp; prices</h1><span id="apCount"></span></div>
     <p class="rules"><b>Change a price:</b> type the new price and press Enter. It saves at once, and Enter takes you to the next price. <b>Shop price:</b> the usual price in other shops. Customers see it crossed out, with how much less we are (for example "-17%"). Leave it empty to show no shop price. <b>Favorites:</b> tap the ☆ star on products whose price changes often. Then tap "Favorites" to see only those. <b>Stock:</b> turn the switch off when a product runs out. Customers then see "Out of stock". Or type how many you have in "Stock left": each order takes from it, a cancelled order puts it back, and at 0 customers see "Out of stock". Leave it empty if you don't count it. <b>Cost:</b> what the shop pays for one. Only you see it. The Report uses it to show your profit. <b>Photos:</b> use a square photo with a plain, light background. <b>Sizes:</b> each size (500 g, 1 kg, 5 kg…) has its own price and stock. Tap "+ Add size" on a product to add another size. Customers see one card with a button for each size. <b>Kind and brand:</b> customers tap a category (Rice), then a kind (Keeri samba), then pick a brand and size.</p>
-    <div class="apadd"><button class="addbtn" id="npOpen" type="button">+ Add new product</button><button class="addbtn alt" id="ceOpen" type="button">Categories and kinds</button></div>
+    <div class="apadd"><button class="addbtn" id="npOpen" type="button">+ Add new product</button><button class="addbtn alt" id="ceOpen" type="button">Categories and kinds</button><button class="addbtn alt" id="shOpen" type="button" hidden>Customer share</button></div>
+    <div class="box" id="shBox" hidden style="margin-top:12px">
+      <h2>Customer share</h2>
+      <p class="hint">The profit is the shop price minus the cost. A part of it comes off our price (the auto price), and a part goes to the customer's wallet when the order is delivered. It works on products that have a shop price and a cost. Customers never see the cost or these %.</p>
+      <label class="chk"><input type="checkbox" id="shOn">On</label>
+      <div class="fgrid two">
+        <label class="f">Price cut (% of the profit)<input id="shOff" type="number" inputmode="decimal" min="0" max="50" step="0.5"><span class="err">A number from 0 to 50</span></label>
+        <label class="f">Wallet (% of the profit)<input id="shWal" type="number" inputmode="decimal" min="0" max="50" step="0.5"><span class="err">A number from 0 to 50</span></label>
+      </div>
+      <p class="npoff" id="shEx" aria-live="polite"></p>
+      <p class="hint" style="margin:10px 0 0">When you save with On, our price of each product with a cost becomes its auto price. A price you type by hand is a special offer: it stays, and it gives no wallet money. Off keeps the prices as they are and stops new wallet money. Customers can still use what is in their wallet.</p>
+      <p class="msg" id="shMsg" role="alert"></p>
+      <div class="btns"><button class="ghost" type="button" id="shCancel">Cancel</button><button class="order" type="button" id="shSave">Save</button></div>
+    </div>
     <div class="box ce" id="ceBox" hidden style="margin-top:12px">
       <h2>Categories and kinds</h2>
       <p class="hint">Rice and Spices are categories. Keeri samba, Samba and Nadu are kinds of rice. Customers tap a category, then a kind. Use ↑ and ↓ to change the order.</p>

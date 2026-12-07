@@ -21,7 +21,7 @@ const sapi=async(path,body)=>{
 // one product from the server -> the shop's product list (null if its category is unknown)
 const liveProd=x=>{
   if(!x||!CATS[x.cat])return null;
-  const id=+x.id,np={id,name:x.name,size:x.size,cat:x.cat,type:x.type||"",brand:x.brand||"",price:+x.price,old:+x.old||0,old0:+x.old0||0,shape:x.shape,pop:+x.pop||0,desc:x.desc||""};
+  const id=+x.id,np={id,name:x.name,size:x.size,cat:x.cat,type:x.type||"",brand:x.brand||"",price:+x.price,old:+x.old||0,old0:+x.old0||0,shape:x.shape,pop:+x.pop||0,desc:x.desc||"",wal:+x.wal||0};
   let p=byId(id);if(p)Object.assign(p,np);else{p=np;P.push(p)}
   pout=pout.filter(i=>i!==id);if(x.off??x.out)pout.push(id);
   if(x.stock===null||x.stock===undefined)delete pstk[id];else pstk[id]=+x.stock;
@@ -50,6 +50,7 @@ const liveApply=j=>{
   if(Array.isArray(j.areas)&&j.areas.length)areas=j.areas;
   if(Array.isArray(j.slots)&&j.slots.length)slots=j.slots;
   sfull=Array.isArray(j.full)?j.full:[];
+  shareOn=!!(j.share&&j.share.on);
   if(cartDemo){cart={};cartDemo=false}   // no sample pack on the real shop
   for(const id in cart)if(!byId(id))delete cart[id];
   cartPk=cartPk.filter(k=>{const pk=packs.find(x=>x.id===k.id);return pk&&k.items.every(([id,q])=>pk.items.some(([a,b])=>a===id&&b===q))});
@@ -130,6 +131,24 @@ const loadMine=()=>mineBusy||(mineBusy=(async()=>{
   else if(!$("vOrd").hidden)toast(j.err);
 })());
 Auth.onChange(()=>{mineO=null});
+// the customer's wallet: balance (cents) and the last orders that added or used money
+let wHist=[],wBusy=null,wErr="";
+const loadWal=()=>wBusy||(wBusy=(async()=>{
+  const j=await sapi("/wallet");wBusy=null;
+  if(j.ok){wBal=Math.max(0,Math.round(+j.bal||0));wHist=Array.isArray(j.hist)?j.hist:[];wErr=""}
+  else wErr=j.err||"Could not load your wallet.";
+  if(!$("vCo").hidden)drawCo();if(!$("vAcc").hidden)drawWal();
+})());
+Auth.onChange(()=>{wBal=null;wHist=[];wErr=""});
+const drawWal=()=>{
+  const on=LIVE&&Auth.isIn()&&(shareOn||wBal>0||wHist.length>0);$("wBox").hidden=!on;if(!on)return;
+  $("wBalT").textContent=wBal==null?"":rsC(wBal);
+  if(wBal==null){$("wList").innerHTML=`<p class="hint">${wErr?esc(wErr):"Loading…"}</p>`;return}
+  const rows=wHist.filter(h=>h.st!==4).map(h=>{const at=`<span>Order ${esc(h.no)} <small>${fmtT(h.at)}</small></span>`;
+    return(h.wal>0?`<div class="${h.st===3?"wadd":"wwait"}">${at}<span>+ ${rsC(h.wal)}${h.st===3?"":" after delivery"}</span></div>`:"")+
+      (h.use>0?`<div>${at}<span>− ${rsC(h.use)} used</span></div>`:"")}).join("");
+  $("wList").innerHTML=rows||`<p class="hint">No wallet money yet. You get money back when an order is delivered.</p>`;
+};
 const loadAdmO=()=>admBusy||(admBusy=(async()=>{
   const j=await sapi("/admin/orders");admBusy=null;
   if(j.ok){

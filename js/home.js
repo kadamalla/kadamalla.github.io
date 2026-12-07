@@ -88,7 +88,7 @@ const openP=(id,k)=>{
   const brTo=g=>g.L.find(x=>x.size===p.size&&!isOut(x.id))||g.L.find(x=>x.id===gsel[g.k]&&!isOut(x.id))||g.d;
   $("dlgB").innerHTML=`<div class="dh"><div class="pic" style="${tint(c)}">${ppic(p)}</div>
     <div><span class="dcat">${p.type?esc(p.type):CATS[p.cat][0]}</span><h2 id="dlgT">${esc(p.name)}</h2>
-    <span class="price">${wasHTML(p,1)}${rs(p.price)}<small> each</small></span></div></div>
+    <span class="price">${wasHTML(p,1)}${rs(p.price)}<small> each</small></span>${walTag(p,1)}</div></div>
     ${B.length?`<div class="dopt" role="group" aria-label="Brand"><p class="opth">Brand <b>${esc(p.brand||p.name)}</b></p><div class="ochips">${B.map(g=>`<button type="button" class="och${g.L.every(x=>isOut(x.id))?" oos":""}" data-dbr="${brTo(g).id}" aria-pressed="${g.k===bk}">${esc(g.d.brand||g.d.name)}</button>`).join("")}</div></div>`:""}
     ${p.size||G.length>1?`<div class="dopt" role="group" aria-label="Size"><p class="opth">Size <b>${esc(p.size)}</b></p><div class="ochips">${G.map(x=>`<button type="button" class="och${isOut(x.id)?" oos":""}" data-dsz="${x.id}" aria-pressed="${x.id===p.id}">${esc(x.size)}${G.length>1?`<small>${rs(x.price)}</small>`:""}</button>`).join("")}</div></div>`:""}
     <p class="ddesc">${DESC[p.id]||esc(p.desc||"")}</p>

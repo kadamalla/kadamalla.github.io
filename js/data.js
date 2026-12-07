@@ -70,6 +70,14 @@ const MAXQ=99; // max quantity per item
 const minO=()=>{const m=site.minOrder,v=+m;return m!=null&&m!==""&&Number.isInteger(v)&&v>=0?v:5000};
 const $=id=>document.getElementById(id);
 const rs=n=>"Rs "+n.toLocaleString("en-LK");
+// wallet money is kept in cents (100 = Rs 1)
+const rsC=c=>"Rs "+(c/100).toLocaleString("en-LK",{minimumFractionDigits:c%100?2:0,maximumFractionDigits:2});
+// real shop: the customer share is on (products then carry p.wal = wallet cents for one)
+let shareOn=false;
+// the customer's wallet balance in cents (real shop; null = not loaded yet)
+let wBal=null;
+// "+Rs 1 to wallet" under a price: money back to the customer's wallet when the order is delivered (real shop)
+const walTag=(p,long)=>shareOn&&p.wal>0?`<span class="wtag">${long?rsC(p.wal)+" back to your wallet for each one":"+"+rsC(p.wal)+" to wallet"}</span>`:"";
 let cart={};try{cart=JSON.parse(localStorage.getItem("cart")||"{}")||{}}catch(e){cart={}}
 // ready packs in the cart: [{id, name, items:[[productId, qty]]}]. The customer can add more of these items, but not less.
 let cartPk=[];try{cartPk=JSON.parse(localStorage.getItem("cartPk")||"[]");if(!Array.isArray(cartPk))cartPk=[]}catch(e){cartPk=[]}

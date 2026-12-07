@@ -3,25 +3,30 @@
    orders, and the shop admin (owner) pages.
 
    Customer and shop page:
-     GET  /api/shop              products and settings      -> {ok, products, packs, site, areas, slots, cats}
+     GET  /api/shop              products and settings      -> {ok, products, packs, site, areas, slots, cats, share}
                                  cats: [{k, n, c, t}] key, name, colour, kinds (in this order)
+                                 share: {on}. product.wal: wallet cents for one (0 = none)
      GET  /api/pic/<key>?v=..    a photo (product, pack, home page)
-     POST /api/order             {items:[[id,qty]], area, addr, note, day, slot, name, pay, lat?, lng?, packs?:[{id, items:[[id,qty]]}], total?}
+     POST /api/order             {items:[[id,qty]], area, addr, note, day, slot, name, pay, lat?, lng?, packs?:[{id, items:[[id,qty]]}], total?, wuse?}
                                  -> {ok, order}   (logged in only; prices come from the database.
-                                    total = what the customer saw; if prices changed meanwhile -> 409 + reload)
+                                    total = what the customer saw; if prices changed meanwhile -> 409 + reload.
+                                    wuse = wallet cents to use: whole rupees, not more than the bill or the wallet)
      GET  /api/orders/mine       -> {ok, orders}  (logged in only)
+     GET  /api/wallet            -> {ok, bal, hist:[{no, st, at, wal, use}]}  (logged in only; cents, newest 30)
      POST /api/order/cancel      {no} -> {ok, order}  the customer cancels their own order while it is still Placed
 
    Shop admin (only Google accounts in the ADMIN_EMAILS secret):
      GET  /api/admin/me          -> {ok, admin: email|null, google}
      POST /api/admin/login       {credential} (Google) -> {ok, admin} + admin cookie
      POST /api/admin/logout
-     POST /api/admin/product     {id?, name, size, cat, type?, brand?, price, desc, out, fav, img?, stock?, cost?} -> {ok, product, cost}
+     POST /api/admin/product     {id?, name, size, cat, type?, brand?, price, desc, out, fav, img?, stock?, cost?, auto?} -> {ok, product, cost, auto}
                                  stock: how many are left (null = not counted), cost: what the shop paid (admin only)
                                  One product = one size. type: a kind of its category ("" = none), brand ("" = none)
+                                 auto: true = the price follows the shop price and cost again (see Customer share)
      POST /api/admin/cats        {cats:[{k?, n, c, t:[kinds]}], ren?:[[k, old kind, new kind]]} -> {ok, cats, products?}
                                  a new category has no k. A category or kind that still has products can not be removed.
-     GET  /api/admin/costs       -> {ok, costs: {id: cost}}
+     GET  /api/admin/costs       -> {ok, costs: {id: cost}, manual: [ids of prices typed by hand], share: {on, off, wal}}
+     POST /api/admin/share       {on, off, wal} -> {ok, share, n, products}   (n = prices changed)
      POST /api/admin/product/delete {id}
      POST /api/admin/packs       {packs}
      POST /api/admin/site        {site}
@@ -34,8 +39,16 @@
      POST /api/admin/order/items {no, from, items:[[id,qty]]}  change the items before delivery
                                  (totals are worked out again) -> {ok, order}
 
-   An order's items: [id, name, size, qty, price, shop price (0 = no offer)].
-   sub = items total, disc = what the offers saved, fee = delivery, total = sub + fee.
+   Customer share (kv "share" = {on, off, wal}: percents of the margin, only the admin sees them):
+   margin = shop price (old) - cost. The auto price = shop price - off% of the margin (whole rupees), and
+   wal% of the margin goes to the customer's wallet when the order is Delivered. A price typed by hand
+   (products.auto = 0) is a special offer: no wallet. Turning it on sets the auto prices; turning it off keeps
+   the prices and stops new wallet money (money already in a wallet can still be used).
+   The wallet is worked out from the orders: wal of Delivered orders - wuse of orders that are not Cancelled.
+
+   An order's items: [id, name, size, qty, price, shop price (0 = no offer), wallet cents for one].
+   sub = items total, disc = what the offers saved, fee = delivery, wal = wallet cents it adds when Delivered,
+   wuse = wallet cents it used, total = sub + fee - wuse / 100 (the cash to pay).
    Only the admin sees: ic = {id: cost of one} when ordered, stk = [[id, qty]] taken from the stock count.
    cby = "customer" when the customer cancelled it. cashIn = when the shop got the cash from the driver.
 
@@ -166,19 +179,40 @@ async function servePic(env, url) {
 // stock: how many are left (null = not counted). out: the admin set Out of stock, or none are left.
 // off: only what the admin set. The cost is never sent here (customers see this).
 const counted = p => p.stock !== null && p.stock !== undefined;
-const prodOut = p => ({
+// sh = the customer share settings: wal = wallet cents for one (the percents and the cost are not sent)
+const prodOut = (p, sh) => ({
   id: p.id, name: p.name, size: p.size, cat: p.cat, type: p.type || "", brand: p.brand || "", price: p.price,
   old: p.old > p.price ? p.old : 0, old0: p.old, shape: p.shape, pop: p.pop, desc: p.descr,
   out: !!p.out || (counted(p) && p.stock <= 0), off: !!p.out, stock: counted(p) ? p.stock : null,
-  fav: !!p.fav, isnew: !!p.isnew, img: picUrl("p-" + p.id, p.pic), changed: p.changed || 0
+  fav: !!p.fav, isnew: !!p.isnew, img: picUrl("p-" + p.id, p.pic), changed: p.changed || 0,
+  wal: sh ? walOf(p, sh) : 0
 });
 const allProducts = async db => (await db.prepare("SELECT * FROM products ORDER BY id").all()).results;
 
+// ---------- customer share and wallet ----------
+// off% of the margin comes off the price, wal% goes to the wallet (see the top of this file)
+const SHARE = { on: false, off: 4, wal: 1 };
+const pct = v => { const n = Number(v); return v !== "" && v !== null && v !== undefined && Number.isFinite(n) && n >= 0 && n <= 50 ? Math.round(n * 100) / 100 : null; };
+const getShare = async db => { const s = await getKv(db, "share", SHARE) || {}; return { on: !!s.on, off: pct(s.off) ?? SHARE.off, wal: pct(s.wal) ?? SHARE.wal }; };
+// the auto price (0 = none: no cost, or the cost is not below the shop price)
+const autoPrice = (p, sh) => p.cost > 0 && p.old > p.cost ? Math.max(1, p.old - Math.round((p.old - p.cost) * sh.off / 100)) : 0;
+// wallet cents for one (only when it is on, and the price is the auto price)
+const walOf = (p, sh) => { const a = autoPrice(p, sh); return sh.on && p.auto !== 0 && a && p.price === a ? Math.round((p.old - p.cost) * sh.wal) : 0; };
+// one customer's wallet in cents (bind the customer key)
+const BAL = "SELECT TOTAL(CASE WHEN status = 3 THEN json_extract(data, '$.wal') END) - TOTAL(CASE WHEN status != 4 THEN json_extract(data, '$.wuse') END) FROM orders WHERE phone = ?";
+const walBal = async (db, k) => Math.round((await db.prepare(`SELECT (${BAL}) AS b`).bind(k).first()).b || 0);
+const rsC = c => "Rs " + (c / 100).toLocaleString("en-US", { minimumFractionDigits: c % 100 ? 2 : 0, maximumFractionDigits: 2 });
+// what an order does to the wallet at a status (cents)
+const walPart = (o, s) => (s === 3 ? +o.wal || 0 : 0) - (s !== 4 ? +o.wuse || 0 : 0);
+
 async function shopData(db) {
-  const [products, packs, site, areas, slots, cats] = await Promise.all([
-    allProducts(db), getKv(db, "packs", []), getKv(db, "site", SITE), getAreas(db), getKv(db, "slots", SLOTS), getCats(db)
+  const [products, packs, site, areas, slots, cats, sh] = await Promise.all([
+    allProducts(db), getKv(db, "packs", []), getKv(db, "site", SITE), getAreas(db), getKv(db, "slots", SLOTS), getCats(db), getShare(db)
   ]);
-  return { ok: true, products: products.map(prodOut), packs, site: { ...SITE, ...site }, areas, slots, cats, full: await fullSlots(db, slots) };
+  return {
+    ok: true, products: products.map(p => prodOut(p, sh)), packs, site: { ...SITE, ...site }, areas, slots, cats,
+    full: await fullSlots(db, slots), share: { on: sh.on }
+  };
 }
 
 // ---------- time slot limits ----------
@@ -201,15 +235,21 @@ async function fullSlots(db, slots) {
 // ---------- stock ----------
 // Saves the order (only if nobody changed it meanwhile) and moves the stock in the same step:
 // moves = [[id, n]], n > 0 puts n back, n < 0 takes n. If the order was not saved, the stock does not move.
-// -> "ok", "changed" (someone changed the order) or "stock" (not enough left)
-async function saveOrder(db, row, o, moves) {
-  const data = JSON.stringify(o);
-  const steps = [db.prepare("UPDATE orders SET status = ?, data = ? WHERE no = ? AND status = ? AND data = ?").bind(o.status, data, row.no, row.status, row.data)];
+// need = {k, n}: the customer's wallet must have n cents first (n > 0), or it is not saved.
+// -> "ok", "changed" (someone changed the order), "stock" (not enough left) or "wallet" (not enough in the wallet)
+async function saveOrder(db, row, o, moves, need) {
+  const data = JSON.stringify(o), guard = need && need.n > 0;
+  const steps = [guard
+    ? db.prepare(`UPDATE orders SET status = ?, data = ? WHERE no = ? AND status = ? AND data = ? AND (${BAL}) >= ?`).bind(o.status, data, row.no, row.status, row.data, need.k, need.n)
+    : db.prepare("UPDATE orders SET status = ?, data = ? WHERE no = ? AND status = ? AND data = ?").bind(o.status, data, row.no, row.status, row.data)];
   for (const [id, n] of moves) if (n) steps.push(db.prepare(
     "UPDATE products SET stock = stock + ? WHERE id = ? AND stock IS NOT NULL AND EXISTS (SELECT 1 FROM orders WHERE no = ? AND data = ?)"
   ).bind(n, id, row.no, data));
-  try { const r = await db.batch(steps); return r[0].meta.changes ? "ok" : "changed"; }
+  let r;
+  try { r = await db.batch(steps); }
   catch (e) { if (isStockErr(e)) return "stock"; throw e; }
+  if (r[0].meta.changes) return "ok";
+  return guard && await walBal(db, need.k) < need.n ? "wallet" : "changed";
 }
 const isStockErr = e => /CHECK constraint/i.test(String(e && e.message));
 // what an order took from the stock: Map id -> qty
@@ -243,6 +283,9 @@ async function placeOrder(env, me, body) {
   if (!addr || addr.length < 5) return fail("Enter your full address.", 400, { field: "addr" });
   if (note === null) return fail("Please use a shorter note (300 letters).", 400, { field: "note" });
   if (body.pay !== PAY) return fail("Only cash on delivery is ready now.", 400, { field: "pay" });
+  // wallet cents to use (whole rupees)
+  const wuse = body.wuse == null || body.wuse === "" ? 0 : int(body.wuse, 0, 1e9);
+  if (wuse === null || wuse % 100) return fail("Please check the wallet amount.", 400, { field: "wallet", reload: true });
 
   // items: [[id, qty], ...] (the same product twice is added together)
   if (!Array.isArray(body.items) || !body.items.length) return fail("Your pack is empty.");
@@ -254,17 +297,19 @@ async function placeOrder(env, me, body) {
   }
   if (want.size > MAX_ITEMS) return fail("Too many different products in one order.");
 
-  const byId = new Map((await allProducts(db)).map(p => [p.id, p]));
+  const [all, sh] = await Promise.all([allProducts(db), getShare(db)]);
+  const byId = new Map(all.map(p => [p.id, p]));
   const items = [];
-  let sub = 0, disc = 0;
+  let sub = 0, disc = 0, wal = 0;
   for (const [id, q] of want) {
     const p = byId.get(id);
     if (!p) return fail("A product in your pack is no longer sold. Please check your pack.", 409, { reload: true });
     if (p.out || (counted(p) && p.stock <= 0)) return fail(`Sorry, ${p.name} is out of stock. Please remove it from your pack.`, 409, { reload: true });
     if (counted(p) && q > p.stock) return fail(`Sorry, only ${p.stock} left of ${p.name}. Please change the quantity.`, 409, { reload: true });
     const old = p.old > p.price ? p.old : 0;
-    items.push([p.id, p.name, p.size, q, p.price, old]);
-    sub += q * p.price;
+    const w = walOf(p, sh);
+    items.push([p.id, p.name, p.size, q, p.price, old, w]);
+    sub += q * p.price; wal += q * w;
     if (old) disc += q * (old - p.price);
   }
   const site = await getKv(db, "site", SITE);
@@ -313,15 +358,19 @@ async function placeOrder(env, me, body) {
   const free = int(site.freeOver, 0, 1e6) || 0;
   const fee = free > 0 && sub >= free ? 0 : area.fee;
   // the customer's page showed a total. If a price or the delivery fee changed after that, show the new total first.
-  if (body.total != null && body.total !== "" && Number(body.total) !== sub + fee)
-    return fail("Some prices changed. Please check the new total, then tap Place order again.", 409, { reload: true, field: "total" });
+  const CHANGED = "Some prices changed. Please check the new total, then tap Place order again.";
+  const WAL = "Your wallet changed. Please check the new total, then tap Place order again.";
+  if (wuse > (sub + fee) * 100) return fail(CHANGED, 409, { reload: true, field: "total" });
+  if (wuse && wuse > await walBal(db, me.key)) return fail(WAL, 409, { reload: true, field: "wallet" });
+  const total = sub + fee - wuse / 100;
+  if (body.total != null && body.total !== "" && Number(body.total) !== total) return fail(CHANGED, 409, { reload: true, field: "total" });
 
   const ms = Date.now();
   const recent = await db.prepare("SELECT COUNT(*) AS n FROM orders WHERE phone = ? AND created > ?").bind(me.key, ms - 86400000).first();
   if (recent.n >= ORDERS_PER_DAY) return fail("Too many orders today. Please call the shop.", 429);
 
   const o = {
-    no: "", date: ms, name, phone: fmt(me.key), items, sub, disc, fee, total: sub + fee, areaFee: area.fee, freeOver: free,
+    no: "", date: ms, name, phone: fmt(me.key), items, sub, disc, fee, wal, wuse, total, areaFee: area.fee, freeOver: free,
     area: area.name, addr, pin, note, day: String(body.day), slot: slot.name + " " + slot.time,
     pay: PAY, ...(packs.length ? { packs } : {}), status: 0, hist: [[0, ms]]
   };
@@ -333,14 +382,16 @@ async function placeOrder(env, me, body) {
     if (counted(p)) stk.push([p.id, it[3]]);
   }
   o.ic = ic; o.stk = stk;
-  // one step: the order (only while the time slot has room) and the stock. A number already used -> try another.
+  // one step: the order (only while the time slot has room and the wallet has the money) and the stock.
+  // A number already used -> try another.
+  const conds = [], args = [];
+  if (max) { conds.push(`(${SLOT_N}) < ?`); args.push(ms - SLOT_WIN, o.day, o.slot, max); }
+  if (wuse) { conds.push(`(${BAL}) >= ?`); args.push(me.key, wuse); }
+  const ins = "INSERT OR IGNORE INTO orders (no, phone, created, status, data) SELECT ?, ?, ?, 0, ?" + (conds.length ? " WHERE " + conds.join(" AND ") : "");
   for (let i = 0; i < 8; i++) {
     o.no = newOrderNo();
     const data = JSON.stringify(o);
-    const steps = [max
-      ? db.prepare(`INSERT OR IGNORE INTO orders (no, phone, created, status, data) SELECT ?, ?, ?, 0, ? WHERE (${SLOT_N}) < ?`)
-        .bind(o.no, me.key, ms, data, ms - SLOT_WIN, o.day, o.slot, max)
-      : db.prepare("INSERT OR IGNORE INTO orders (no, phone, created, status, data) VALUES (?, ?, ?, 0, ?)").bind(o.no, me.key, ms, data)];
+    const steps = [db.prepare(ins).bind(o.no, me.key, ms, data, ...args)];
     for (const [id, q] of stk) steps.push(db.prepare(
       "UPDATE products SET stock = stock - ? WHERE id = ? AND stock IS NOT NULL AND EXISTS (SELECT 1 FROM orders WHERE no = ? AND data = ?)"
     ).bind(q, id, o.no, data));
@@ -351,6 +402,7 @@ async function placeOrder(env, me, body) {
       throw e;
     }
     if (r[0].meta.changes) return json({ ok: true, order: pubOrder(o) });
+    if (wuse && await walBal(db, me.key) < wuse) return fail(WAL, 409, { reload: true, field: "wallet" });
     if (max && await slotN() >= max) return fail(FULL, 409, { field: "slot", reload: true });
   }
   return fail("Something went wrong. Please try again.", 500);
@@ -393,7 +445,7 @@ async function adminLogout(req, env) {
 async function saveProduct(env, b) {
   const db = env.DB, isNew = b.id === undefined || b.id === null;
   let p;
-  if (isNew) p = { name: "", size: "", cat: "", type: "", brand: "", price: 0, old: 0, shape: "", pop: 5, descr: "", out: 0, fav: 0, isnew: 1, pic: 0, changed: 0, stock: null, cost: 0 };
+  if (isNew) p = { name: "", size: "", cat: "", type: "", brand: "", price: 0, old: 0, shape: "", pop: 5, descr: "", out: 0, fav: 0, isnew: 1, pic: 0, changed: 0, stock: null, cost: 0, auto: 1 };
   else {
     const id = int(b.id, 1, 1e15);
     p = id && await db.prepare("SELECT * FROM products WHERE id = ?").bind(id).first();
@@ -413,6 +465,7 @@ async function saveProduct(env, b) {
     p.type = k || "";
   } else if (p.type && !kinds.includes(p.type)) p.type = "";
   if ("brand" in b) { const v = clean(b.brand, 40); if (v === null) return bad("brand"); p.brand = v; }
+  const price0 = p.price;
   if (isNew || "price" in b) {
     const v = int(b.price, 1, 1e6); if (v === null) return bad("price");
     if (v !== p.price) { p.price = v; p.changed = Date.now(); }
@@ -429,6 +482,12 @@ async function saveProduct(env, b) {
     else { const v = int(b.stock, 0, 1e6); if (v === null) return bad("stock"); p.stock = v; }
   }
   if ("cost" in b) { const v = int(b.cost, 0, 1e6); if (v === null) return bad("cost"); p.cost = v; }
+  // customer share: a price typed by hand that is not the auto price = a special offer (no wallet).
+  // auto: true = follow the auto price again. A new product always starts on the auto price.
+  const sh = await getShare(db);
+  if ("auto" in b) p.auto = b.auto ? 1 : 0;
+  else if (sh.on && !isNew && "price" in b && p.price !== price0) { const a = autoPrice(p, sh); if (a) p.auto = p.price === a ? 1 : 0; }
+  if (sh.on && p.auto !== 0) { const a = autoPrice(p, sh); if (a && p.price !== a) { p.price = a; p.changed = Date.now(); } }
   if (isNew) {
     p.shape = SHAPES.includes(b.shape) ? b.shape : SH[p.cat] || "bag";
     p.changed = 0;
@@ -453,15 +512,37 @@ async function saveProduct(env, b) {
   if (pic === "") { p.pic = 0; steps.push(env.DB.prepare("DELETE FROM pics WHERE k = ?").bind("p-" + p.id)); }
   else if (pic) { p.pic = Date.now(); steps.push(putPic(db, "p-" + p.id, pic, p.pic)); }
   steps.push(db.prepare(
-    "UPDATE products SET name = ?, size = ?, cat = ?, type = ?, brand = ?, price = ?, old = ?, shape = ?, descr = ?, out = ?, fav = ?, pic = ?, changed = ?, cost = ? WHERE id = ?"
-  ).bind(p.name, p.size, p.cat, p.type || "", p.brand || "", p.price, p.old, p.shape, p.descr, p.out, p.fav, p.pic, p.changed, p.cost || 0, p.id));
+    "UPDATE products SET name = ?, size = ?, cat = ?, type = ?, brand = ?, price = ?, old = ?, shape = ?, descr = ?, out = ?, fav = ?, pic = ?, changed = ?, cost = ?, auto = ? WHERE id = ?"
+  ).bind(p.name, p.size, p.cat, p.type || "", p.brand || "", p.price, p.old, p.shape, p.descr, p.out, p.fav, p.pic, p.changed, p.cost || 0, p.auto === 0 ? 0 : 1, p.id));
   if (setStock) steps.push(db.prepare("UPDATE products SET stock = ? WHERE id = ?").bind(p.stock, p.id));
   await db.batch(steps);
   if (!setStock && !isNew) {   // the newest count (an order may have taken some meanwhile)
     const r = await db.prepare("SELECT stock FROM products WHERE id = ?").bind(p.id).first();
     if (r) p.stock = r.stock;
   }
-  return json({ ok: true, product: prodOut(p), cost: p.cost || 0 });
+  return json({ ok: true, product: prodOut(p, sh), cost: p.cost || 0, auto: p.auto !== 0 });
+}
+
+// the customer share settings. Turning it on sets the auto prices (prices typed by hand stay).
+// One statement for all products: the free plan allows about 50 queries in one request.
+async function saveShare(env, b) {
+  const db = env.DB, off = pct(b.off), wal = pct(b.wal);
+  if (off === null) return fail("Price cut: 0 to 50.", 400, { field: "off" });
+  if (wal === null) return fail("Wallet: 0 to 50.", 400, { field: "wal" });
+  const share = { on: !!b.on, off, wal }, all = await allProducts(db), fix = {};
+  if (share.on) for (const p of all) {
+    const a = p.auto !== 0 ? autoPrice(p, share) : 0;
+    if (a && a !== p.price) fix[p.id] = [a, p.price, p.old, p.cost];
+  }
+  const steps = [putKv(db, "share", share)];
+  // only a product nobody changed meanwhile (same price, shop price and cost)
+  if (Object.keys(fix).length) steps.push(db.prepare(
+    "UPDATE products SET price = (SELECT json_extract(j.value, '$[0]') FROM json_each(?1) j WHERE j.key = CAST(products.id AS TEXT)), changed = ?2 " +
+    "WHERE auto = 1 AND EXISTS (SELECT 1 FROM json_each(?1) j WHERE j.key = CAST(products.id AS TEXT) AND json_extract(j.value, '$[1]') = products.price " +
+    "AND json_extract(j.value, '$[2]') = products.old AND json_extract(j.value, '$[3]') = products.cost)"
+  ).bind(JSON.stringify(fix), Date.now()));
+  const r = await db.batch(steps), n = r[1] ? r[1].meta.changes || 0 : 0;
+  return json({ ok: true, share, n, products: (n ? await allProducts(db) : all).map(p => prodOut(p, share)) });
 }
 
 // the categories and their kinds (the "Categories" admin tab). ren: kinds that were renamed, so their products follow.
@@ -514,7 +595,9 @@ async function saveCats(env, b) {
   const steps = ren.map(([k, from, to]) => db.prepare("UPDATE products SET type = ? WHERE cat = ? AND type = ?").bind(to, k, from));
   steps.push(putKv(db, "cats", out));
   await db.batch(steps);
-  return json({ ok: true, cats: out, products: ren.length ? (await allProducts(db)).map(prodOut) : undefined });
+  let products;
+  if (ren.length) { const sh = await getShare(db); products = (await allProducts(db)).map(p => prodOut(p, sh)); }
+  return json({ ok: true, cats: out, products });
 }
 
 async function deleteProduct(env, b) {
@@ -671,7 +754,7 @@ async function saveDelivery(env, b) {
 async function setStatus(env, b) {
   const db = env.DB, no = String(b.no || ""), to = int(b.status, 0, 4), from = int(b.from, 0, 4);
   if (!/^KD\d{6}$/.test(no) || to === null) return fail("Not found.", 404);
-  const row = await db.prepare("SELECT no, status, data FROM orders WHERE no = ?").bind(no).first();
+  const row = await db.prepare("SELECT no, status, data, phone FROM orders WHERE no = ?").bind(no).first();
   const o = row && orderOut(row);
   if (!o) return fail("This order was not found.", 404);
   if (from !== null && from !== row.status) return fail("This order was changed on another phone. Showing the latest.", 409, { reload: true });
@@ -701,8 +784,13 @@ async function setStatus(env, b) {
   else if (to > row.status) for (let s = row.status + 1; s <= to; s++) o.hist.push([s, ms]);
   else o.hist = o.hist.filter(([x]) => x <= to);
   o.status = to;
-  const r = await saveOrder(db, row, o, moves);
+  // the wallet: what this change takes from the customer's wallet (it must be there)
+  const need = row.phone !== "deleted" ? walPart(o, row.status) - walPart(o, to) : 0;
+  const r = await saveOrder(db, row, o, moves, { k: row.phone, n: need });
   if (r === "stock") return fail("Not enough stock to bring this order back. Add stock first.", 409, { reload: true });
+  if (r === "wallet") return fail(row.status === 3
+    ? `The customer already used the ${rsC(need)} this order added to their wallet, so it can not be moved back from Delivered.`
+    : `This order needs ${rsC(need)} from the customer's wallet, and the wallet does not have it now. Make a new order instead.`, 409);
   if (r !== "ok") return fail("This order was changed on another phone. Showing the latest.", 409, { reload: true });
   return json({ ok: true, order: o });
 }
@@ -727,22 +815,22 @@ async function editItems(env, b) {
   if (from !== null && from !== row.status) return fail("This order was changed on another phone. Showing the latest.", 409, { reload: true });
   if (row.status >= 3) return fail("This order is already " + (row.status === 3 ? "delivered" : "cancelled") + ". Its items can not be changed now.", 409, { reload: true });
   const was = new Map((o.items || []).map(it => [it[0], it]));
-  let prods = null;
+  let prods = null, sh = null;
   const items = [];
-  let sub = 0, disc = 0;
+  let sub = 0, disc = 0, wal = 0;
   for (const [id, q] of want) {
     let it = was.get(id);
-    if (it) it = [it[0], it[1], it[2], q, it[4], it[5] || 0];
+    if (it) it = [it[0], it[1], it[2], q, it[4], it[5] || 0, it[6] || 0];
     else {
-      if (!prods) prods = new Map((await allProducts(db)).map(p => [p.id, p]));
+      if (!prods) { const [all, s] = await Promise.all([allProducts(db), getShare(db)]); prods = new Map(all.map(p => [p.id, p])); sh = s; }
       const p = prods.get(id);
       if (!p) return fail("A product you added is no longer sold.", 409, { reload: true });
       if (p.out) return fail(`${p.name} is out of stock.`, 400);
-      it = [p.id, p.name, p.size, q, p.price, p.old > p.price ? p.old : 0];
+      it = [p.id, p.name, p.size, q, p.price, p.old > p.price ? p.old : 0, walOf(p, sh)];
       if (p.cost > 0) { if (!o.ic || typeof o.ic !== "object") o.ic = {}; o.ic[p.id] = p.cost; }
     }
     items.push(it);
-    sub += q * it[4];
+    sub += q * it[4]; wal += q * (it[6] || 0);
     if (it[5] > it[4]) disc += q * (it[5] - it[4]);
   }
   // older orders did not keep the area fee and the free delivery amount: use the area's fee and today's amount
@@ -753,6 +841,8 @@ async function editItems(env, b) {
     if (base === null) base = o.fee || (areas.find(a => a.name === o.area) || {}).fee || 0;
   }
   const fee = free > 0 && sub >= free ? 0 : base;
+  // wallet money used: not more than the new bill (the rest goes back to the wallet)
+  const wuse = Math.min(+o.wuse || 0, (sub + fee) * 100);
   // stock: take (or put back) only the change. Items ordered before the stock was counted are not taken.
   const oldQ = new Map((o.items || []).map(it => [it[0], it[3]])), taken = takenOf(o), moves = [], stk = [];
   const ids = new Set([...want.keys(), ...taken.keys()]);
@@ -768,7 +858,7 @@ async function editItems(env, b) {
   if (o.ic && typeof o.ic === "object") for (const k of Object.keys(o.ic)) if (!want.has(+k)) delete o.ic[k];
   if (o.was == null) o.was = o.total;          // the total when the customer ordered
   o.ed = [...(Array.isArray(o.ed) ? o.ed : []), Date.now()].slice(-20);   // when the items were changed
-  Object.assign(o, { items, sub, disc, fee, total: sub + fee, areaFee: base, freeOver: free });
+  Object.assign(o, { items, sub, disc, fee, wal, wuse, total: sub + fee - wuse / 100, areaFee: base, freeOver: free });
   const r = await saveOrder(db, row, o, moves);
   if (r === "stock") return fail("Not enough stock for this change. Please check the quantities.", 409, { reload: true });
   if (r !== "ok") return fail("This order was changed on another phone. Showing the latest.", 409, { reload: true });
@@ -816,14 +906,15 @@ async function report(env, url) {
   const db = env.DB, from = int(Number(url.searchParams.get("from") || 0), 0, 1e14);
   if (from === null) return fail("Please choose the time again.");
   const ok = "created >= ? AND status != 4";
-  const [t, top, prof, days, cash, held] = await db.batch([
+  const [t, top, prof, days, cash, held, wn] = await db.batch([
     db.prepare(`SELECT SUM(status != 4) AS n, SUM(status = 4) AS cx,
       SUM(CASE WHEN status != 4 THEN json_extract(data, '$.total') END) AS sales,
       SUM(CASE WHEN status != 4 THEN COALESCE(json_extract(data, '$.sub'), json_extract(data, '$.total') - COALESCE(json_extract(data, '$.fee'), 0)) END) AS items,
       SUM(CASE WHEN status != 4 THEN json_extract(data, '$.fee') END) AS fees,
       SUM(CASE WHEN status != 4 THEN json_extract(data, '$.disc') END) AS disc,
       SUM(status = 3) AS dn, SUM(CASE WHEN status = 3 THEN json_extract(data, '$.total') END) AS dt,
-      SUM(status < 3) AS opn, SUM(CASE WHEN status < 3 THEN json_extract(data, '$.total') END) AS ot
+      SUM(status < 3) AS opn, SUM(CASE WHEN status < 3 THEN json_extract(data, '$.total') END) AS ot,
+      TOTAL(CASE WHEN status = 3 THEN json_extract(data, '$.wal') END) AS wg, TOTAL(CASE WHEN status != 4 THEN json_extract(data, '$.wuse') END) AS wu
       FROM orders WHERE created >= ?`).bind(from),
     db.prepare(`SELECT json_extract(i.value, '$[0]') AS pid, MAX(json_extract(i.value, '$[1]')) AS name, MAX(json_extract(i.value, '$[2]')) AS size,
       SUM(json_extract(i.value, '$[3]')) AS q, SUM(json_extract(i.value, '$[3]') * json_extract(i.value, '$[4]')) AS t
@@ -842,7 +933,10 @@ async function report(env, url) {
       .bind(PAY, Math.max(0, from - 14 * 86400000), from),
     db.prepare(`SELECT no, json_extract(data, '$.drv') AS drv, json_extract(data, '$.drvName') AS name, json_extract(data, '$.total') AS t, ${DONE_AT} AS at
       FROM orders WHERE status = 3 AND json_extract(data, '$.pay') = ? AND json_extract(data, '$.drv') IS NOT NULL
-      AND json_extract(data, '$.cashIn') IS NULL AND created >= ? ORDER BY created LIMIT 2000`).bind(PAY, CASH_FROM)
+      AND json_extract(data, '$.cashIn') IS NULL AND created >= ? ORDER BY created LIMIT 2000`).bind(PAY, CASH_FROM),
+    // all the customers' wallets now
+    db.prepare(`SELECT TOTAL(CASE WHEN status = 3 THEN json_extract(data, '$.wal') END) - TOTAL(CASE WHEN status != 4 THEN json_extract(data, '$.wuse') END) AS b
+      FROM orders WHERE phone != 'deleted'`)
   ]);
   const T = t.results[0] || {}, P = prof.results[0] || {}, n0 = v => +v || 0;
   const hm = new Map();
@@ -858,7 +952,8 @@ async function report(env, url) {
     profit: { sales: n0(P.sales), cost: n0(P.cost), miss: n0(P.miss), lines: n0(P.lines) },
     days: days.results.map(x => ({ d: x.d, n: n0(x.n), t: n0(x.t) })),
     cash: cash.results.map(x => ({ drv: x.drv, name: x.name || "", n: n0(x.n), t: n0(x.t) })),
-    held: [...hm.values()].sort((a, b) => b.t - a.t)
+    held: [...hm.values()].sort((a, b) => b.t - a.t),
+    wal: { given: Math.round(n0(T.wg)), used: Math.round(n0(T.wu)), now: Math.round(n0(wn.results[0]?.b)) }   // cents
   } });
 }
 
@@ -875,6 +970,17 @@ export async function shopGet(req, env, url, me) {
     const rows = (await db.prepare("SELECT no, status, data FROM orders WHERE phone = ? ORDER BY created DESC LIMIT 50").bind(u.key).all()).results;
     return json({ ok: true, orders: rows.map(orderOut).filter(Boolean).map(pubOrder) });
   }
+  if (p === "/api/wallet") {
+    const u = await me();
+    if (!u) return fail("Please log in again.", 401, { restart: true });
+    const [b, h] = await db.batch([
+      db.prepare(`SELECT (${BAL}) AS b`).bind(u.key),
+      db.prepare("SELECT no, status, created, json_extract(data, '$.wal') AS wal, json_extract(data, '$.wuse') AS wuse FROM orders " +
+        "WHERE phone = ? AND (json_extract(data, '$.wal') > 0 OR json_extract(data, '$.wuse') > 0) ORDER BY created DESC LIMIT 30").bind(u.key)
+    ]);
+    return json({ ok: true, bal: Math.round(+b.results[0]?.b || 0),
+      hist: h.results.map(x => ({ no: x.no, st: x.status, at: x.created, wal: +x.wal || 0, use: +x.wuse || 0 })) });
+  }
   if (p === "/api/admin/me") return json({ ok: true, admin: await currentAdmin(req, env), google: googleId(env) });
   if (p === "/api/admin/orders") {
     if (!await currentAdmin(req, env)) return fail("Please log in as the shop admin.", 401, { admin: true });
@@ -884,8 +990,9 @@ export async function shopGet(req, env, url, me) {
   if (p === "/api/admin/report" || p === "/api/admin/costs") {
     if (!await currentAdmin(req, env)) return fail("Please log in as the shop admin.", 401, { admin: true });
     if (p === "/api/admin/report") return report(env, url);
-    const rows = (await db.prepare("SELECT id, cost FROM products WHERE cost > 0").all()).results;
-    return json({ ok: true, costs: Object.fromEntries(rows.map(r => [r.id, r.cost])) });
+    const [rows, share] = await Promise.all([db.prepare("SELECT id, cost, auto FROM products WHERE cost > 0 OR auto = 0").all(), getShare(db)]);
+    const R = rows.results;
+    return json({ ok: true, costs: Object.fromEntries(R.filter(r => r.cost > 0).map(r => [r.id, r.cost])), manual: R.filter(r => r.auto === 0).map(r => r.id), share });
   }
   return null;
 }
@@ -918,6 +1025,7 @@ export async function shopPost(req, env, url, body, me) {
   if (p === "/api/admin/order/status") return setStatus(env, body);
   if (p === "/api/admin/order/items") return editItems(env, body);
   if (p === "/api/admin/cash") return cashIn(env, body);
+  if (p === "/api/admin/share") return saveShare(env, body);
   return null;
 }
 

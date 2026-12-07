@@ -28,7 +28,7 @@ const view=()=>{
   if(h==="offers"){st.offers=true;st.cat="all"}
   $("vHome").hidden=isP||isK||isC||isD||isA||isO||adm||isDr||isL;$("vAdm").hidden=!isM;if(isM){if(!dirty){draft=clone(packs);mDel=null;$("mMsg").textContent=""}drawAdm()}$("vAcc").hidden=!isA;if(isA){closeForm();drawAcc()}$("vProducts").hidden=!isP;$("vPack").hidden=!isK;$("vCo").hidden=!isC;$("vDone").hidden=!isD;
   document.body.classList.toggle("on-pack",isK);document.body.classList.toggle("on-co",isC||isD||isA||isO||isL);
-  if(isC){if(!$("cName").value)$("cName").value=prof.name;$("cPhone").value=prof.phone;drawSaved();drawCo()}
+  if(isC){if(!$("cName").value)$("cName").value=prof.name;$("cPhone").value=prof.phone;drawSaved();if(LIVE&&Auth.isIn())loadWal();drawCo()}
   document.querySelectorAll("[data-v]").forEach(a=>a.toggleAttribute("aria-current",a.dataset.v===(isO?"orders":isA||isL?"account":isK||isC||isD?"pack":h==="offers"?"offers":isP?"products":"home")));
   $("offerBtn").setAttribute("aria-pressed",st.offers);
   drawChips();drawGrid();if(isK)drawPack();
@@ -91,25 +91,33 @@ $("coForm").addEventListener("submit",e=>{
 });
 // the order is placed: show the "thank you" page and empty the pack
 const coDone=(o,n)=>{
-  $("dInfo").innerHTML=[["Order number",esc(o.no)],["Items",n+""],["Delivery",fmtDay(o.day)+", "+esc(o.slot)],["Address",esc(o.addr)+", "+esc(o.area)],["Payment",esc(o.pay)],["Total",rs(o.total)]].map(([a,b])=>`<div><span>${a}</span><b>${b}</b></div>`).join("");
+  $("dInfo").innerHTML=[["Order number",esc(o.no)],["Items",n+""],["Delivery",fmtDay(o.day)+", "+esc(o.slot)],["Address",esc(o.addr)+", "+esc(o.area)],["Payment",esc(o.pay)],...(o.wuse>0?[["Paid from wallet","− "+rsC(o.wuse)]]:[]),["Total",rs(o.total)]].map(([a,b])=>`<div><span>${a}</span><b>${b}</b></div>`).join("");
+  // what the customer got from this order: lower prices now, wallet money after delivery
+  const sv=o.disc>0?o.disc*100:0,wl=o.wal>0?o.wal:0;$("dGain").hidden=!(sv||wl);
+  $("dGain").innerHTML=`<b>Your benefit from this order</b>`+(sv?`<div class="save"><span>You saved on prices</span><span>${rsC(sv)}</span></div>`:"")+
+    (wl?`<div class="save"><span>Back to your wallet after delivery</span><span>${rsC(wl)}</span></div>`:"")+
+    (sv&&wl?`<div class="tot"><span>Total benefit</span><span>${rsC(sv+wl)}</span></div>`:"");
   $("coMsg").textContent="";cart={};cartPk=[];drawCart();location.hash="done";
 };
 // the real shop: the server checks the prices and saves the order
 let coBusy=false;
 const coSend=async(day,sl,ar,pin,n,saveAddr)=>{
   if(coBusy)return;coBusy=true;
+  const bill=totals().t+(fee()||0),wuse=coWal(bill);   // wallet cents to use
   const b=$("placeBtn"),was=b.textContent,m=$("coMsg");b.disabled=true;b.textContent="Sending your order…";m.textContent="";m.classList.remove("ok");
   const j=await sapi("/order",{items:Object.entries(cart).map(([id,q])=>[+id,q]),name:$("cName").value.trim(),addr:$("cAddr").value.trim(),note:$("cNote").value.trim(),
     area:ar.name,...(pin?{lat:pin.lat,lng:pin.lng}:{}),day:day.v,slot:sl.name+" "+sl.time,pay:"Cash on delivery",packs:cartPk.map(k=>({id:k.id,items:k.items})),
-    total:totals().t+(fee()||0)});   // the total the customer saw: the server says if a price changed meanwhile
+    wuse,total:bill-wuse/100});   // the total the customer saw: the server says if a price or the wallet changed meanwhile
   coBusy=false;b.disabled=false;b.textContent=was;
   if(j.ok){
     saveAddr();lastOrder=j.order;if(mineO)mineO.unshift(j.order);
+    if(wuse&&wBal!=null)wBal=Math.max(0,wBal-wuse);$("coW").checked=false;
     $("dLead").textContent="We got your order. You can follow it in My orders.";
     coDone(j.order,n);return;
   }
   if(j.restart){await Auth.out();lgNext="checkout";toast("Please log in again.");location.hash="login";return}
   m.textContent=j.err;
+  if(j.field==="wallet")loadWal();
   const fe={name:"cName",addr:"cAddr",note:"cNote",area:"cArea",pin:"coLoc"}[j.field];
   if(fe){$(fe).closest(".f,.pinbox")?.classList.add("bad");$(fe).focus()}
   if(j.field==="pin"||j.field==="area")pinMsg(j.err,"bad");

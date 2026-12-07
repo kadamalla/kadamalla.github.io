@@ -6,7 +6,10 @@
 
 // the money part of an order (items total is after the offers; "You saved" is only to show)
 const sumRows=o=>(o.disc>0?`<div class="save"><span>You saved (offers)</span><span>${rs(o.disc)}</span></div>`:"")+
-  `<div><span>Delivery fee</span><span>${o.fee?rs(o.fee):"Free"}</span></div><div class="tot"><span>Total</span><span>${rs(o.total)}</span></div>`;
+  `<div><span>Delivery fee</span><span>${o.fee?rs(o.fee):"Free"}</span></div>`+
+  (o.wuse>0?`<div><span>Paid from wallet${o.status===4?" (given back)":""}</span><span>− ${rsC(o.wuse)}</span></div>`:"")+
+  `<div class="tot"><span>Total</span><span>${rs(o.total)}</span></div>`+
+  (o.wal>0&&o.status!==4?`<div class="save"><span>${o.status===3?"Added to your wallet":"To your wallet after delivery"}</span><span>${rsC(o.wal)}</span></div>`:"");
 // the shop changed the items of this order
 const edNote=o=>Array.isArray(o.ed)&&o.ed.length&&o.was!=null?`<p class="oedit">The shop changed your items on ${fmtT(o.ed[o.ed.length-1])}. New total ${rs(o.total)} (was ${rs(o.was)}).</p>`:"";
 
@@ -69,9 +72,11 @@ const drawAO=()=>{
       ${o.note?`<div><span>Note</span><b>${esc(o.note)}</b></div>`:""}
       <div><span>Delivery</span><b>${fmtDay(o.day)}<br>${esc(o.slot)}</b></div>
       <div><span>Payment</span><b>${esc(o.pay)}</b></div>
+      ${o.wuse>0?`<div><span>Paid from wallet</span><b>− ${rsC(o.wuse)}${o.status===4?" (given back)":""}</b></div>`:""}
       <div><span>Total</span><b>${rs(o.total)}${o.was!=null&&o.was!==o.total?` <small>(was ${rs(o.was)})</small>`:""}</b></div>
       ${o.status===4&&o.cby==="customer"?`<div><span>Cancelled</span><b>By the customer</b></div>`:""}
       ${o.disc>0?`<div><span>Offers saved</span><b>${rs(o.disc)}</b></div>`:""}
+      ${o.wal>0?`<div><span>Wallet money</span><b>${rsC(o.wal)} ${o.status===3?"(given)":o.status===4?"(not given)":"(after delivery)"}</b></div>`:""}
       ${pkTxt(o)?`<div><span>Ready packs</span><b>${pkTxt(o)}</b></div>`:""}
     </div>
     ${aoDrv(o)}
@@ -116,7 +121,7 @@ const plHTML=o=>{const sub=o.sub??o.total-(o.fee||0),n=o.items.reduce((s,x)=>s+x
   <h1>Kadamalla · Bill &amp; packing list</h1><div>Order <b>${o.no}</b> · ${fmtT(o.date)}</div>
   <div class="g"><span>Customer</span><div><b>${esc(o.name)}</b> · ${esc(o.phone)}</div><span>Address</span><div>${esc(o.addr)}, ${esc(o.area)}</div>${o.note?`<span>Note</span><div>${esc(o.note)}</div>`:""}<span>Delivery</span><div>${fmtDay(o.day)}, ${esc(o.slot)}</div><span>Payment</span><div>${cod?`Cash on delivery: collect <b>${rs(o.total)}</b>`:esc(o.pay)+": paid online"}</div>${drvPL(o)}</div>
   <table><thead><tr><th class="c">✓</th><th>Product</th><th>Size</th><th class="q">Qty</th><th class="n">Price</th><th class="n">Amount</th></tr></thead><tbody>${o.items.map(([,nm,sz,q,pr,od])=>`<tr><td class="c"></td><td>${esc(nm)}</td><td>${esc(sz)}</td><td class="q"><b>${q}</b></td><td class="n">${od>pr?`<s>${rs(od)}</s> `:""}${rs(pr)}</td><td class="n">${rs(q*pr)}</td></tr>`).join("")}</tbody>
-  <tfoot>${r(`Items total (${o.items.length} products · ${n} items)`,rs(sub))}${o.disc>0?r("You saved with offers (already taken off)",rs(o.disc)):""}${r("Delivery fee",o.fee?rs(o.fee):"Free")}${r(cod?"Total (cash to collect)":"Total",rs(o.total),' class="t"')}</tfoot></table>
+  <tfoot>${r(`Items total (${o.items.length} products · ${n} items)`,rs(sub))}${o.disc>0?r("You saved with offers (already taken off)",rs(o.disc)):""}${r("Delivery fee",o.fee?rs(o.fee):"Free")}${o.wuse>0?r("Paid from customer's wallet","− "+rsC(o.wuse)):""}${r(cod?"Total (cash to collect)":"Total",rs(o.total),' class="t"')}</tfoot></table>
   ${o.was!=null&&o.was!==o.total?`<p>The shop changed the items. The total was ${rs(o.was)} when the customer ordered.</p>`:""}<p style="margin-top:28px">Packed by: ____________________ &nbsp; Checked by: ____________________</p></body></html>`};
 const printPL=o=>{
   const fr=document.createElement("iframe");fr.setAttribute("aria-hidden","true");fr.style.cssText="position:fixed;right:0;bottom:0;width:0;height:0;border:0";document.body.appendChild(fr);
@@ -154,15 +159,17 @@ const aoTyping=()=>!!document.activeElement?.closest?.(".aoed");   // do not dra
 const edCalc=(o,its)=>{
   const was=new Map(o.items.map(x=>[x[0],x]));let sub=0,disc=0;
   const items=its.map(([id,q])=>{let it=was.get(id);
-    if(it)it=[it[0],it[1],it[2],q,it[4],it[5]||0];
-    else{const p=byId(id);if(!p)return null;it=[p.id,p.name,p.size,q,p.price,p.old>p.price?p.old:0]}
+    if(it)it=[it[0],it[1],it[2],q,it[4],it[5]||0,it[6]||0];
+    else{const p=byId(id);if(!p)return null;it=[p.id,p.name,p.size,q,p.price,p.old>p.price?p.old:0,+p.wal||0]}
     sub+=q*it[4];if(it[5]>it[4])disc+=q*(it[5]-it[4]);return it}).filter(Boolean);
   const ok=n=>Number.isInteger(n)&&n>=0;
   const base=ok(o.areaFee)?o.areaFee:o.fee||(areas.find(a=>a.name===o.area)||{}).fee||0,free=ok(o.freeOver)?o.freeOver:+site.freeOver||0;
   const fee=free>0&&sub>=free?0:base;
-  return{items,sub,disc,fee,total:sub+fee,base,free};
+  // wallet money used stays, but not more than the new bill (the server gives the rest back)
+  const wuse=Math.min(+o.wuse||0,(sub+fee)*100);
+  return{items,sub,disc,fee,wuse,total:sub+fee-wuse/100,base,free};
 };
-const edSum=(o,r)=>`<div><span>Items total</span><b>${rs(r.sub)}</b></div>${r.disc>0?`<div class="save"><span>Offers saved</span><span>${rs(r.disc)}</span></div>`:""}<div><span>Delivery fee</span><b>${r.fee?rs(r.fee):"Free"}</b></div><div class="tot"><span>New total</span><span>${rs(r.total)}${r.total!==o.total?` <small>(was ${rs(o.total)})</small>`:""}</span></div>`;
+const edSum=(o,r)=>`<div><span>Items total</span><b>${rs(r.sub)}</b></div>${r.disc>0?`<div class="save"><span>Offers saved</span><span>${rs(r.disc)}</span></div>`:""}<div><span>Delivery fee</span><b>${r.fee?rs(r.fee):"Free"}</b></div>${r.wuse>0?`<div><span>Paid from wallet</span><b>− ${rsC(r.wuse)}</b></div>`:""}<div class="tot"><span>New total</span><span>${rs(r.total)}${r.total!==o.total?` <small>(was ${rs(o.total)})</small>`:""}</span></div>`;
 const edHTML=o=>{
   const r=edCalc(o,aoEd.its),inO=new Set(aoEd.its.map(x=>x[0])),busy=aoBusy===o.no,dis=busy?" disabled":"";
   const add=P.filter(p=>!inO.has(p.id)&&!isOut(p.id)).sort((a,b)=>a.name.localeCompare(b.name));
@@ -267,7 +274,7 @@ const arShow=()=>{
   const since=t=>{const d=Math.floor((Date.now()-t)/86400000);return d<1?"today":d===1?"1 day ago":d+" days ago"};
   const held=r.held||[],cash=r.cash||[],sum=(L,f)=>L.reduce((s,x)=>s+(+f(x)||0),0);
   $("arCount").textContent=r.n+(r.n===1?" order":" orders");
-  $("arBody").innerHTML=`<div class="arst">${tile("Orders",r.n,r.cx?r.cx+" cancelled (not counted)":"")}${tile("Sales",rs(r.sales),"Items + delivery")}${tile("Items",rs(r.items))}${tile("Delivery fees",rs(r.fees))}${tile("Offers saved",rs(r.disc),"What customers saved")}${tile("Delivered",r.dl.n,rs(r.dl.t))}${tile("Not delivered yet",r.open.n,rs(r.open.t))}${tile("Profit",none?"–":rs(pr),none?"Add cost prices in Products":P.sales>0?Math.round(pr*100/P.sales)+"% of "+rs(P.sales)+" items":"",none?"":pr<0?"loss":"gain")}</div>
+  $("arBody").innerHTML=`<div class="arst">${tile("Orders",r.n,r.cx?r.cx+" cancelled (not counted)":"")}${tile("Sales",rs(r.sales),r.wal&&r.wal.used?"Items + delivery − paid from wallets":"Items + delivery")}${tile("Items",rs(r.items))}${tile("Delivery fees",rs(r.fees))}${tile("Offers saved",rs(r.disc),"What customers saved")}${tile("Delivered",r.dl.n,rs(r.dl.t))}${tile("Not delivered yet",r.open.n,rs(r.open.t))}${tile("Profit",none?"–":rs(pr),none?"Add cost prices in Products":P.sales>0?Math.round(pr*100/P.sales)+"% of "+rs(P.sales)+" items":"",none?"":pr<0?"loss":"gain")}${r.wal&&(r.wal.given||r.wal.used||r.wal.now)?tile("Given to wallets",rsC(r.wal.given),"Delivered orders. Not taken off the profit")+tile("Paid from wallets",rsC(r.wal.used))+tile("In wallets now",rsC(r.wal.now),"All customers, all time"):""}</div>
   ${P.miss&&!none?`<p class="hint">${P.miss} of ${P.lines} items sold have no cost price, so they are not in the profit. Add cost prices in Products.</p>`:""}
   <div class="box"><h2>Cash still with drivers</h2><p class="hint">Cash on delivery orders that were delivered, but the driver has not given you the cash yet. When you get it, tap “Got the cash”.</p>
   ${arLast?`<p class="arok" role="status">Got ${rs(arLast.t)} from ${esc(arLast.name||"the driver")}. <button type="button" class="linkb" data-arundo${arBusy?" disabled":""}>Undo</button></p>`:""}

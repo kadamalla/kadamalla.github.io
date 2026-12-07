@@ -78,7 +78,8 @@ CREATE TABLE IF NOT EXISTS products (
   stock   INTEGER CHECK (stock IS NULL OR stock >= 0),   -- how many are left (NULL = not counted)
   cost    INTEGER NOT NULL DEFAULT 0,   -- what the shop paid for one (0 = not set, admin only)
   type    TEXT NOT NULL DEFAULT '',     -- kind in its category, "Keeri samba" ("" = none)
-  brand   TEXT NOT NULL DEFAULT ''      -- "Araliya" ("" = none). One row = one size of a brand
+  brand   TEXT NOT NULL DEFAULT '',     -- "Araliya" ("" = none). One row = one size of a brand
+  auto    INTEGER NOT NULL DEFAULT 1    -- 1 = the price follows the shop price and cost, 0 = special offer (no wallet)
 );
 
 -- shop settings as JSON: packs, site (home page), areas, slots, cats (categories and their kinds)

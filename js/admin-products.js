@@ -96,9 +96,23 @@ const offSpan=p=>{const [t,c]=offInfo(p);return`<span class="apoff${c}" data-off
 const pfInfo=p=>{const c=+pcost[p.id]||0;if(!c)return["",""];const d=p.price-c;
   return d>0?["Profit "+rs(d)+" each ("+Math.round(d/p.price*100)+"%)"," ok"]:d<0?["You lose "+rs(-d)+" on each one: the cost is more than our price"," warn"]:["No profit: the cost is the same as our price"," warn"]};
 const pfSpan=p=>{const [t,c]=pfInfo(p);return`<span class="apoff${c}" data-pf="${p.id}">${t}</span>`};
+// real shop, customer share: part of the profit (shop price - cost) comes off our price (the auto price), and part goes to the wallet.
+// A price typed by hand is a special offer (pman): it stays, and gives no wallet money.
+let shr={on:false,off:4,wal:1},pman=new Set();
+const apAuto=p=>{const c=+pcost[p.id]||0,o=+p.old0||0;return c>0&&o>c?Math.max(1,o-Math.round((o-c)*shr.off/100)):0};
+const apWal=p=>Math.round(((+p.old0||0)-(+pcost[p.id]||0))*shr.wal);   // wallet cents for one
+const wlInfo=p=>{if(!LIVE||!shr.on)return["",""];const a=apAuto(p),c=+pcost[p.id]||0;
+  if(!a)return c&&p.old0?["No customer share: the cost is not less than the shop price"," warn"]:["Customer share: add the shop price and the cost",""];
+  if(pman.has(p.id))return[`Special offer price · no wallet <button type="button" class="lnk" data-wauto="${p.id}">Use auto price (${rs(a)})</button>`,""];
+  const w=apWal(p);return[w?"Auto price · customer gets "+rsC(w)+" to wallet":"Auto price ✓"," ok"]};
+const wlSpan=p=>{const [t,c]=wlInfo(p);return`<span class="apoff${c}" data-wl="${p.id}">${t}</span>`};
 const setOff=id=>{const p=byId(id);if(!p)return;
   const e=$("apList").querySelector(`[data-off="${id}"]`);if(e){const [t,c]=offInfo(p);e.textContent=t;e.className="apoff"+c}
-  const f=$("apList").querySelector(`[data-pf="${id}"]`);if(f){const [t,c]=pfInfo(p);f.textContent=t;f.className="apoff"+c}};
+  const f=$("apList").querySelector(`[data-pf="${id}"]`);if(f){const [t,c]=pfInfo(p);f.textContent=t;f.className="apoff"+c}
+  const w=$("apList").querySelector(`[data-wl="${id}"]`);if(w){const [t,c]=wlInfo(p);w.innerHTML=t;w.className="apoff"+c}};
+// our price on the screen after a save that changed it (the auto price)
+const prSync=id=>{const p=byId(id),i=$("apList").querySelector(`[data-pr="${id}"]`);if(!p)return;if(i&&document.activeElement!==i)i.value=p.price;
+  const c=$("apList").querySelector(`[data-chg="${id}"]`);if(c)c.textContent=chgTxt(id);setOff(id)};
 // the words next to the stock switch
 const stkLab=id=>pout.includes(+id)?"Out of stock":stkOf(id)!==null&&stkOf(id)<=0?"None left · add stock":stkOf(id)!==null&&stkOf(id)<=5?"In stock · only "+stkOf(id)+" left":"In stock";
 const setStk=id=>{const s=$("apList").querySelector(`[data-stk="${id}"]`);if(!s)return;s.checked=!pout.includes(+id);s.nextElementSibling.textContent=stkLab(id);s.closest(".aprow").classList.toggle("out",isOut(id))};
@@ -107,6 +121,7 @@ let pcostL=false;
 const loadCosts=async()=>{if(!LIVE||pcostL)return;pcostL=true;
   const j=await sapi("/admin/costs");if(!j.ok){pcostL=false;return}
   pcost={};for(const k in j.costs)pcost[+k]=+j.costs[k]||0;
+  pman=new Set((j.manual||[]).map(Number));if(j.share){shr=j.share;shareOn=!!shr.on}shTxt();$("shOpen").hidden=false;
   $("apList").querySelectorAll("[data-cs]").forEach(i=>{if(document.activeElement!==i)i.value=pcost[+i.dataset.cs]||"";setOff(+i.dataset.cs)})};
 const drawAP=()=>{
   loadCosts();
@@ -122,7 +137,7 @@ const drawAP=()=>{
     <div><b>${p.name}</b><small>${p.size} · ${CATS[p.cat][0]}${p.type?" · "+esc(p.type):""}${p.brand?" · "+esc(p.brand):""}${!LIVE&&p.id>=1000?" · Added by you":""}</small><span class="apst${has?" ok":""}">${has?"✓ Photo added":"No photo yet"}</span><span class="apst chg" data-chg="${p.id}">${chgTxt(p.id)}</span><label class="stk"><input type="checkbox" role="switch" data-stk="${p.id}"${pout.includes(p.id)?"":" checked"} aria-label="In stock: ${p.name}"><span>${stkLab(p.id)}</span></label>${LIVE||p.id>=1000?`<button type="button" class="rm del" data-pdel="${p.id}">${pDel===p.id?"Tap again to delete":"Delete product"}</button>`:""}</div>
     <button type="button" class="fav" data-fav="${p.id}" aria-pressed="${fv}" aria-label="Favorite: ${p.name}" title="${fv?"Remove from favorites":"Add to favorites"}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1 6.2L12 17.3 6.5 20.2l1-6.2L3 9.6l6.2-.9z"/></svg></button>
     <div class="prs"><label class="prw"><small>Our price</small><span class="prf">Rs<input type="number" inputmode="numeric" min="1" max="1000000" step="1" value="${p.price}" data-pr="${p.id}" aria-label="Our price of ${p.name} (Rs)"></span></label><label class="prw"><small>Shop price</small><span class="prf">Rs<input type="number" inputmode="numeric" min="1" max="1000000" step="1" value="${p.old0||""}" placeholder="None" data-op="${p.id}" aria-label="Shop price of ${p.name} (Rs)"></span></label>${offSpan(p)}
-      <label class="prw"><small>Cost (only you see it)</small><span class="prf">Rs<input type="number" inputmode="numeric" min="0" max="1000000" step="1" value="${pcost[p.id]||""}" placeholder="None" data-cs="${p.id}" aria-label="What ${p.name} costs the shop (Rs)"></span></label><label class="prw"><small>Stock left</small><span class="prf"><input type="number" inputmode="numeric" min="0" max="1000000" step="1" value="${stkOf(p.id)??""}" placeholder="Not counted" data-sq="${p.id}" aria-label="How many ${p.name} are left (empty = not counted)"></span></label>${pfSpan(p)}</div>
+      <label class="prw"><small>Cost (only you see it)</small><span class="prf">Rs<input type="number" inputmode="numeric" min="0" max="1000000" step="1" value="${pcost[p.id]||""}" placeholder="None" data-cs="${p.id}" aria-label="What ${p.name} costs the shop (Rs)"></span></label><label class="prw"><small>Stock left</small><span class="prf"><input type="number" inputmode="numeric" min="0" max="1000000" step="1" value="${stkOf(p.id)??""}" placeholder="Not counted" data-sq="${p.id}" aria-label="How many ${p.name} are left (empty = not counted)"></span></label>${pfSpan(p)}${wlSpan(p)}</div>
     <div class="pmeta"><label class="prw"><small>Category</small><select data-pc="${p.id}" aria-label="Category of ${p.name}">${Object.entries(CATS).map(([k,[n]])=>`<option value="${k}"${k===p.cat?" selected":""}>${esc(n)}</option>`).join("")}</select></label><label class="prw"><small>Kind</small><select data-pt="${p.id}" aria-label="Kind of ${p.name}"><option value="">None</option>${CATS[p.cat][2].map(t=>`<option${t===p.type?" selected":""}>${esc(t)}</option>`).join("")}</select></label><label class="prw"><small>Brand</small><input data-pb="${p.id}" value="${esc(p.brand)}" maxlength="30" list="apBrandL" autocomplete="off" placeholder="None" aria-label="Brand of ${p.name}"></label></div>
     <div class="apbtn"><button type="button" class="ghost" data-psz="${p.id}" aria-label="Add another size of ${p.name}">+ Add size</button><label class="ghost upl"><input type="file" accept="image/*" class="sr" data-up="${p.id}" aria-label="${has?"Change":"Upload"} photo for ${p.name}">${has?"Change photo":"Add photo"}</label>${has?`<button type="button" class="rm" data-uprm="${p.id}" aria-label="Remove photo from ${p.name}">Remove</button>`:""}</div>
   </div>`}).join("")||`<p class="hint">${apF==="fav"&&!q?"No favorites yet. Tap the ☆ star on a product to add it here.":"No products found."}</p>`;
@@ -130,7 +145,7 @@ const drawAP=()=>{
 // real shop: save one product on the server. Shows the error itself; returns the answer (j.p = the product).
 const apSave=async body=>{
   const j=await sapi("/admin/product",body);
-  if(j.ok)j.p=liveProd(j.product);
+  if(j.ok){j.p=liveProd(j.product);if(j.p&&typeof j.auto==="boolean"){if(j.auto)pman.delete(j.p.id);else pman.add(j.p.id)}}
   else if(!admFail(j)){toast(j.err);if(j.reload)liveLoad()}
   return j;
 };
@@ -150,7 +165,7 @@ const savePrice=inp=>{
       if(now&&document.activeElement!==now)now.value=j.p.price;
       now?.closest(".prf").classList.add("saved");setTimeout(()=>now?.closest(".prf")?.classList.remove("saved"),1500);
       const c=$("apList").querySelector(`[data-chg="${id}"]`);if(c)c.textContent=chgTxt(id);setOff(id);
-      drawGrid();drawHP();drawCart();toast(j.p.name+": "+rs(was)+" → "+rs(j.p.price)+" ✓");
+      drawGrid();drawHP();drawCart();toast(j.p.name+": "+rs(was)+" → "+rs(j.p.price)+(shr.on&&apAuto(j.p)?(pman.has(id)?" · special offer, no wallet":" · auto price"):"")+" ✓");
     });
     return;
   }
@@ -167,7 +182,8 @@ const saveOld=inp=>{
   if(!p)return;const back=()=>{inp.value=p.old0||""};
   if(v===(p.old0||0)){back();return}
   if(!Number.isInteger(v)||v<0||v>1e6){back();toast("Please type a whole number up to 1,000,000, or leave it empty.");return}
-  if(v&&v<=p.price){back();toast("The shop price must be more than our price ("+rs(p.price)+").");return}
+  const autoOk=LIVE&&shr.on&&!pman.has(id)&&+pcost[id]>0&&v>+pcost[id],pw=p.price;
+  if(v&&v<=p.price&&!autoOk){back();toast("The shop price must be more than our price ("+rs(p.price)+").");return}
   const flash=b=>{if(!b)return;b.classList.add("saved");setTimeout(()=>b.classList.remove("saved"),1500)};
   if(LIVE){
     box.classList.add("busy");
@@ -175,7 +191,7 @@ const saveOld=inp=>{
       const now=$("apList").querySelector(`[data-op="${id}"]`);
       if(now&&document.activeElement!==now)now.value=byId(id)?.old0||"";
       if(!j.ok)return;
-      flash(now?.closest(".prf"));setOff(id);drawGrid();drawHP();drawCart();toast(oldMsg(j.p));
+      flash(now?.closest(".prf"));prSync(id);drawGrid();drawHP();drawCart();toast(oldMsg(j.p)+(j.p.price!==pw?" · our price is now "+rs(j.p.price):""));
     });
     return;
   }
@@ -191,14 +207,16 @@ const saveCS=inp=>{
   if(v!==null&&(!Number.isInteger(v)||v<0||v>1e6)){back();toast("Please type a whole number from 0 to 1,000,000, or leave it empty.");return}
   const flash=b=>{if(!b)return;b.classList.add("saved");setTimeout(()=>b.classList.remove("saved"),1500)};
   const msg=()=>cs?(v?p.name+": cost "+rs(v)+" ✓":p.name+": cost removed"):v===null?p.name+": stock is not counted now":v?p.name+": "+v+" left ✓":p.name+": none left. Customers see Out of stock.";
-  const after=()=>{setOff(id);if(!cs){setStk(id);drawGrid();drawHP();drawCart()}toast(msg())};
+  const after=(x="")=>{setOff(id);if(!cs){setStk(id);drawGrid();drawHP();drawCart()}toast(msg()+x)};
   if(LIVE){
-    box.classList.add("busy");
+    box.classList.add("busy");const pw=p.price;
     apSave(cs?{id,cost:v}:{id,stock:v}).then(j=>{box.classList.remove("busy");
       if(j.ok&&cs)pcost[id]=+j.cost||0;
       const now=$("apList").querySelector(cs?`[data-cs="${id}"]`:`[data-sq="${id}"]`);
       if(now&&document.activeElement!==now)now.value=cs?(pcost[id]||""):(stkOf(id)??"");
-      if(!j.ok)return;flash(now?.closest(".prf"));after()});
+      if(!j.ok)return;flash(now?.closest(".prf"));
+      const moved=j.p.price!==pw;if(moved){prSync(id);if(cs){drawGrid();drawHP();drawCart()}}
+      after(moved?" · our price is now "+rs(j.p.price):"")});
     return;
   }
   if(cs){if(v)pcost[id]=v;else delete pcost[id];svj("pcost",pcost)}else{if(v===null)delete pstk[id];else pstk[id]=v;svj("pstk",pstk)}
@@ -245,6 +263,30 @@ $("apList").addEventListener("click",e=>{const fb=e.target.closest("[data-fav]")
   pfav=on?[...pfav,id]:pfav.filter(x=>x!==id);svj("pfav",pfav);drawAP();
   toast(on?"★ "+p.name+" added to favorites":p.name+" removed from favorites");
   ($("apList").querySelector(`[data-fav="${id}"]`)||$("apF").querySelector('[aria-pressed="true"]')).focus()});
+// a special offer goes back to the auto price
+$("apList").addEventListener("click",e=>{const b=e.target.closest("[data-wauto]");if(!b||b.disabled)return;const id=+b.dataset.wauto;b.disabled=true;
+  apSave({id,auto:true}).then(j=>{if(!j.ok){b.disabled=false;return}prSync(id);drawGrid();drawHP();drawCart();
+    toast(j.p.name+": auto price "+rs(j.p.price)+" ✓");$("apList").querySelector(`[data-pr="${id}"]`)?.focus()})});
+// real shop: the customer share settings (% of the profit; only the admin sees the %)
+const shTxt=()=>{$("shOpen").textContent="Customer share: "+(shr.on?"On":"Off")};
+const shPct=v=>{const n=Number(v);return String(v).trim()!==""&&Number.isFinite(n)&&n>=0&&n<=50?Math.round(n*100)/100:null};
+const shEx=()=>{const o=shPct($("shOff").value),w=shPct($("shWal").value),e=$("shEx");
+  if(o===null||w===null){e.textContent="Type a number from 0 to 50.";e.className="npoff warn";return}
+  e.textContent="Example: shop price Rs 200, cost Rs 100, so the profit is Rs 100. Customers pay "+rs(Math.max(1,200-Math.round(100*o/100)))+(w?" and get "+rsC(Math.round(100*w))+" in their wallet when the order is delivered.":".");e.className="npoff ok"};
+const shFill=()=>{$("shOn").checked=shr.on;$("shOff").value=shr.off;$("shWal").value=shr.wal;mark("shOff",true);mark("shWal",true);$("shMsg").textContent="";shEx()};
+["shOff","shWal"].forEach(i=>$(i).addEventListener("input",()=>{mark(i,true);shEx()}));
+$("shOpen").addEventListener("click",()=>{shFill();$("shBox").hidden=false;$("shOpen").hidden=true;$("shOn").focus()});
+$("shCancel").addEventListener("click",()=>{$("shBox").hidden=true;$("shOpen").hidden=false;$("shOpen").focus()});
+let shBusy=false;
+$("shSave").addEventListener("click",async()=>{if(shBusy)return;
+  const o=shPct($("shOff").value),w=shPct($("shWal").value);
+  if(!mark("shOff",o!==null)){$("shOff").focus();return}if(!mark("shWal",w!==null)){$("shWal").focus();return}
+  shBusy=true;$("shSave").disabled=true;$("shMsg").textContent="";
+  const j=await sapi("/admin/share",{on:$("shOn").checked,off:o,wal:w});shBusy=false;$("shSave").disabled=false;
+  if(!j.ok){if(admFail(j))return;const f={off:"shOff",wal:"shWal"}[j.field];if(f){mark(f,false);$(f).focus()}$("shMsg").textContent=j.err;return}
+  shr=j.share;shareOn=!!shr.on;(j.products||[]).forEach(liveProd);
+  $("shBox").hidden=true;$("shOpen").hidden=false;shTxt();drawAP();drawGrid();drawHP();drawCart();
+  toast("Customer share is "+(shr.on?"on":"off")+" ✓"+(j.n?" · "+j.n+(j.n===1?" price":" prices")+" changed":""));$("shOpen").focus()});
 $("apList").addEventListener("click",e=>{const b=e.target.closest("[data-uprm]");if(!b)return;const id=+b.dataset.uprm;
   if(LIVE){if(b.disabled)return;b.disabled=true;apSave({id,img:""}).then(j=>{if(j.ok)afterPimg(id,"Photo removed from "+j.p.name);else drawAP()});return}
   delete pimg[id];savePimg();afterPimg(id,"Photo removed from "+byId(id).name)});
@@ -270,12 +312,18 @@ $("npBrand").addEventListener("input",npName);
 $("npName").addEventListener("input",()=>{npAuto=!$("npName").value.trim()});
 const npThumb=()=>{$("npThumb").innerHTML=npImg?`<img src="${npImg}" alt="Photo of the new product">`:"No photo";$("npThumb").classList.toggle("has",!!npImg);$("npPicRm").hidden=!npImg;$("npPicT").textContent=npImg?"Change photo":"Add photo"};
 const NP_OFF=$("npOff").textContent;
-const npOffShow=()=>{const pr=Number($("npPrice").value),op=Number($("npOld").value),e=$("npOff");
+// real shop with the customer share on: a new product with a shop price and a cost gets the auto price
+const npAutoP=()=>{const op=Number($("npOld").value),c=Number($("npCost").value);
+  return LIVE&&shr.on&&$("npOld").value!==""&&$("npCost").value!==""&&Number.isInteger(op)&&Number.isInteger(c)&&c>0&&op>c&&op<=1e6?Math.max(1,op-Math.round((op-c)*shr.off/100)):0};
+const npOffShow=()=>{const pr=Number($("npPrice").value),op=Number($("npOld").value),e=$("npOff"),a=npAutoP();
+  $("npPrice").placeholder=a?"Auto: "+a:"e.g. 250";
+  if(a){const w=Math.round((op-Number($("npCost").value))*shr.wal);
+    e.textContent="Our price will be the auto price "+rs(a)+(w?" · customer gets "+rsC(w)+" to wallet":"")+" ✓ For a special offer, change our price after you add it.";e.className="npoff full ok";return}
   if($("npOld").value===""||!(op>0)){e.textContent=NP_OFF;e.className="npoff full";return}
   if(!(pr>0)){e.textContent="Enter our price too.";e.className="npoff full";return}
   if(op<=pr){e.textContent="The shop price must be more than our price.";e.className="npoff full warn";return}
   e.textContent="Customers see "+rs(op)+" crossed out and "+offP({price:pr,old:op})+"% less ✓";e.className="npoff full ok"};
-["npPrice","npOld"].forEach(i=>$(i).addEventListener("input",()=>{npOffShow();if($("npOld").closest(".f").classList.contains("bad"))mark("npOld",true)}));
+["npPrice","npOld","npCost"].forEach(i=>$(i).addEventListener("input",()=>{npOffShow();if($("npOld").closest(".f").classList.contains("bad"))mark("npOld",true)}));
 const npReset=()=>{$("npForm").reset();npImg=null;npAuto=true;$("npH").textContent="New product";npKinds();npThumb();npOffShow();["npName","npSize","npCat","npPrice","npOld","npCost","npQty"].forEach(i=>mark(i,true))};
 $("npOpen").addEventListener("click",()=>{npReset();$("npForm").hidden=false;$("npOpen").hidden=true;$("npCat").focus()});
 // "+ Add size" on a product: the form with the same category, kind, brand and name. Only the size and prices are new.
@@ -299,10 +347,10 @@ let npBusy=false;
 $("npForm").addEventListener("submit",async e=>{
   e.preventDefault();if(npBusy)return;
   const clean=v=>v.replace(/[<>"&]/g,"").replace(/\s+/g," ").trim();
-  const nm=clean($("npName").value),sz=clean($("npSize").value),ct=$("npCat").value,pr=Number($("npPrice").value),op=$("npOld").value===""?0:Number($("npOld").value);
-  const prOk=$("npPrice").value!==""&&Number.isInteger(pr)&&pr>=1&&pr<=1e6;
+  const na=npAutoP(),nm=clean($("npName").value),sz=clean($("npSize").value),ct=$("npCat").value,pr=na||Number($("npPrice").value),op=$("npOld").value===""?0:Number($("npOld").value);
+  const prOk=(na>0||$("npPrice").value!=="")&&Number.isInteger(pr)&&pr>=1&&pr<=1e6;
   const cs=$("npCost").value===""?0:Number($("npCost").value),sq=$("npQty").value===""?null:Number($("npQty").value),n6=v=>Number.isInteger(v)&&v>=0&&v<=1e6;
-  const ids=["npName","npSize","npPrice","npOld","npCost","npQty","npCat"],ok=[mark("npName",nm.length>1),mark("npSize",!!sz),mark("npPrice",prOk),mark("npOld",op===0||(Number.isInteger(op)&&op<=1e6&&(!prOk||op>pr))),mark("npCost",n6(cs)),mark("npQty",sq===null||n6(sq)),mark("npCat",!!ct)];
+  const ids=["npName","npSize","npPrice","npOld","npCost","npQty","npCat"],ok=[mark("npName",nm.length>1),mark("npSize",!!sz),mark("npPrice",prOk),mark("npOld",op===0||(Number.isInteger(op)&&op<=1e6&&(!prOk||op>pr||na>0))),mark("npCost",n6(cs)),mark("npQty",sq===null||n6(sq)),mark("npCat",!!ct)];
   if(ok.includes(false)){$(ids[ok.indexOf(false)]).focus();return}
   if(P.some(p=>p.name.toLowerCase()===nm.toLowerCase()&&p.size.toLowerCase()===sz.toLowerCase())){mark("npName",false);$("npName").focus();toast("This product is already in the list.");return}
   if(LIVE){
@@ -311,7 +359,7 @@ $("npForm").addEventListener("submit",async e=>{
     const j=await apSave(body);npBusy=false;if(sb)sb.disabled=false;
     if(!j.ok){const f={name:"npName",size:"npSize",cat:"npCat",type:"npType",brand:"npBrand",price:"npPrice",old:"npOld",desc:"npDesc",cost:"npCost",stock:"npQty"}[j.field];if(f){if(f!=="npDesc")mark(f,false);$(f).focus()}return}
     if(j.cost)pcost[j.p.id]=+j.cost;
-    $("npForm").hidden=true;$("npOpen").hidden=false;apF="all";$("apQ").value="";drawAP();drawChips();drawGrid();drawHP();toast("New product added: "+j.p.name+" · "+j.p.size+" ✓");
+    $("npForm").hidden=true;$("npOpen").hidden=false;apF="all";$("apQ").value="";drawAP();drawChips();drawGrid();drawHP();toast("New product added: "+j.p.name+" · "+j.p.size+" · "+rs(j.p.price)+" ✓");
     $("apList").querySelector(`[data-pr="${j.p.id}"]`)?.focus();
     return;
   }

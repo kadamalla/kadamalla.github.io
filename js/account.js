@@ -115,7 +115,7 @@ const onPic=e=>{
 };
 $("pPic").addEventListener("change",onPic);$("pPic2").addEventListener("change",onPic);
 $("pPicRm").addEventListener("click",()=>{delete prof.pic;saveProf();drawProf();picMsg("Photo removed.",true);$("pPicT").parentElement.querySelector("input").focus()});
-const drawAcc=()=>{$("pfName").value=prof.name;$("pfPhone").value=prof.phone;mark("pfName",true);$("pMsg").textContent="";$("pPicMsg").textContent="";drawProf();drawAddrs()};
+const drawAcc=()=>{$("pfName").value=prof.name;$("pfPhone").value=prof.phone;mark("pfName",true);$("pMsg").textContent="";$("pPicMsg").textContent="";drawProf();drawAddrs();if(LIVE&&Auth.isIn())loadWal();drawWal()};
 
 // saved addresses at checkout
 const applySel=()=>{
