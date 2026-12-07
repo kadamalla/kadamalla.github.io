@@ -17,7 +17,7 @@ const view=()=>{
   const gate=adm&&(LIVE?!admWho:livePending());
   if(gate)isM=isMP=isAB=isAO=isAD=isADr=isAH=isAR=false;
   $("vAdmL").hidden=!gate;if(gate)drawAdmL();$("aTop").classList.toggle("gate",gate);$("admOut").hidden=!(LIVE&&admWho);
-  document.body.classList.toggle("is-admin",adm);$("aTop").hidden=!adm;$("admNote").hidden=!adm;$("vAdmP").hidden=!isMP;if(isMP){pDel=null;drawAP()}$("vAdmB").hidden=!isAB;if(isAB){bsDel=null;bsKOpen=false;drawBS()}
+  document.body.classList.toggle("is-admin",adm);$("aTop").hidden=!adm;$("aSide").hidden=!adm||gate;aOpen=false;sideSet();$("admNote").hidden=!adm;$("vAdmP").hidden=!isMP;if(isMP){pDel=null;drawAP()}$("vAdmB").hidden=!isAB;if(isAB){bsDel=null;bsKOpen=false;drawBS()}
   $("vAdmO").hidden=!isAO;if(isAO){aoCx=null;drawAO();if(LIVE&&admO)loadAdmO();if(LIVE&&admWho)loadAdmD()}$("vAdmD").hidden=!isAD;if(isAD){if(!dvDirty){dvA=clone(areas);dvS=clone(slots);$("dvMsg").textContent=""}drawDV()}
   $("vAdmDr").hidden=!isADr;if(isADr){if(LIVE&&drvLoaded){loadAdmD();if(!admO)loadAdmO()}drawADr()}$("vAdmH").hidden=!isAH;if(isAH)drawAH();
   $("vAdmR").hidden=!isAR;if(isAR)drawAR()
@@ -135,6 +135,20 @@ $("closeBtn").addEventListener("click",()=>setOpen(false));
 $("scrim").addEventListener("click",()=>setOpen(false));
 dr.querySelectorAll("a").forEach(a=>a.addEventListener("click",()=>setOpen(false)));
 document.addEventListener("keydown",e=>{if(e.key==="Escape")setOpen(false)});
+// admin menu on the left. Big screen: open, and ☰ hides or shows it (this browser remembers). Phone: ☰ slides it in over the page.
+const aSide=$("aSide"),aMenu=$("aMenu"),aWide=matchMedia("(min-width:900px)");
+let aOff=false,aOpen=false;try{aOff=localStorage.getItem("kd_aside")==="0"}catch(e){}
+const sideSet=()=>{const on=!aSide.hidden&&(aWide.matches?!aOff:aOpen);
+  document.body.classList.toggle("side-on",on);aMenu.setAttribute("aria-expanded",on);$("aScrim").hidden=!on||aWide.matches};
+const sideClose=back=>{if(aWide.matches||!aOpen)return;aOpen=false;sideSet();if(back)aMenu.focus()};
+aMenu.addEventListener("click",()=>{
+  if(aWide.matches){aOff=!aOff;try{localStorage.setItem("kd_aside",aOff?"0":"1")}catch(e){}sideSet();return}
+  aOpen=!aOpen;sideSet();if(aOpen)(aSide.querySelector("a[aria-current]")||aSide.querySelector("a")).focus()});
+$("aClose").addEventListener("click",()=>sideClose(true));
+$("aScrim").addEventListener("click",()=>sideClose(false));
+aSide.querySelectorAll("a").forEach(a=>a.addEventListener("click",()=>sideClose(false)));
+document.addEventListener("keydown",e=>{if(e.key==="Escape")sideClose(true)});
+aWide.addEventListener("change",()=>{aOpen=false;sideSet()});
 // the wallet on the home page opens My wallet on the account page
 let toWal=false;
 $("hWal").addEventListener("click",()=>{toWal=true});

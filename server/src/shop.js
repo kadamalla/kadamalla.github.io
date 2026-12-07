@@ -29,7 +29,7 @@
                                  a new category has no k. A category or kind that still has products can not be removed.
      GET  /api/admin/costs       -> {ok, costs: {id: cost}, manual: [ids of prices typed by hand], share: {on, off, wal}}
      POST /api/admin/share       {on, off, wal} -> {ok, share, n, products}   (n = prices changed)
-     POST /api/admin/product/delete {id}
+     POST /api/admin/product/delete {id} or {ids: [id, ...]} (up to 500) -> {ok, n}   (n = products removed)
      POST /api/admin/packs       {packs}
      POST /api/admin/site        {site}
      POST /api/admin/delivery    {areas, slots}   slot.max: orders in one time slot of one day (0 = no limit)
@@ -605,14 +605,22 @@ async function saveCats(env, b) {
   return json({ ok: true, cats: out, products });
 }
 
+// One product ({id}) or many at once ({ids}). D1 takes up to 100 values in one query, so the ids go in groups of 100.
 async function deleteProduct(env, b) {
-  const id = int(b.id, 1, 1e15), db = env.DB;
-  if (id === null) return fail("Not found.", 404);
-  await db.batch([
-    db.prepare("DELETE FROM products WHERE id = ?").bind(id),
-    db.prepare("DELETE FROM pics WHERE k = ?").bind("p-" + id)
-  ]);
-  return json({ ok: true });
+  const db = env.DB, many = Array.isArray(b.ids);
+  if (many && (b.ids.length < 1 || b.ids.length > 500)) return fail("Choose from 1 to 500 products.", 400);
+  const ids = [...new Set((many ? b.ids : [b.id]).map(v => int(v, 1, 1e15)))];
+  if (ids.includes(null)) return fail("Not found.", 404);
+  const steps = [];
+  for (let i = 0; i < ids.length; i += 100) {
+    const g = ids.slice(i, i + 100), q = g.map(() => "?").join(",");
+    steps.push(db.prepare(`DELETE FROM products WHERE id IN (${q})`).bind(...g));
+    steps.push(db.prepare(`DELETE FROM pics WHERE k IN (${q})`).bind(...g.map(id => "p-" + id)));
+  }
+  const out = await db.batch(steps);
+  let n = 0;
+  for (let i = 0; i < out.length; i += 2) n += (out[i].meta && out[i].meta.changes) || 0;
+  return json({ ok: true, n });
 }
 
 // a photo field of a pack or the home page: the same photo (its /api/pic url), a new photo, or "" (none)

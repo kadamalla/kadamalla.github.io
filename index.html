@@ -73,21 +73,28 @@
 
 <header class="atop" id="aTop" hidden>
   <div class="atopin">
+    <button class="amenu" id="aMenu" type="button" aria-controls="aSide" aria-expanded="false" aria-label="Admin menu" title="Show or hide the menu"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
     <span class="logo"><img src="img/logo.png" alt="Kadamalla" width="54" height="46"> <em class="abadge">Admin</em></span>
-    <nav class="anav" aria-label="Admin">
-      <a href="#admin/home" data-av="home">Home page</a>
-      <a href="#admin/orders" data-av="orders">Orders<span class="anb" id="aoN"></span></a>
-      <a href="#admin/packs" data-av="packs">Ready packs</a>
-      <a href="#admin/products" data-av="products">Products &amp; prices</a>
-      <a href="#admin/brands" data-av="brands">Brands &amp; sizes</a>
-      <a href="#admin/delivery" data-av="delivery">Delivery</a>
-      <a href="#admin/drivers" data-av="drivers">Drivers</a>
-      <a href="#admin/report" data-av="report">Report</a>
-    </nav>
     <a class="aback" href="#home">View shop <span aria-hidden="true">↗</span></a>
-    <button class="aback" id="admOut" type="button" hidden>Log out</button>
   </div>
 </header>
+
+<!-- admin menu on the left: big screen = stays open (Hide with ☰); phone = slides in -->
+<div class="ascrim" id="aScrim" hidden></div>
+<aside class="aside" id="aSide" aria-label="Admin menu" hidden>
+  <div class="asideh"><b>Menu</b><button class="icon" id="aClose" type="button" aria-label="Close menu"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+  <nav class="snav" aria-label="Admin">
+    <a href="#admin/home" data-av="home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11 12 4l9 7"/><path d="M5 10v10h14V10"/></svg>Home page</a>
+    <a href="#admin/orders" data-av="orders"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h4"/></svg>Orders<span class="anb" id="aoN"></span></a>
+    <a href="#admin/packs" data-av="packs"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8h14l-1 12H6z"/><path d="M9 8a3 3 0 0 1 6 0"/></svg>Ready packs</a>
+    <a href="#admin/products" data-av="products"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="7.5" r="1.5"/></svg>Products &amp; prices</a>
+    <a href="#admin/brands" data-av="brands"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>Brands &amp; sizes</a>
+    <a href="#admin/delivery" data-av="delivery"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h11v10H3zM14 10h4l3 3v3h-7"/><circle cx="7" cy="18" r="2"/><circle cx="17" cy="18" r="2"/></svg>Delivery</a>
+    <a href="#admin/drivers" data-av="drivers"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>Drivers</a>
+    <a href="#admin/report" data-av="report"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21h18M6 17v-6M11 17V5M16 17v-9"/></svg>Report</a>
+  </nav>
+  <button class="aout" id="admOut" type="button" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10"/></svg>Log out</button>
+</aside>
 
 <header class="atop dtop" id="dTop" hidden>
   <div class="atopin">
@@ -424,7 +431,14 @@
     </form>
     <label class="field" style="margin:12px 0" for="apQ"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="apQ" type="search" placeholder="Find a product…" autocomplete="off"></label>
     <div class="chips" id="apF" role="toolbar" aria-label="Show"></div>
+    <label class="chk apall" id="apAllW" hidden><input type="checkbox" id="apAll" aria-labelledby="apAllT"><span id="apAllT">Select all shown</span></label>
     <div class="aplist" id="apList"></div>
+    <div class="apsel" id="apSel" hidden>
+      <b id="apSelN" aria-live="polite"></b>
+      <button class="ghost" id="apSelX" type="button">Clear</button>
+      <button class="order del" id="apSelD" type="button"></button>
+      <small class="hint" id="apSelW" hidden>Deleted products can't be brought back.</small>
+    </div>
     <datalist id="apBrandL"></datalist>
   </section>
   <section id="vAdmB" hidden>

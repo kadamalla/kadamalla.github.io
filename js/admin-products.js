@@ -86,6 +86,21 @@ $("mUndo").addEventListener("click",()=>{draft=clone(packs);mDel=null;dirty=fals
 // admin: product photos
 const savePimg=()=>{try{localStorage.setItem("pimg",JSON.stringify(pimg));return true}catch(e){return !/quota/i.test(e.name+" "+e.message)}};
 let apF="all";
+// pick many products (the box on each photo), then delete them together. The picks stay when the search or filter changes.
+let psel=new Set(),bDel=false;
+const canDel=p=>LIVE||p.id>=1000;
+const selBar=()=>{
+  for(const id of psel){const p=byId(id);if(!p||!canDel(p))psel.delete(id)}
+  const n=psel.size,shown=[...$("apList").querySelectorAll("[data-psel]")],on=shown.filter(c=>c.checked).length,a=$("apAll");
+  if(!n)bDel=false;
+  $("apAllW").hidden=!shown.length;
+  $("apAllT").textContent="Select all shown ("+shown.length+")";
+  a.checked=!!shown.length&&on===shown.length;a.indeterminate=on>0&&on<shown.length;
+  $("apSel").hidden=!n;$("apSel").classList.toggle("warn",bDel);
+  $("apSelN").textContent=n+" selected";
+  $("apSelD").textContent=bDel?"Tap again to delete "+(n===1?"1 product":n+" products"):"Delete "+n;
+  $("apSelW").hidden=!bDel;
+};
 const isFav=id=>pfav.includes(id);
 const chgTxt=id=>{const c=pchg[id];if(!c)return"";const d=new Date(c[1]),t=new Date();
   return"Price changed "+(d.toDateString()===t.toDateString()?"today":"on "+d.toLocaleDateString("en-GB",{day:"numeric",month:"short"}))};
@@ -132,8 +147,8 @@ const drawAP=()=>{
     .sort((a,b)=>isFav(b.id)-isFav(a.id)||co.indexOf(a.cat)-co.indexOf(b.cat)||ki(a)-ki(b)||(a.brand||a.name).localeCompare(b.brand||b.name)||a.name.localeCompare(b.name)||a.price-b.price);
   $("apBrandL").innerHTML=[...new Set(P.map(p=>p.brand).filter(Boolean))].sort().map(b=>`<option value="${esc(b)}">`).join("");
   $("apCount").textContent=list.length+(list.length===1?" product":" products");
-  $("apList").innerHTML=list.map(p=>{const has=!!pimg[p.id],fv=isFav(p.id),out=isOut(p.id);return`<div class="aprow${fv?" isfav":""}${out?" out":""}">
-    <div class="pic" style="${tint(CATS[p.cat][1])}">${ppic(p)}</div>
+  $("apList").innerHTML=list.map(p=>{const has=!!pimg[p.id],fv=isFav(p.id),out=isOut(p.id),sl=canDel(p)&&psel.has(p.id);return`<div class="aprow${fv?" isfav":""}${out?" out":""}${sl?" sel":""}">
+    ${canDel(p)?`<label class="psel" title="Select"><input type="checkbox" data-psel="${p.id}"${sl?" checked":""} aria-label="Select ${esc(p.name)} ${esc(p.size)}"></label>`:""}<div class="pic" style="${tint(CATS[p.cat][1])}">${ppic(p)}</div>
     <div><b>${p.name}</b><small>${p.size} · ${CATS[p.cat][0]}${p.type?" · "+esc(p.type):""}${p.brand?" · "+esc(p.brand):""}${!LIVE&&p.id>=1000?" · Added by you":""}</small><span class="apst${has?" ok":""}">${has?"✓ Photo added":"No photo yet"}</span><span class="apst chg" data-chg="${p.id}">${chgTxt(p.id)}</span><label class="stk"><input type="checkbox" role="switch" data-stk="${p.id}"${pout.includes(p.id)?"":" checked"} aria-label="In stock: ${p.name}"><span>${stkLab(p.id)}</span></label>${LIVE||p.id>=1000?`<button type="button" class="rm del" data-pdel="${p.id}">${pDel===p.id?"Tap again to delete":"Delete product"}</button>`:""}</div>
     <button type="button" class="fav" data-fav="${p.id}" aria-pressed="${fv}" aria-label="Favorite: ${p.name}" title="${fv?"Remove from favorites":"Add to favorites"}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1 6.2L12 17.3 6.5 20.2l1-6.2L3 9.6l6.2-.9z"/></svg></button>
     <div class="prs"><label class="prw"><small>Our price</small><span class="prf">Rs<input type="number" inputmode="numeric" min="1" max="1000000" step="1" value="${p.price}" data-pr="${p.id}" aria-label="Our price of ${p.name} (Rs)"></span></label><label class="prw"><small>Shop price</small><span class="prf">Rs<input type="number" inputmode="numeric" min="1" max="1000000" step="1" value="${p.old0||""}" placeholder="None" data-op="${p.id}" aria-label="Shop price of ${p.name} (Rs)"></span></label>${offSpan(p)}
@@ -141,6 +156,7 @@ const drawAP=()=>{
     <div class="pmeta"><label class="prw"><small>Category</small><select data-pc="${p.id}" aria-label="Category of ${p.name}">${Object.entries(CATS).map(([k,[n]])=>`<option value="${k}"${k===p.cat?" selected":""}>${esc(n)}</option>`).join("")}</select></label><label class="prw"><small>Kind</small><select data-pt="${p.id}" aria-label="Kind of ${p.name}"><option value="">None</option>${CATS[p.cat][2].map(t=>`<option${t===p.type?" selected":""}>${esc(t)}</option>`).join("")}</select></label><label class="prw"><small>Brand</small><input data-pb="${p.id}" value="${esc(p.brand)}" maxlength="30" list="apBrandL" autocomplete="off" placeholder="None" aria-label="Brand of ${p.name}"></label></div>
     <div class="apbtn"><button type="button" class="ghost" data-psz="${p.id}" aria-label="Add another size of ${p.name}">+ Add size</button><label class="ghost upl"><input type="file" accept="image/*" class="sr" data-up="${p.id}" aria-label="${has?"Change":"Upload"} photo for ${p.name}">${has?"Change photo":"Add photo"}</label>${has?`<button type="button" class="rm" data-uprm="${p.id}" aria-label="Remove photo from ${p.name}">Remove</button>`:""}</div>
   </div>`}).join("")||`<p class="hint">${apF==="fav"&&!q?"No favorites yet. Tap the ☆ star on a product to add it here.":"No products found."}</p>`;
+  selBar();
 };
 // real shop: save one product on the server. Shows the error itself; returns the answer (j.p = the product).
 const apSave=async body=>{
@@ -393,6 +409,21 @@ $("apList").addEventListener("click",async e=>{const b=e.target.closest("[data-p
     pDel=null;liveGone(id);drawAP();drawGrid();drawHP();drawCart();toast(p.name+" deleted");$("npOpen").focus();liveLoad();return}
   pDel=null;demoGone(id);
   drawAP();drawGrid();drawHP();drawCart();toast(p.name+" deleted");$("npOpen").focus()});
+// many at once: tick the boxes, then Delete N, then tap again to be sure
+const selRow=(c,on)=>{c.checked=on;const id=+c.dataset.psel;if(on)psel.add(id);else psel.delete(id);c.closest(".aprow").classList.toggle("sel",on)};
+$("apList").addEventListener("change",e=>{const c=e.target.closest("[data-psel]");if(!c)return;bDel=false;selRow(c,c.checked);selBar()});
+$("apAll").addEventListener("change",e=>{bDel=false;$("apList").querySelectorAll("[data-psel]").forEach(c=>selRow(c,e.target.checked));selBar()});
+$("apSelX").addEventListener("click",()=>{psel.clear();bDel=false;drawAP();$("apQ").focus()});
+$("apSelD").addEventListener("click",async()=>{const b=$("apSelD"),ids=[...psel].filter(id=>{const p=byId(id);return p&&canDel(p)});if(!ids.length||b.disabled)return;
+  if(!bDel){bDel=true;selBar();return}
+  const m=(ids.length===1?byId(ids[0]).name:ids.length+" products")+" deleted";
+  if(LIVE){b.disabled=true;b.textContent="Deleting…";
+    const j=await sapi("/admin/product/delete",{ids});b.disabled=false;
+    if(!j.ok){bDel=false;if(!admFail(j)){toast(j.err);selBar()}return}
+    ids.forEach(id=>liveGone(id))}
+  else ids.forEach(id=>demoGone(id));
+  psel.clear();bDel=false;pDel=null;
+  drawAP();drawGrid();drawHP();drawCart();toast(m);$("npOpen").focus();if(LIVE)liveLoad()});
 
 // ---------- category, kind and brand of a product (the selects on each product) ----------
 let ptbBusy=false;
