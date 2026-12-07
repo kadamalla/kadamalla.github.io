@@ -402,7 +402,7 @@
   </section>
   <section id="vAdmB" hidden>
     <div class="phead"><h1>Brands &amp; sizes</h1><span id="bsCount"></span></div>
-    <p class="rules"><b>How it works:</b> pick a category (Rice), then a kind (Keeri samba). Add each brand of that kind (Araliya, Nipuna…) with its first size and price. Then add its other sizes on the brand's card. Customers see the same steps: Rice → Keeri samba → brand → size. <b>Photo:</b> add one photo for each brand. All its sizes show it, and customers see it when they pick that brand. <b>Price:</b> type it and press Enter. It saves at once. <b>Cost and stock count:</b> in <a class="lnk" href="#admin/products">Products &amp; prices</a>.</p>
+    <p class="rules"><b>How it works:</b> pick a category (Rice), then a kind (Keeri samba). Add each brand of that kind (Araliya, Nipuna…) with its first size and price. Then add its other sizes on the brand's card. Customers see the same steps: Rice → Keeri samba → brand → size. <b>Photos:</b> give each size its own photo (tap the photo box next to the size), or add one photo for all sizes of a brand. Customers see the photo of the brand and size they pick. <b>Price:</b> type it and press Enter. It saves at once. <b>Cost and stock count:</b> in <a class="lnk" href="#admin/products">Products &amp; prices</a>.</p>
     <h2 class="bsh">1. Category</h2>
     <div class="chips" id="bsCats" role="toolbar" aria-label="Category"></div>
     <h2 class="bsh">2. Kind</h2>
@@ -411,8 +411,6 @@
       <label class="f"><span id="bsKL">New kind</span><input id="bsKN" maxlength="30" autocomplete="off" placeholder="e.g. Keeri samba"></label>
       <button class="ghost" type="submit">Add kind</button><button class="rm" type="button" id="bsKX">Cancel</button>
     </form>
-    <h2 class="bsh" id="bsH">3. Brands</h2>
-    <div class="bslist" id="bsList"></div>
     <form class="box bsnew" id="bsNew" novalidate>
       <h2 id="bsNewH">Add a brand</h2>
       <div class="bsnewg">
@@ -423,6 +421,8 @@
       </div>
       <button class="addbtn" type="submit">+ Add</button>
     </form>
+    <h2 class="bsh" id="bsH">3. Brands</h2>
+    <div class="bslist" id="bsList"></div>
     <datalist id="bsBrL"></datalist>
   </section>
 

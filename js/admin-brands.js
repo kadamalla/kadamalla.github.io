@@ -2,7 +2,7 @@
    Admin: Brands & sizes. Pick a category (Rice), then a kind (Keeri samba).
    Add the brands of that kind (Araliya, Nipuna…), and give each brand its sizes and prices.
    One product in the shop = one size of one brand. Customers see the same steps:
-   category → kind → brand → size. Each brand can have one photo: customers see it when they pick that brand.
+   category → kind → brand → size. Each size can have its own photo, or a brand can have one photo for all its sizes.
    Cost and stock count stay in "Products & prices". */
 let bsC="",bsK=null,bsDel=null,bsBusy=false,bsGs=[],bsKOpen=false;
 const BS_SH={hal:"sack",biscuits:"box",drinks:"bottle",choc:"box",sauce:"bottle",home:"box"};
@@ -36,17 +36,18 @@ const drawBS=()=>{
   $("bsCount").textContent=bsS(bsGs.length,bsK?"brand":"product")+" · "+bsS(nS,"size");
   $("bsH").textContent=bsK?"3. Brands of "+bsK:"3. "+cn+" without a kind";
   const mv=bsK===""&&kinds.length;
-  const row=(g,p)=>{const off=pout.includes(p.id),nm=esc((g.brand||g.name)+" "+p.size);return`<div class="bsrow${isOut(p.id)?" out":""}">
+  const row=(g,p)=>{const off=pout.includes(p.id),nm=esc((g.brand||g.name)+" "+p.size),im=pimg[p.id];return`<div class="bsrow${isOut(p.id)?" out":""}">
+      <label class="bspic${im?" has":""}" style="${tint(CATS[bsC][1])}"><input type="file" accept="image/*" class="sr" data-szph="${p.id}" aria-label="${im?"Change":"Add"} the photo of ${nm}">${im?`<img src="${im}" alt="">`:`<span aria-hidden="true">+ Photo</span>`}</label>
       <b>${esc(p.size)}</b>
       <span class="prf">Rs<input type="number" inputmode="numeric" min="1" max="1000000" step="1" value="${p.price}" data-bp="${p.id}" aria-label="Price of ${nm} (Rs)"></span>
       <label class="stk"><input type="checkbox" role="switch" data-bo="${p.id}"${off?"":" checked"} aria-label="In stock: ${nm}"><span>${stkLab(p.id)}</span></label>
-      ${bsCanDel(p)?`<button type="button" class="rm del" data-bsd="${p.id}" aria-label="Delete ${nm}">${bsDel===p.id?"Tap again to delete":"Delete"}</button>`:""}</div>`};
+      <span class="bsra">${im?`<button type="button" class="rm" data-szphrm="${p.id}" aria-label="Remove the photo of ${nm}">Remove photo</button>`:""}${bsCanDel(p)?`<button type="button" class="rm del" data-bsd="${p.id}" aria-label="Delete ${nm}">${bsDel===p.id?"Tap again to delete":"Delete"}</button>`:""}</span></div>`};
   $("bsList").innerHTML=bsGs.map((g,i)=>{const auto=g.brand&&g.name.toLowerCase()===(g.brand+" "+bsK).toLowerCase(),all=g.sizes.every(bsCanDel),dk="b:"+g.key;return`<div class="bscard">
     <div class="bshead"><div class="pic" style="${tint(CATS[bsC][1])}">${ppic(g.sizes[0])}</div>
       <div class="bsbn"><label class="f">${bsK?"Brand":"Brand (optional)"}<input data-bn="${i}" value="${esc(g.brand)}" maxlength="30" autocomplete="off" list="bsBrL" placeholder="${bsK?"Brand name":"None"}"></label>
       ${auto?"":`<small>Name: ${esc(g.name)}</small>`}</div>
       <span class="bsn">${bsS(g.sizes.length,"size")}</span></div>
-    ${(()=>{const has=g.sizes.some(p=>pimg[p.id]),nm=esc(g.brand||g.name);return`<div class="bsph"><label class="ghost upl"><input type="file" accept="image/*" class="sr" data-bph="${i}" aria-label="${has?"Change":"Add"} the photo of ${nm}">${has?"Change photo":"Add photo"}</label>${has?`<button type="button" class="rm" data-bphrm="${i}" aria-label="Remove the photo of ${nm}">Remove photo</button>`:""}<small>${has?"Customers see this photo when they pick "+nm+".":"No photo yet. Customers see a drawing."}</small></div>`})()}
+    ${(()=>{const has=g.sizes.some(p=>pimg[p.id]),nm=esc(g.brand||g.name);return`<div class="bsph"><label class="ghost upl"><input type="file" accept="image/*" class="sr" data-bph="${i}" aria-label="One photo for all sizes of ${nm}">One photo for all sizes</label>${has?`<button type="button" class="rm" data-bphrm="${i}">${bsDel==="ph:"+g.key?"Tap again to remove all photos":"Remove all photos"}</button>`:""}<small>${has?"Customers see the photo of the size they pick. A size with no photo shows another size's photo.":"No photos yet. Customers see a drawing. Add one photo for all sizes here, or tap + Photo next to a size."}</small></div>`})()}
     <div class="bssz">${g.sizes.map(p=>row(g,p)).join("")}</div>
     <form class="bsadd" data-bsa="${i}" novalidate><input name="size" maxlength="20" autocomplete="off" placeholder="New size, e.g. 10 kg" aria-label="New size of ${esc(g.brand||g.name)}"><span class="prf">Rs<input name="price" type="number" inputmode="numeric" min="1" max="1000000" step="1" placeholder="Price" aria-label="Price of the new size (Rs)"></span><button class="ghost" type="submit">+ Add size</button></form>
     ${mv||all?`<div class="bsfoot">${mv?`<label class="prw"><small>Move to kind</small><select data-bmv="${i}" aria-label="Move ${esc(g.brand||g.name)} to a kind"><option value="">Pick a kind…</option>${kinds.map(k=>`<option>${esc(k)}</option>`).join("")}</select></label>`:""}${all?`<button type="button" class="rm del" data-bdb="${i}">${bsDel===dk?"Tap again to delete all "+bsS(g.sizes.length,"size"):"Delete "+(bsK?"brand":"product")}</button>`:""}</div>`:""}
@@ -102,6 +103,7 @@ $("bsKF").addEventListener("submit",e=>{e.preventDefault();bsRun(async()=>{
 // ---------- the brand cards ----------
 $("bsList").addEventListener("change",e=>{
   const ph=e.target.closest("[data-bph]");if(ph){bsPhoto(ph);return}
+  const sp=e.target.closest("[data-szph]");if(sp){bsSzPhoto(sp);return}
   const pr=e.target.closest("[data-bp]");if(pr){bsPrice(pr);return}
   const sk=e.target.closest("[data-bo]");if(sk){bsStock(sk);return}
   const bn=e.target.closest("[data-bn]");if(bn){bsRename(bn);return}
@@ -180,9 +182,22 @@ const bsPicSet=async(g,d)=>{                                     // d = photo, o
 const bsPicDone=(key,m)=>{drawBS();bsShop();drawCats();toast(m);const i=bsGs.findIndex(x=>x.key===key);if(i>=0)bsFocus(`[data-bph="${i}"]`)};
 const bsPhoto=inp=>{const g=bsGs[+inp.dataset.bph],f=inp.files[0];inp.value="";if(!g||!f)return;
   bsCrop(f).then(d=>{if(d)bsRun(async()=>{if(LIVE)toast("Saving the photo…");
-    if(await bsPicSet(g,d))bsPicDone(g.key,"Photo saved for "+(g.brand||g.name)+" ✓");else drawBS()})})};
+    if(await bsPicSet(g,d))bsPicDone(g.key,"Photo saved for all sizes of "+(g.brand||g.name)+" ✓");else drawBS()})})};
 $("bsList").addEventListener("click",e=>{const b=e.target.closest("[data-bphrm]");if(!b)return;const g=bsGs[+b.dataset.bphrm];if(!g)return;
-  bsRun(async()=>{if(await bsPicSet(g,""))bsPicDone(g.key,"Photo removed from "+(g.brand||g.name));else drawBS()})});
+  if(bsDel!=="ph:"+g.key){bsDel="ph:"+g.key;drawBS();bsFocus(`[data-bphrm="${b.dataset.bphrm}"]`);return}
+  bsRun(async()=>{bsDel=null;if(await bsPicSet(g,""))bsPicDone(g.key,"Photos removed from "+(g.brand||g.name));else drawBS()})});
+// a photo for one size
+const bsOnePic=async(id,d)=>{
+  if(LIVE)return(await apSave({id,img:d})).ok;
+  const old=pimg[id];if(d)pimg[id]=d;else delete pimg[id];
+  if(!savePimg()){if(old)pimg[id]=old;else delete pimg[id];toast("Not enough space to save this photo. Remove some photos and try again.");return false}
+  return true};
+const bsOneDone=(id,m)=>{drawBS();bsShop();drawCats();toast(m);bsFocus(`[data-szph="${id}"]`)};
+const bsSzPhoto=inp=>{const id=+inp.dataset.szph,p=byId(id),f=inp.files[0];inp.value="";if(!p||!f)return;
+  bsCrop(f).then(d=>{if(d)bsRun(async()=>{if(LIVE)toast("Saving the photo…");
+    if(await bsOnePic(id,d))bsOneDone(id,"Photo saved for "+(p.brand||p.name)+" "+p.size+" ✓");else drawBS()})})};
+$("bsList").addEventListener("click",e=>{const b=e.target.closest("[data-szphrm]");if(!b)return;const id=+b.dataset.szphrm,p=byId(id);if(!p)return;
+  bsRun(async()=>{if(await bsOnePic(id,""))bsOneDone(id,"Photo removed from "+(p.brand||p.name)+" "+p.size);else drawBS()})});
 
 // + Add size on a brand card
 $("bsList").addEventListener("submit",e=>{const f=e.target.closest("[data-bsa]");if(!f)return;e.preventDefault();
