@@ -136,8 +136,7 @@ const loadAdmO=()=>admBusy||(admBusy=(async()=>{
     aoBadge();if(!same&&!$("vAdmO").hidden&&!aoTyping())aoRedraw();if(!same&&drvLoaded&&!$("vAdmDr").hidden)drawADr();if(!same&&!$("vAdmR").hidden)drawAR();
   }
   else if(!admFail(j)&&!admO){const t=`<p class="hint">${esc(j.err)}</p>`;
-    if(!$("vAdmO").hidden)$("aoList").innerHTML=t+`<button type="button" class="ghost" data-aoretry>Try again</button>`;
-    if(!$("vAdmR").hidden)$("arBody").innerHTML=t+`<button type="button" class="ghost" data-arretry>Try again</button>`}
+    if(!$("vAdmO").hidden)$("aoList").innerHTML=t+`<button type="button" class="ghost" data-aoretry>Try again</button>`;}
 })());
 // draw the orders again and keep the keyboard focus on the same button
 const aoRedraw=()=>{

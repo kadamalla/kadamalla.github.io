@@ -20,7 +20,7 @@ const view=()=>{
   document.body.classList.toggle("is-admin",adm);$("aTop").hidden=!adm;$("admNote").hidden=!adm;$("vAdmP").hidden=!isMP;if(isMP){pDel=null;drawAP()}
   $("vAdmO").hidden=!isAO;if(isAO){aoCx=null;drawAO();if(LIVE&&admO)loadAdmO();if(LIVE&&admWho)loadAdmD()}$("vAdmD").hidden=!isAD;if(isAD){if(!dvDirty){dvA=clone(areas);dvS=clone(slots);$("dvMsg").textContent=""}drawDV()}
   $("vAdmDr").hidden=!isADr;if(isADr){if(LIVE&&drvLoaded){loadAdmD();if(!admO)loadAdmO()}drawADr()}$("vAdmH").hidden=!isAH;if(isAH)drawAH();
-  $("vAdmR").hidden=!isAR;if(isAR){drawAR();if(LIVE&&admO)loadAdmO();if(LIVE&&admWho)loadAdmD()}
+  $("vAdmR").hidden=!isAR;if(isAR)drawAR()
   document.body.classList.toggle("is-driver",isDr);$("dTop").hidden=!isDr;$("vDrv").hidden=!isDr;if(isDr){dHtml="";drawDrv(h.slice(7))}
   $("vOrd").hidden=!isO;if(isO){drawOrd();if(LIVE&&mineO)loadMine()}aoBadge();
   document.querySelectorAll("[data-av]").forEach(a=>a.toggleAttribute("aria-current",adm&&h==="admin/"+a.dataset.av));
@@ -78,6 +78,7 @@ $("coForm").addEventListener("submit",e=>{
     sub:t,fee:d,total:t+d,areaFee:ar.fee,freeOver:+site.freeOver||0,area:ar.name,addr:$("cAddr").value.trim(),pin,note:$("cNote").value.trim(),day:day.v,slot:sl.name+" "+sl.time,
     pay:card?"Card (PayHere)":"Cash on delivery",packs:pkNames(),status:0,hist:[[0,Date.now()]]};
   o.disc=o.items.reduce((s,x)=>s+(x[5]?x[3]*(x[5]-x[4]):0),0);   // what the offers saved
+  o.ic={};o.items.forEach(([id])=>{if(+pcost[id]>0)o.ic[id]=+pcost[id]});
   o.stk=o.items.filter(([id])=>stkOf(id)!==null).map(([id,,,q])=>{pstk[id]=Math.max(0,stkOf(id)-q);return[id,q]});
   if(o.stk.length){svj("pstk",pstk);drawGrid();drawHP()}
   orders.unshift(o);saveO();lastOrder=o;

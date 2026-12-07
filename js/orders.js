@@ -94,7 +94,14 @@ const aoMsg=(o,to)=>to===4?o.no+" was cancelled":o.no+" moved to: "+ST[to];
 const aoSet=async(o,to)=>{
   aoCx=null;
   if(!LIVE){
-    const fwd=to<4&&to>o.status&&o.status<4;histTo(o,to);saveO();aoRedraw();
+    const fwd=to<4&&to>o.status&&o.status<4;let mv=false;
+    if(to===4&&o.status!==4){(o.stk||[]).forEach(([id,q])=>{if(stkOf(id)!==null)pstk[id]=stkOf(id)+q});mv=!!(o.stk||[]).length;o.stk=[]}
+    else if(o.status===4&&to<4){
+      const sh=o.items.find(([id,,,q])=>stkOf(id)!==null&&q>stkOf(id));
+      if(sh){toast("Not enough stock of "+sh[1]+" ("+stkOf(sh[0])+" left). Add stock first, or change the items.");return}
+      o.stk=o.items.filter(([id])=>stkOf(id)!==null).map(([id,,,q])=>{pstk[id]=stkOf(id)-q;return[id,q]});mv=!!o.stk.length}
+    if(mv){svj("pstk",pstk);drawGrid();drawHP()}
+    histTo(o,to);saveO();aoRedraw();
     toast(fwd?"WhatsApp sent to "+o.phone+": "+ST[to]+" (demo)":aoMsg(o,to));return;
   }
   aoBusy=o.no;aoRedraw();
@@ -196,6 +203,13 @@ const aoEdSave=async o=>{
   const same=r.items.length===o.items.length&&r.items.every((x,i)=>o.items[i][0]===x[0]&&o.items[i][3]===x[3]);
   if(same){aoEd=null;edDraw(`[data-no="${o.no}"] [data-edit]`);toast("No changes.");return}
   if(!LIVE){
+    const tk=new Map((o.stk||[]).map(([id,q])=>[id,q])),oq=new Map(o.items.map(x=>[x[0],x[3]])),nq=new Map(r.items.map(x=>[x[0],x[3]])),mv=[],stk=[];
+    for(const id of new Set([...nq.keys(),...tk.keys()])){
+      const was=tk.get(id)||0,s=stkOf(id),now=s!==null?Math.max(0,was+(nq.get(id)||0)-(oq.get(id)||0)):0;
+      if(s!==null&&now-was>s){toast("Only "+s+" more of "+(byId(id)?.name||"this item")+" in stock.");return}
+      if(s!==null&&now!==was)mv.push([id,was-now]);if(now)stk.push([id,now])}
+    mv.forEach(([id,d])=>{pstk[id]=stkOf(id)+d});o.stk=stk;if(mv.length){svj("pstk",pstk);drawGrid();drawHP()}
+    const ic={};r.items.forEach(([id])=>{const c=+(o.ic&&o.ic[id])||+pcost[id]||0;if(c>0)ic[id]=c});o.ic=ic;
     if(o.was==null)o.was=o.total;o.ed=[...(Array.isArray(o.ed)?o.ed:[]),Date.now()].slice(-20);
     Object.assign(o,{items:r.items,sub:r.sub,disc:r.disc,fee:r.fee,total:r.total,areaFee:r.base,freeOver:r.free});
     saveO();aoEd=null;edDraw(`[data-no="${o.no}"] [data-edit]`);toast("Saved. New total "+rs(o.total)+" (demo)");return;
@@ -208,38 +222,79 @@ const aoEdSave=async o=>{
   toast(j.err);if(j.reload){aoEd=null;loadAdmO()}aoRedraw();
 };
 
-// ---------- admin: report (sales, delivery fees, the cash each driver collected) ----------
-let arP="today";
+// ---------- admin: report (sales, profit, the cash each driver collected) ----------
+// Real shop: the server works it out from every order (/api/admin/report). Demo: worked out here the same way.
+let arP="today",arR=null,arK="",arSeq=0,arGot=null,arBusy=false,arLast=null;
 const AR_P=[["today","Today"],["7","Last 7 days"],["month","This month"],["all","All"]];
 const arFrom=k=>{if(k==="all")return 0;const d=new Date();d.setHours(0,0,0,0);if(k==="7")d.setDate(d.getDate()-6);else if(k==="month")d.setDate(1);return d.getTime()};
 const doneAt=o=>{let t=0;for(const[x,ts]of o.hist||[])if(x===3)t=ts;return t||o.date};   // when it was delivered
 const arTbl=(head,rows,foot)=>{const td=(c,i,t="td")=>`<${t}${i?' class="n"':""}>${c}</${t}>`;
   return`<table class="artb"><thead><tr>${head.map((c,i)=>td(c,i,"th")).join("")}</tr></thead><tbody>${rows.map(r=>`<tr>${r.map((c,i)=>td(c,i)).join("")}</tr>`).join("")}</tbody>${foot?`<tfoot><tr>${foot.map((c,i)=>td(c,i)).join("")}</tr></tfoot>`:""}</table>`};
-const drawAR=()=>{
-  $("arF").innerHTML=AR_P.map(([k,n])=>`<button type="button" class="chip" data-arp="${k}" aria-pressed="${arP===k}">${n}</button>`).join("");
-  if(LIVE&&!admO){$("arCount").textContent="";$("arBody").innerHTML=`<p class="hint">Loading orders…</p>`;loadAdmO();return}
-  const from=arFrom(arP),all=aoAll(),inP=all.filter(o=>o.date>=from),ok=inP.filter(o=>o.status!==4),cx=inP.length-ok.length;
-  const sum=(L,f)=>L.reduce((s,x)=>s+(+f(x)||0),0);
-  const dl=ok.filter(o=>o.status===3),open=ok.filter(o=>o.status<3);
-  $("arCount").textContent=ok.length+(ok.length===1?" order":" orders");
-  const tile=(n,v,s="")=>`<div><span>${n}</span><b>${v}</b>${s?`<small>${s}</small>`:""}</div>`;
-  // cash: delivered cash on delivery orders, on the day they were delivered
-  const cm=new Map();
-  all.filter(o=>o.status===3&&o.pay==="Cash on delivery"&&doneAt(o)>=from).forEach(o=>{const n=drvOf(o)?.name||"No driver",c=cm.get(n)||{n:0,t:0};c.n++;c.t+=+o.total||0;cm.set(n,c)});
-  const cash=[...cm].sort((a,b)=>b[1].t-a[1].t);
-  // the products that sold most
-  const pm=new Map();
-  ok.forEach(o=>o.items.forEach(([id,nm,sz,q,pr])=>{const c=pm.get(id)||{nm:nm+(sz?" · "+sz:""),q:0,t:0};c.q+=q;c.t+=q*pr;pm.set(id,c)}));
-  const top=[...pm.values()].sort((a,b)=>b.q-a.q||b.t-a.t).slice(0,10);
-  // day by day
-  const dm=new Map();
-  ok.forEach(o=>{const d=new Date(o.date);d.setHours(0,0,0,0);const k=d.getTime(),c=dm.get(k)||{n:0,t:0};c.n++;c.t+=+o.total||0;dm.set(k,c)});
-  const days=[...dm].sort((a,b)=>b[0]-a[0]),fd=k=>new Date(k).toLocaleDateString("en-GB",{weekday:"short",day:"numeric",month:"short"});
-  $("arBody").innerHTML=`<div class="arst">${tile("Orders",ok.length,cx?cx+" cancelled (not counted)":"")}${tile("Sales",rs(sum(ok,o=>o.total)),"Items + delivery")}${tile("Items",rs(sum(ok,o=>o.sub??o.total-(o.fee||0))))}${tile("Delivery fees",rs(sum(ok,o=>o.fee)))}${tile("Offers saved",rs(sum(ok,o=>o.disc)),"What customers saved")}${tile("Delivered",dl.length,rs(sum(dl,o=>o.total)))}${tile("Not delivered yet",open.length,rs(sum(open,o=>o.total)))}</div>
-  <div class="box"><h2>Cash from drivers</h2><p class="hint">Cash on delivery orders that were delivered${arP==="all"?"":" in this time"}. Each driver should give you this amount.</p>${cash.length?arTbl(["Driver","Orders","Cash"],cash.map(([n,c])=>[esc(n),c.n,rs(c.t)]),["Total",sum(cash,x=>x[1].n),rs(sum(cash,x=>x[1].t))]):`<p class="hint" style="margin:0">No cash orders delivered${arP==="all"?"":" in this time"}.</p>`}</div>
-  <div class="box"><h2>Top products</h2>${top.length?arTbl(["Product","Qty","Amount"],top.map(p=>[esc(p.nm),p.q,rs(p.t)])):`<p class="hint" style="margin:0">No orders${arP==="all"?"":" in this time"}.</p>`}</div>
-  ${days.length>1?`<div class="box"><h2>By day</h2>${arTbl(["Day","Orders","Sales"],days.map(([k,c])=>[fd(k),c.n,rs(c.t)]))}</div>`:""}
-  ${LIVE&&all.length>=300?`<p class="hint">Only the newest 300 orders are counted.</p>`:""}`;
+const arDay=t=>{const d=new Date(t);return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")};
+// demo: the same numbers the server gives
+const arCalc=(all,from)=>{
+  const inP=all.filter(o=>o.date>=from),ok=inP.filter(o=>o.status!==4),sum=(L,f)=>L.reduce((s,x)=>s+(+f(x)||0),0);
+  const dl=ok.filter(o=>o.status===3),open=ok.filter(o=>o.status<3),pm=new Map(),dm=new Map(),pf={sales:0,cost:0,miss:0,lines:0};
+  ok.forEach(o=>{
+    o.items.forEach(([id,nm,sz,q,pr])=>{const c=pm.get(id)||{id,nm:nm+(sz?" · "+sz:""),q:0,t:0};c.q+=q;c.t+=q*pr;pm.set(id,c);
+      const k=+(o.ic&&o.ic[id])||+pcost[id]||0;pf.lines++;if(k>0){pf.sales+=q*pr;pf.cost+=q*k}else pf.miss++});
+    const d=arDay(o.date),c=dm.get(d)||{d,n:0,t:0};c.n++;c.t+=+o.total||0;dm.set(d,c)});
+  const cod=all.filter(o=>o.status===3&&o.pay==="Cash on delivery"),cm=new Map(),hm=new Map();
+  cod.filter(o=>doneAt(o)>=from).forEach(o=>{const k=o.drv||0,c=cm.get(k)||{drv:o.drv||null,name:drvOf(o)?.name||"",n:0,t:0};c.n++;c.t+=+o.total||0;cm.set(k,c)});
+  cod.filter(o=>o.drv&&!o.cashIn).forEach(o=>{const c=hm.get(o.drv)||{drv:o.drv,name:drvOf(o)?.name||"",n:0,t:0,nos:[],old:doneAt(o)};c.n++;c.t+=+o.total||0;c.nos.push(o.no);c.old=Math.min(c.old,doneAt(o));hm.set(o.drv,c)});
+  return{n:ok.length,cx:inP.length-ok.length,sales:sum(ok,o=>o.total),items:sum(ok,o=>o.sub??o.total-(o.fee||0)),fees:sum(ok,o=>o.fee),disc:sum(ok,o=>o.disc),
+    dl:{n:dl.length,t:sum(dl,o=>o.total)},open:{n:open.length,t:sum(open,o=>o.total)},
+    top:[...pm.values()].sort((a,b)=>b.q-a.q||b.t-a.t).slice(0,10),profit:pf,
+    days:[...dm.values()].sort((a,b)=>a.d<b.d?1:-1),cash:[...cm.values()].sort((a,b)=>b.t-a.t),held:[...hm.values()].sort((a,b)=>b.t-a.t)};
 };
-$("arF").addEventListener("click",e=>{const b=e.target.closest("[data-arp]");if(!b)return;arP=b.dataset.arp;drawAR();$("arF").querySelector(`[data-arp="${arP}"]`).focus()});
-$("arBody").addEventListener("click",e=>{if(e.target.closest("[data-arretry]"))drawAR()});
+const drawAR=async()=>{
+  $("arF").innerHTML=AR_P.map(([k,n])=>`<button type="button" class="chip" data-arp="${k}" aria-pressed="${arP===k}">${n}</button>`).join("");
+  const from=arFrom(arP),k=arP+"|"+from;
+  if(!LIVE){arR=arCalc(aoAll(),from);arK=k;arShow();return}
+  if(arK!==k)arR=null;
+  if(!arR){$("arCount").textContent="";$("arBody").innerHTML=`<p class="hint">Working out the report…</p>`}
+  const my=++arSeq,j=await sapi("/admin/report?from="+from);
+  if(my!==arSeq)return;   // a newer one was asked for
+  if(j.ok&&j.r){arR=j.r;arK=k;if(!$("vAdmR").hidden)arShow();return}
+  if(admFail(j))return;
+  if(arR){toast(j.err||"Could not load the report.");return}
+  $("arBody").innerHTML=`<p class="hint">${esc(j.err||"Could not load the report.")}</p><button type="button" class="ghost" data-arretry>Try again</button>`;
+};
+const arShow=()=>{
+  const r=arR,inT=arP==="all"?"":" in this time",P=r.profit||{sales:0,cost:0,miss:0,lines:0},none=!P.lines||P.miss>=P.lines,pr=P.sales-P.cost;
+  const tile=(n,v,s="",c="")=>`<div${c?` class="${c}"`:""}><span>${n}</span><b>${v}</b>${s?`<small>${s}</small>`:""}</div>`;
+  const fd=d=>new Date(d+"T00:00").toLocaleDateString("en-GB",{weekday:"short",day:"numeric",month:"short"}),dn=x=>esc(x.name||(x.drv?"Driver":"No driver"));
+  const since=t=>{const d=Math.floor((Date.now()-t)/86400000);return d<1?"today":d===1?"1 day ago":d+" days ago"};
+  const held=r.held||[],cash=r.cash||[],sum=(L,f)=>L.reduce((s,x)=>s+(+f(x)||0),0);
+  $("arCount").textContent=r.n+(r.n===1?" order":" orders");
+  $("arBody").innerHTML=`<div class="arst">${tile("Orders",r.n,r.cx?r.cx+" cancelled (not counted)":"")}${tile("Sales",rs(r.sales),"Items + delivery")}${tile("Items",rs(r.items))}${tile("Delivery fees",rs(r.fees))}${tile("Offers saved",rs(r.disc),"What customers saved")}${tile("Delivered",r.dl.n,rs(r.dl.t))}${tile("Not delivered yet",r.open.n,rs(r.open.t))}${tile("Profit",none?"–":rs(pr),none?"Add cost prices in Products":P.sales>0?Math.round(pr*100/P.sales)+"% of "+rs(P.sales)+" items":"",none?"":pr<0?"loss":"gain")}</div>
+  ${P.miss&&!none?`<p class="hint">${P.miss} of ${P.lines} items sold have no cost price, so they are not in the profit. Add cost prices in Products.</p>`:""}
+  <div class="box"><h2>Cash still with drivers</h2><p class="hint">Cash on delivery orders that were delivered, but the driver has not given you the cash yet. When you get it, tap “Got the cash”.</p>
+  ${arLast?`<p class="arok" role="status">Got ${rs(arLast.t)} from ${esc(arLast.name||"the driver")}. <button type="button" class="linkb" data-arundo${arBusy?" disabled":""}>Undo</button></p>`:""}
+  ${held.length?arTbl(["Driver","Orders","Cash",""],held.map(h=>[`${dn(h)}<small class="arsub">Oldest: ${since(h.old)}</small>`,h.n,`<b>${rs(h.t)}</b>`,`<button type="button" class="ghost argot${arGot===String(h.drv)?" sure":""}" data-argot="${h.drv}"${arBusy?" disabled":""}>${arGot===String(h.drv)?"Tap again: got "+rs(h.t):"Got the cash"}</button>`]),held.length>1?["Total",sum(held,x=>x.n),rs(sum(held,x=>x.t)),""]:null):`<p class="hint" style="margin:0">No cash is with drivers now.</p>`}</div>
+  <div class="box"><h2>Cash from drivers</h2><p class="hint">Cash on delivery orders that were delivered${inT}.</p>${cash.length?arTbl(["Driver","Orders","Cash"],cash.map(c=>[dn(c),c.n,rs(c.t)]),["Total",sum(cash,x=>x.n),rs(sum(cash,x=>x.t))]):`<p class="hint" style="margin:0">No cash orders delivered${inT}.</p>`}</div>
+  <div class="box"><h2>Top products</h2>${r.top.length?arTbl(["Product","Qty","Amount"],r.top.map(p=>[esc(p.nm),p.q,rs(p.t)])):`<p class="hint" style="margin:0">No orders${inT}.</p>`}</div>
+  ${r.days.length>1?`<div class="box"><h2>By day</h2>${arTbl(["Day","Orders","Sales"],r.days.map(c=>[fd(c.d),c.n,rs(c.t)]))}</div>`:""}`;
+};
+// the driver gave the shop the cash (tap twice). Undo takes the mark off again.
+const arCash=async(id,undo)=>{
+  if(arBusy||!arR)return;
+  let h;
+  if(undo){if(!arLast)return;h=arLast}
+  else{h=(arR.held||[]).find(x=>String(x.drv)===id);if(!h)return;
+    if(arGot!==id){arGot=id;arShow();$("arBody").querySelector(`[data-argot="${id}"]`)?.focus();return}}
+  arGot=null;
+  const done=()=>{arLast=undo?null:{nos:h.nos,name:h.name,t:h.t};toast(undo?"Undone. The cash is with "+(h.name||"the driver")+" again.":"Got "+rs(h.t)+" from "+(h.name||"the driver")+".");drawAR()};
+  if(!LIVE){const at=Date.now();orders.forEach(o=>{if(h.nos.includes(o.no)){if(undo)delete o.cashIn;else if(!o.cashIn)o.cashIn=at}});saveO();done();return}
+  arBusy=true;arShow();
+  const j=await sapi("/admin/cash",undo?{nos:h.nos,undo:true}:{nos:h.nos});arBusy=false;
+  if(j.ok){done();return}
+  if(admFail(j))return;
+  toast(j.err||"Could not save. Please try again.");drawAR();
+};
+$("arF").addEventListener("click",e=>{const b=e.target.closest("[data-arp]");if(!b)return;arP=b.dataset.arp;arGot=null;drawAR();$("arF").querySelector(`[data-arp="${arP}"]`).focus()});
+$("arBody").addEventListener("click",e=>{
+  if(e.target.closest("[data-arretry]")){drawAR();return}
+  const g=e.target.closest("[data-argot]");if(g){arCash(g.dataset.argot);return}
+  if(e.target.closest("[data-arundo]"))arCash(null,true);
+});
