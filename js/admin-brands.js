@@ -22,12 +22,12 @@ const bsFlash=b=>{if(!b)return;b.classList.add("saved");setTimeout(()=>b.classLi
 const bsShop=()=>{drawGrid();drawHP();drawCart();drawChips()};
 // the line under a size: profit, or the auto price (real shop, customer share on)
 const bsInfo=p=>{const c=+pcost[p.id]||0,o=+p.old0||0,a=apAuto(p);
-  if(c>p.price)return["You lose "+rs(c-p.price)+" on each one: the cost is more than our price"," warn"];
+  if(c>p.price)return["You lose "+rs(c-p.price)+" on each one: the buying price is more than our price"," warn"];
   if(LIVE&&shr.on&&a){if(pman.has(p.id))return[`Special offer · no wallet <button type="button" class="lnk" data-bwauto="${p.id}">Use auto price (${rs(a)})</button>`,""];
     const w=apWal(p);return["Auto price ✓"+(w?" · customer gets "+rsC(w)+" to wallet":"")," ok"]}
-  if(LIVE&&shr.on&&c&&o&&c>=o)return["No customer share: the cost is not less than the shop price"," warn"];
+  if(LIVE&&shr.on&&c&&o&&c>=o)return["No customer share: the buying price is not less than the shop price"," warn"];
   if(o&&o<=p.price)return["Shop price not shown: it must be more than our price"," warn"];
-  if(c)return c<p.price?["Profit "+rs(p.price-c)+" each"," ok"]:["No profit: the cost is the same as our price"," warn"];
+  if(c)return c<p.price?["Profit "+rs(p.price-c)+" each"," ok"]:["No profit: the buying price is the same as our price"," warn"];
   return["",""]};
 // the prices of one size on the screen, after a save (our price can move with the cost and shop price)
 const bsSync=id=>{const p=byId(id),q=s=>$("bsList").querySelector(`[data-${s}="${id}"]`),put=(i,v)=>{if(i&&document.activeElement!==i)i.value=v};if(!p)return;
@@ -61,7 +61,7 @@ const drawBS=()=>{
       <b>${esc(p.size)}</b>
       <label class="stk"><input type="checkbox" role="switch" data-bo="${p.id}"${off?"":" checked"} aria-label="In stock: ${nm}"><span>${stkLab(p.id)}</span></label>
       <span class="bsra">${im?`<button type="button" class="rm" data-szphrm="${p.id}" aria-label="Remove the photo of ${nm}">Remove photo</button>`:""}${bsCanDel(p)?`<button type="button" class="rm del" data-bsd="${p.id}" aria-label="Delete ${nm}">${bsDel===p.id?"Tap again to delete":"Delete"}</button>`:""}</span>
-      <div class="bsprs">${fld("Cost","bcs",pcost[p.id]||"","None")}${fld("Shop price","bop",p.old0||"","None")}${fld("Our price","bp",p.price,"")}</div>
+      <div class="bsprs">${fld("Buying price","bcs",pcost[p.id]||"","None")}${fld("Shop price","bop",p.old0||"","None")}${fld("Our price","bp",p.price,"")}</div>
       <span class="apoff bsinfo${wc}" data-bwl="${p.id}">${wt}</span></div>`};
   const nf=(n,l,ph,m)=>`<label class="prw"><small>${l}</small><span class="prf">Rs<input name="${n}" type="number" inputmode="numeric" min="${m}" max="1000000" step="1" placeholder="${ph}" aria-label="${l} of the new size (Rs)"></span></label>`;
   $("bsList").innerHTML=bsGs.map((g,i)=>{const auto=g.brand&&g.name.toLowerCase()===(g.brand+" "+bsK).toLowerCase(),all=g.sizes.every(bsCanDel),dk="b:"+g.key;return`<div class="bscard">
@@ -71,7 +71,7 @@ const drawBS=()=>{
       <span class="bsn">${bsS(g.sizes.length,"size")}</span></div>
     ${(()=>{const has=g.sizes.some(p=>pimg[p.id]),nm=esc(g.brand||g.name);return`<div class="bsph"><label class="ghost upl"><input type="file" accept="image/*" class="sr" data-bph="${i}" aria-label="One photo for all sizes of ${nm}">One photo for all sizes</label>${has?`<button type="button" class="rm" data-bphrm="${i}">${bsDel==="ph:"+g.key?"Tap again to remove all photos":"Remove all photos"}</button>`:""}<small>${has?"Customers see the photo of the size they pick. A size with no photo shows another size's photo.":"No photos yet. Customers see a drawing. Add one photo for all sizes here, or tap + Photo next to a size."}</small></div>`})()}
     <div class="bssz">${g.sizes.map(p=>row(g,p)).join("")}</div>
-    <form class="bsadd" data-bsa="${i}" novalidate><input name="size" maxlength="20" autocomplete="off" placeholder="New size, e.g. 10 kg" aria-label="New size of ${esc(g.brand||g.name)}"><div class="bsprs">${nf("cost","Cost","None",0)}${nf("old","Shop price","None",0)}${nf("price","Our price",LIVE&&shr.on?"Auto":"Price",1)}</div><button class="ghost" type="submit">+ Add size</button></form>
+    <form class="bsadd" data-bsa="${i}" novalidate><input name="size" maxlength="20" autocomplete="off" placeholder="New size, e.g. 10 kg" aria-label="New size of ${esc(g.brand||g.name)}"><div class="bsprs">${nf("cost","Buying price","None",0)}${nf("old","Shop price","None",0)}${nf("price","Our price",LIVE&&shr.on?"Auto":"Price",1)}</div><button class="ghost" type="submit">+ Add size</button></form>
     ${mv||all?`<div class="bsfoot">${mv?`<label class="prw"><small>Move to kind</small><select data-bmv="${i}" aria-label="Move ${esc(g.brand||g.name)} to a kind"><option value="">Pick a kind…</option>${kinds.map(k=>`<option>${esc(k)}</option>`).join("")}</select></label>`:""}${all?`<button type="button" class="rm del" data-bdb="${i}">${bsDel===dk?"Tap again to delete all "+bsS(g.sizes.length,"size"):"Delete "+(bsK?"brand":"product")}</button>`:""}</div>`:""}
   </div>`}).join("")||`<p class="hint">${!kinds.length&&bsK===""&&!loose?esc(cn)+' has no kinds yet. Tap "+ Add kind" to add one (for example Keeri samba), or add a product without a kind below.':bsK?"No brands in "+esc(bsK)+" yet. Add the first one below.":"Nothing here."}</p>`;
   // the form at the bottom
@@ -103,10 +103,10 @@ const bsRun=async f=>{if(bsBusy)return;bsBusy=true;$("vAdmB").classList.add("bus
 // cost, shop price and our price of a new size (empty cost or shop price = none).
 // Our price can stay empty when it is worked out (real shop, customer share on); a price typed by hand is then a special offer.
 const bsNums=(cr,orw,pr)=>{const n=r=>r.trim()===""?0:Number(r),c=n(cr),o=n(orw),ok=v=>Number.isInteger(v)&&v>=0&&v<=1e6;
-  if(!ok(c))return{bad:"cost",m:"Please type the cost: a whole number up to 1,000,000, or leave it empty."};
+  if(!ok(c))return{bad:"cost",m:"Please type the buying price: a whole number up to 1,000,000, or leave it empty."};
   if(!ok(o))return{bad:"old",m:"Please type the shop price: a whole number up to 1,000,000, or leave it empty."};
   const a=bsAuto(c,o),typed=pr.trim()!=="",v=typed?Number(pr):a;
-  if(!typed&&!a)return{bad:"price",m:!(LIVE&&shr.on)?"Please type our price.":c&&o&&c>=o?"The cost must be less than the shop price. Or type our price.":"Please type our price, or the cost and the shop price."};
+  if(!typed&&!a)return{bad:"price",m:!(LIVE&&shr.on)?"Please type our price.":c&&o&&c>=o?"The buying price must be less than the shop price. Or type our price.":"Please type our price, or the buying price and the shop price."};
   if(!(Number.isInteger(v)&&v>=1&&v<=1e6))return{bad:"price",m:"Please type our price: a whole number from 1 to 1,000,000."};
   if(o&&o<=v&&typed)return{bad:"old",m:"The shop price must be more than our price ("+rs(v)+")."};
   return{c,o,v,typed,spec:typed&&a>0&&v!==a}};
@@ -172,7 +172,7 @@ const bsMoney=inp=>{
   const sh=LIVE&&shr.on&&!pman.has(id),c=+pcost[id]||0;
   if(!cs&&v&&v<=p.price&&!(sh&&(c>0?v>c:true))){back();toast("The shop price must be more than our price ("+rs(p.price)+").");return}
   const nm=(p.brand||p.name)+" "+p.size,pw=p.price,
-    msg=()=>{const q=byId(id),a=apAuto(q);return nm+": "+(cs?(v?"cost "+rs(v):"cost removed"):(v?"shop price "+rs(v):"shop price removed"))
+    msg=()=>{const q=byId(id),a=apAuto(q);return nm+": "+(cs?(v?"buying price "+rs(v):"buying price removed"):(v?"shop price "+rs(v):"shop price removed"))
       +(q.price!==pw?" · our price is now "+rs(q.price):LIVE&&!shr.on&&a&&v?" · Customer share is Off, so our price stays":"")+(v?" ✓":"")};
   if(LIVE){box.classList.add("busy");
     apSave(cs?{id,cost:v}:{id,old:v}).then(j=>{box.classList.remove("busy");if(j.ok&&cs)pcost[id]=+j.cost||0;

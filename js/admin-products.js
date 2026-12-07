@@ -109,7 +109,7 @@ const offInfo=p=>!p.old0?["",""]:p.old0>p.price?[offP(p)+"% less than the shop p
 const offSpan=p=>{const [t,c]=offInfo(p);return`<span class="apoff${c}" data-off="${p.id}">${t}</span>`};
 // profit on one, from the cost price (only the admin sees the cost)
 const pfInfo=p=>{const c=+pcost[p.id]||0;if(!c)return["",""];const d=p.price-c;
-  return d>0?["Profit "+rs(d)+" each ("+Math.round(d/p.price*100)+"%)"," ok"]:d<0?["You lose "+rs(-d)+" on each one: the cost is more than our price"," warn"]:["No profit: the cost is the same as our price"," warn"]};
+  return d>0?["Profit "+rs(d)+" each ("+Math.round(d/p.price*100)+"%)"," ok"]:d<0?["You lose "+rs(-d)+" on each one: the buying price is more than our price"," warn"]:["No profit: the buying price is the same as our price"," warn"]};
 const pfSpan=p=>{const [t,c]=pfInfo(p);return`<span class="apoff${c}" data-pf="${p.id}">${t}</span>`};
 // real shop, customer share: part of the profit (shop price - cost) comes off our price (the auto price), and part goes to the wallet.
 // A price typed by hand is a special offer (pman): it stays, and gives no wallet money.
@@ -118,7 +118,7 @@ const apAuto=p=>{const c=+pcost[p.id]||0,o=+p.old0||0;return c>0&&o>c?Math.max(1
 const apWal=p=>Math.round(((+p.old0||0)-(+pcost[p.id]||0))*shr.wal);   // wallet cents for one
 const wlInfo=p=>{if(!LIVE)return["",""];const a=apAuto(p),c=+pcost[p.id]||0;
   if(!shr.on)return a?['Customer share is Off, so our price is not worked out from the cost <button type="button" class="lnk" data-shon>Turn on</button>'," warn"]:["",""];
-  if(!a)return c&&p.old0?["No customer share: the cost is not less than the shop price"," warn"]:["Customer share: add the shop price and the cost",""];
+  if(!a)return c&&p.old0?["No customer share: the buying price is not less than the shop price"," warn"]:["Customer share: add the shop price and the buying price",""];
   if(pman.has(p.id))return[`Special offer price · no wallet <button type="button" class="lnk" data-wauto="${p.id}">Use auto price (${rs(a)})</button>`,""];
   const w=apWal(p);return[w?"Auto price · customer gets "+rsC(w)+" to wallet":"Auto price ✓"," ok"]};
 const wlSpan=p=>{const [t,c]=wlInfo(p);return`<span class="apoff${c}" data-wl="${p.id}">${t}</span>`};
@@ -152,8 +152,8 @@ const drawAP=()=>{
     ${canDel(p)?`<label class="psel" title="Select"><input type="checkbox" data-psel="${p.id}"${sl?" checked":""} aria-label="Select ${esc(p.name)} ${esc(p.size)}"></label>`:""}<div class="pic" style="${tint(CATS[p.cat][1])}">${ppic(p)}</div>
     <div><b>${p.name}</b><small>${p.size} · ${CATS[p.cat][0]}${p.type?" · "+esc(p.type):""}${p.brand?" · "+esc(p.brand):""}${!LIVE&&p.id>=1000?" · Added by you":""}</small><span class="apst${has?" ok":""}">${has?"✓ Photo added":"No photo yet"}</span><span class="apst chg" data-chg="${p.id}">${chgTxt(p.id)}</span><label class="stk"><input type="checkbox" role="switch" data-stk="${p.id}"${pout.includes(p.id)?"":" checked"} aria-label="In stock: ${p.name}"><span>${stkLab(p.id)}</span></label>${LIVE||p.id>=1000?`<button type="button" class="rm del" data-pdel="${p.id}">${pDel===p.id?"Tap again to delete":"Delete product"}</button>`:""}</div>
     <button type="button" class="fav" data-fav="${p.id}" aria-pressed="${fv}" aria-label="Favorite: ${p.name}" title="${fv?"Remove from favorites":"Add to favorites"}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1 6.2L12 17.3 6.5 20.2l1-6.2L3 9.6l6.2-.9z"/></svg></button>
-    <div class="prs"><label class="prw"><small>Our price</small><span class="prf">Rs<input type="number" inputmode="numeric" min="1" max="1000000" step="1" value="${p.price}" data-pr="${p.id}" aria-label="Our price of ${p.name} (Rs)"></span></label><label class="prw"><small>Shop price</small><span class="prf">Rs<input type="number" inputmode="numeric" min="1" max="1000000" step="1" value="${p.old0||""}" placeholder="None" data-op="${p.id}" aria-label="Shop price of ${p.name} (Rs)"></span></label>${offSpan(p)}
-      <label class="prw"><small>Cost (only you see it)</small><span class="prf">Rs<input type="number" inputmode="numeric" min="0" max="1000000" step="1" value="${pcost[p.id]||""}" placeholder="None" data-cs="${p.id}" aria-label="What ${p.name} costs the shop (Rs)"></span></label><label class="prw"><small>Stock left</small><span class="prf"><input type="number" inputmode="numeric" min="0" max="1000000" step="1" value="${stkOf(p.id)??""}" placeholder="Not counted" data-sq="${p.id}" aria-label="How many ${p.name} are left (empty = not counted)"></span></label>${pfSpan(p)}${wlSpan(p)}</div>
+    <div class="prs"><label class="prw"><small>Buying price <i>(only you see it)</i></small><span class="prf">Rs<input type="number" inputmode="numeric" min="0" max="1000000" step="1" value="${pcost[p.id]||""}" placeholder="None" data-cs="${p.id}" aria-label="Buying price of ${p.name}: what you pay for one (Rs). Only you see it."></span></label><label class="prw"><small>Shop price</small><span class="prf">Rs<input type="number" inputmode="numeric" min="1" max="1000000" step="1" value="${p.old0||""}" placeholder="None" data-op="${p.id}" aria-label="Shop price of ${p.name} (Rs)"></span></label><label class="prw"><small>Our price</small><span class="prf">Rs<input type="number" inputmode="numeric" min="1" max="1000000" step="1" value="${p.price}" data-pr="${p.id}" aria-label="Our price of ${p.name} (Rs)"></span></label><label class="prw"><small>Stock left</small><span class="prf"><input type="number" inputmode="numeric" min="0" max="1000000" step="1" value="${stkOf(p.id)??""}" placeholder="Not counted" data-sq="${p.id}" aria-label="How many ${p.name} are left (empty = not counted)"></span></label>
+      ${offSpan(p)}${pfSpan(p)}${wlSpan(p)}</div>
     <div class="pmeta"><label class="prw"><small>Category</small><select data-pc="${p.id}" aria-label="Category of ${p.name}">${Object.entries(CATS).map(([k,[n]])=>`<option value="${k}"${k===p.cat?" selected":""}>${esc(n)}</option>`).join("")}</select></label><label class="prw"><small>Kind</small><select data-pt="${p.id}" aria-label="Kind of ${p.name}"><option value="">None</option>${CATS[p.cat][2].map(t=>`<option${t===p.type?" selected":""}>${esc(t)}</option>`).join("")}</select></label><label class="prw"><small>Brand</small><input data-pb="${p.id}" value="${esc(p.brand)}" maxlength="30" list="apBrandL" autocomplete="off" placeholder="None" aria-label="Brand of ${p.name}"></label></div>
     <div class="apbtn"><button type="button" class="ghost" data-psz="${p.id}" aria-label="Add another size of ${p.name}">+ Add size</button><label class="ghost upl"><input type="file" accept="image/*" class="sr" data-up="${p.id}" aria-label="${has?"Change":"Upload"} photo for ${p.name}">${has?"Change photo":"Add photo"}</label>${has?`<button type="button" class="rm" data-uprm="${p.id}" aria-label="Remove photo from ${p.name}">Remove</button>`:""}</div>
   </div>`}).join("")||`<p class="hint">${apF==="fav"&&!q?"No favorites yet. Tap the ☆ star on a product to add it here.":"No products found."}</p>`;
@@ -209,7 +209,7 @@ const saveOld=inp=>{
       const now=$("apList").querySelector(`[data-op="${id}"]`);
       if(now&&document.activeElement!==now)now.value=byId(id)?.old0||"";
       if(!j.ok)return;
-      flash(now?.closest(".prf"));prSync(id);drawGrid();drawHP();drawCart();toast(oldMsg(j.p)+(j.p.price!==pw?" · our price is now "+rs(j.p.price):noCost&&v?" · type the cost to work out our price":""));
+      flash(now?.closest(".prf"));prSync(id);drawGrid();drawHP();drawCart();toast(oldMsg(j.p)+(j.p.price!==pw?" · our price is now "+rs(j.p.price):noCost&&v?" · type the buying price to work out our price":""));
     });
     return;
   }
@@ -224,7 +224,7 @@ const saveCS=inp=>{
   if(v===cur){back();return}
   if(v!==null&&(!Number.isInteger(v)||v<0||v>1e6)){back();toast("Please type a whole number from 0 to 1,000,000, or leave it empty.");return}
   const flash=b=>{if(!b)return;b.classList.add("saved");setTimeout(()=>b.classList.remove("saved"),1500)};
-  const msg=()=>cs?(v?p.name+": cost "+rs(v)+" ✓":p.name+": cost removed"):v===null?p.name+": stock is not counted now":v?p.name+": "+v+" left ✓":p.name+": none left. Customers see Out of stock.";
+  const msg=()=>cs?(v?p.name+": buying price "+rs(v)+" ✓":p.name+": buying price removed"):v===null?p.name+": stock is not counted now":v?p.name+": "+v+" left ✓":p.name+": none left. Customers see Out of stock.";
   const after=(x="")=>{setOff(id);if(!cs){setStk(id);drawGrid();drawHP();drawCart()}toast(msg()+x)};
   if(LIVE){
     box.classList.add("busy");const pw=p.price;
@@ -290,7 +290,7 @@ const shTxt=()=>{const b=$("shOpen");b.textContent="Customer share: "+(shr.on?"O
 const shPct=v=>{const n=Number(v);return String(v).trim()!==""&&Number.isFinite(n)&&n>=0&&n<=50?Math.round(n*100)/100:null};
 const shEx=()=>{const o=shPct($("shOff").value),w=shPct($("shWal").value),e=$("shEx");
   if(o===null||w===null){e.textContent="Type a number from 0 to 50.";e.className="npoff warn";return}
-  e.textContent="Example: shop price Rs 200, cost Rs 100, so the profit is Rs 100. Customers pay "+rs(Math.max(1,200-Math.round(100*o/100)))+(w?" and get "+rsC(Math.round(100*w))+" in their wallet when the order is delivered.":".");e.className="npoff ok"};
+  e.textContent="Example: shop price Rs 200, buying price Rs 100, so the profit is Rs 100. Customers pay "+rs(Math.max(1,200-Math.round(100*o/100)))+(w?" and get "+rsC(Math.round(100*w))+" in their wallet when the order is delivered.":".");e.className="npoff ok"};
 const shFill=()=>{$("shOn").checked=shr.on;$("shOff").value=shr.off;$("shWal").value=shr.wal;mark("shOff",true);mark("shWal",true);$("shMsg").textContent="";shEx()};
 ["shOff","shWal"].forEach(i=>$(i).addEventListener("input",()=>{mark(i,true);shEx()}));
 const shShow=()=>{shFill();$("shBox").hidden=false;$("shOpen").hidden=true;$("shBox").scrollIntoView({block:"nearest"});$("shOn").focus()};
@@ -339,12 +339,12 @@ const npAutoP=()=>{const op=Number($("npOld").value),c=Number($("npCost").value)
 const npOffShow=()=>{const raw=$("npPrice").value,pr=Number(raw),op=Number($("npOld").value),c=Number($("npCost").value),e=$("npOff"),a=npAutoP(),sh=LIVE&&shr.on,
     set=(t,k="")=>{e.textContent=t;e.className="npoff full"+k};
   $("npPrice").placeholder=a?"Auto: "+a:sh?"Auto":"e.g. 250";
-  $("npPrS").textContent=sh?"Leave it empty: it is worked out from the cost and shop price.":LIVE?"What customers pay. Customer share is Off, so type it.":"What customers pay.";
+  $("npPrS").textContent=sh?"Leave it empty: it is worked out from the buying price and shop price.":LIVE?"What customers pay. Customer share is Off, so type it.":"What customers pay.";
   if(a&&(raw===""||pr===a)){const w=Math.round((op-c)*shr.wal);
     set("Our price: "+rs(a)+(w?" · customer gets "+rsC(w)+" to wallet":"")+(op>a?" · "+offP({price:a,old:op})+"% less than other shops":"")+" ✓"," ok");return}
-  if($("npOld").value===""||!(op>0)){set(sh?"Type the cost and the shop price. Our price is worked out for you.":NP_OFF);return}
-  if(sh&&raw===""&&$("npCost").value!==""&&c>=op){set("The cost must be less than the shop price."," warn");return}
-  if(!(pr>0)){set(sh?"Type the cost too, or our price.":LIVE&&c>0&&op>c?"Enter our price too. Or turn on Customer share to have it worked out from the cost.":"Enter our price too.");return}
+  if($("npOld").value===""||!(op>0)){set(sh?"Type the buying price and the shop price. Our price is worked out for you.":NP_OFF);return}
+  if(sh&&raw===""&&$("npCost").value!==""&&c>=op){set("The buying price must be less than the shop price."," warn");return}
+  if(!(pr>0)){set(sh?"Type the buying price too, or our price.":LIVE&&c>0&&op>c?"Enter our price too. Or turn on Customer share to have it worked out from the buying price.":"Enter our price too.");return}
   if(op<=pr){set("The shop price must be more than our price."," warn");return}
   set((a?"Special offer, no wallet money. ":"")+"Customers see "+rs(op)+" crossed out and "+offP({price:pr,old:op})+"% less ✓"+(a?" Leave our price empty for the auto price "+rs(a)+".":""),a?"":" ok")};
 ["npPrice","npOld","npCost"].forEach(i=>$(i).addEventListener("input",()=>{npOffShow();if($("npOld").closest(".f").classList.contains("bad"))mark("npOld",true);

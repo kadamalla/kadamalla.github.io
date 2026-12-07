@@ -387,14 +387,14 @@
     <div class="apadd"><button class="addbtn" id="npOpen" type="button">+ Add new product</button><button class="addbtn alt" id="ceOpen" type="button">Categories and kinds</button><button class="addbtn alt" id="shOpen" type="button" hidden>Customer share</button></div>
     <div class="box" id="shBox" hidden style="margin-top:12px">
       <h2>Customer share</h2>
-      <p class="hint">The profit is the shop price minus the cost. A part of it comes off our price (the auto price), and a part goes to the customer's wallet when the order is delivered. It works on products that have a shop price and a cost. Customers never see the cost or these %.</p>
+      <p class="hint">The profit is the shop price minus the buying price. A part of it comes off our price (the auto price), and a part goes to the customer's wallet when the order is delivered. It works on products that have a shop price and a cost. Customers never see the buying price or these %.</p>
       <label class="chk"><input type="checkbox" id="shOn">On</label>
       <div class="fgrid two">
         <label class="f">Price cut (% of the profit)<input id="shOff" type="number" inputmode="decimal" min="0" max="50" step="0.5"><span class="err">A number from 0 to 50</span></label>
         <label class="f">Wallet (% of the profit)<input id="shWal" type="number" inputmode="decimal" min="0" max="50" step="0.5"><span class="err">A number from 0 to 50</span></label>
       </div>
       <p class="npoff" id="shEx" aria-live="polite"></p>
-      <p class="hint" style="margin:10px 0 0">When you save with On, our price of each product with a cost becomes its auto price. A price you type by hand is a special offer: it stays, and it gives no wallet money. Off keeps the prices as they are and stops new wallet money. Customers can still use what is in their wallet.</p>
+      <p class="hint" style="margin:10px 0 0">When you save with On, our price of each product with a buying price becomes its auto price. A price you type by hand is a special offer: it stays, and it gives no wallet money. Off keeps the prices as they are and stops new wallet money. Customers can still use what is in their wallet.</p>
       <p class="msg" id="shMsg" role="alert"></p>
       <div class="btns"><button class="ghost" type="button" id="shCancel">Cancel</button><button class="order" type="button" id="shSave">Save</button></div>
     </div>
@@ -417,7 +417,7 @@
         <label class="f">Brand (optional)<input id="npBrand" maxlength="30" list="npBrandL" autocomplete="off" placeholder="e.g. Nipuna"><datalist id="npBrandL"></datalist></label>
         <label class="f">Product name<input id="npName" maxlength="40" placeholder="e.g. Nipuna Keeri samba"><span class="err">Enter a product name</span></label>
         <label class="f">Size<input id="npSize" maxlength="20" placeholder="e.g. 100 g, 1 kg, 1 L"><span class="err">Enter the size</span></label>
-        <label class="f">Cost (Rs)<small>What the shop pays for one. Only you see it.</small><input id="npCost" type="number" inputmode="numeric" min="0" max="1000000" step="1" placeholder="e.g. 200"><span class="err">A whole number up to 1,000,000</span></label>
+        <label class="f">Buying price (Rs)<small>What you pay for one. Only you see it.</small><input id="npCost" type="number" inputmode="numeric" min="0" max="1000000" step="1" placeholder="e.g. 200"><span class="err">A whole number up to 1,000,000</span></label>
         <label class="f">Shop price (Rs)<small>The price in other shops.</small><input id="npOld" type="number" inputmode="numeric" min="1" max="1000000" step="1" placeholder="e.g. 300" aria-describedby="npOff"><span class="err">Must be more than our price, up to 1,000,000</span></label>
         <label class="f">Our price (Rs)<small id="npPrS">What customers pay.</small><input id="npPrice" type="number" inputmode="numeric" min="1" max="1000000" step="1" placeholder="e.g. 250" aria-describedby="npOff"><span class="err">Enter a whole number from 1 to 1,000,000</span></label>
         <p class="npoff full" id="npOff" aria-live="polite">The usual price in other shops. Customers see it crossed out, with how much less we are.</p>
@@ -455,7 +455,7 @@
         <label class="f" id="bsNmW" hidden>Product name<input id="bsNm" maxlength="40" autocomplete="off" placeholder="e.g. Red lentils"><span class="err">Enter a product name</span></label>
         <label class="f"><span id="bsBrT">Brand</span><input id="bsBr" maxlength="30" list="bsBrL" autocomplete="off" placeholder="e.g. Araliya"><span class="err">Enter the brand</span></label>
         <label class="f">Size<input id="bsSz" maxlength="20" autocomplete="off" placeholder="e.g. 5 kg"><span class="err">Enter the size</span></label>
-        <label class="f">Cost (Rs)<input id="bsCs" type="number" inputmode="numeric" min="0" max="1000000" step="1" placeholder="Only you see it"><span class="err">A whole number up to 1,000,000</span></label>
+        <label class="f">Buying price (Rs)<input id="bsCs" type="number" inputmode="numeric" min="0" max="1000000" step="1" placeholder="Only you see it"><span class="err">A whole number up to 1,000,000</span></label>
         <label class="f">Shop price (Rs)<input id="bsOp" type="number" inputmode="numeric" min="0" max="1000000" step="1" placeholder="In other shops"><span class="err">A whole number up to 1,000,000</span></label>
         <label class="f">Our price (Rs)<input id="bsPr" type="number" inputmode="numeric" min="1" max="1000000" step="1" placeholder="e.g. 1290"><span class="err">A whole number from 1 to 1,000,000</span></label>
       </div>

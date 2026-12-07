@@ -368,6 +368,9 @@ body.is-admin .toast{bottom:24px}
 .prf input::placeholder{color:var(--mute);font-weight:500}
 .apoff{flex:1 1 150px;font-size:13px;line-height:1.3;color:var(--mute);padding-bottom:4px}
 .apoff:empty{display:none}
+.prs .apoff{flex-basis:100%;padding:0}
+.prw small i{font-style:normal;font-weight:400;color:var(--mute)}
+.prs>.prw{width:124px}
 .apoff.ok,.npoff.ok{color:var(--green);font-weight:600}
 .apoff.warn,.npoff.warn{color:var(--red);font-weight:600}
 .npoff{margin:-4px 0 0;font-size:13px;color:var(--mute);line-height:1.4}
