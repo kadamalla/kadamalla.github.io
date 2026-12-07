@@ -372,8 +372,7 @@
 
   <section id="vAdm" hidden>
     <div class="phead"><h1>Ready packs</h1></div>
-    <p class="rules">Make the ready packs shown at the top of the home page. For each pack, add a name, a photo and the products inside it. You can have up to 6 packs.</p>
-    <div class="acc" style="margin-top:12px">
+    <div class="acc">
       <div class="mlist" id="mList"></div>
       <button class="addbtn" id="mAdd" type="button" style="margin-top:0">+ Add new pack</button>
       <div class="box msave">
@@ -385,7 +384,6 @@
 
   <section id="vAdmP" hidden>
     <div class="phead"><h1>Products &amp; prices</h1><span id="apCount"></span></div>
-    <p class="rules"><b>Change a price:</b> type the new price and press Enter. It saves at once, and Enter takes you to the next price. <b>Shop price:</b> the usual price in other shops. Customers see it crossed out, with how much less we are (for example "-17%"). Leave it empty to show no shop price. <b>Favorites:</b> tap the ☆ star on products whose price changes often. Then tap "Favorites" to see only those. <b>Stock:</b> turn the switch off when a product runs out. Customers then see "Out of stock". Or type how many you have in "Stock left": each order takes from it, a cancelled order puts it back, and at 0 customers see "Out of stock". Leave it empty if you don't count it. <b>Cost:</b> what the shop pays for one. Only you see it. The Report uses it to show your profit. <b>Photos:</b> use a square photo with a plain, light background. <b>Sizes:</b> each size (500 g, 1 kg, 5 kg…) has its own price and stock. Tap "+ Add size" on a product to add another size. Customers see one card with a button for each size. <b>Kind and brand:</b> customers tap a category (Rice), then a kind (Keeri samba), then pick a brand and size.</p>
     <div class="apadd"><button class="addbtn" id="npOpen" type="button">+ Add new product</button><button class="addbtn alt" id="ceOpen" type="button">Categories and kinds</button><button class="addbtn alt" id="shOpen" type="button" hidden>Customer share</button></div>
     <div class="box" id="shBox" hidden style="margin-top:12px">
       <h2>Customer share</h2>
@@ -443,7 +441,6 @@
   </section>
   <section id="vAdmB" hidden>
     <div class="phead"><h1>Brands &amp; sizes</h1><span id="bsCount"></span></div>
-    <p class="rules"><b>How it works:</b> pick a category (Rice), then a kind (Keeri samba). Add each brand of that kind (Araliya, Nipuna…) with its first size and price. Then add its other sizes on the brand's card. Customers see the same steps: Rice → Keeri samba → brand → size. <b>Photos:</b> give each size its own photo (tap the photo box next to the size), or add one photo for all sizes of a brand. Customers see the photo of the brand and size they pick. <b>Price:</b> type it and press Enter. It saves at once. <b>Cost and stock count:</b> in <a class="lnk" href="#admin/products">Products &amp; prices</a>.</p>
     <h2 class="bsh">1. Category</h2>
     <div class="chips" id="bsCats" role="toolbar" aria-label="Category"></div>
     <h2 class="bsh">2. Kind</h2>
@@ -482,15 +479,13 @@
 
   <section id="vAdmO" hidden>
     <div class="phead"><h1>Orders</h1><span id="aoCount"></span></div>
-    <p class="rules">New orders show here. Move each order to the next step: <b>Placed → Packing → On the way → Delivered</b>. <span class="demo-only">Each time, the customer gets a WhatsApp message (demo).</span><span class="live-only">Tap <b>WhatsApp</b> on an order to send the customer an update.</span></p>
-    <div class="chips" id="aoF" role="toolbar" aria-label="Show" style="margin-top:12px"></div>
+    <div class="chips" id="aoF" role="toolbar" aria-label="Show"></div>
     <div class="aolist" id="aoList"></div>
   </section>
 
   <section id="vAdmD" hidden>
     <div class="phead"><h1>Delivery</h1></div>
-    <p class="rules">Set the areas you deliver to (a town on the map and how far around it), the delivery fee and delivery time for each area, and the time slots customers can choose. Customers only see areas and times that are <b>On</b>.</p>
-    <div class="acc" style="margin-top:12px">
+    <div class="acc">
       <div class="box"><div class="ahead"><h2>Delivery areas</h2><span class="cnt" id="dvACount"></span></div>
         <div class="dmap adm" id="dvMap" aria-label="Map of the delivery areas"></div>
         <p class="hint" id="dvMapT" role="status" style="margin:8px 0 0"></p>
@@ -508,8 +503,7 @@
 
   <section id="vAdmH" hidden>
     <div class="phead"><h1>Home page</h1></div>
-    <p class="rules">Change the big green box (hero) at the top of the shop home page, your ad, and the free delivery amount. Tap <b>Save changes</b> when you are done.</p>
-    <div class="acc" style="margin-top:12px">
+    <div class="acc">
       <div class="box"><div class="ahead"><h2>Big green box</h2></div>
         <div class="fgrid">
           <label class="f">Heading<input id="ahH" maxlength="60" placeholder="e.g. Groceries delivered to your door."><span class="err">Enter a heading</span></label>
@@ -558,7 +552,7 @@
 
   <section id="vAdmDr" hidden>
     <div class="phead"><h1>Drivers</h1><span id="drCount"></span></div>
-    <p class="rules">Add your drivers here. On the <b>Orders</b> page, choose a driver for an order and tap <b>Send to driver</b>. The order then shows in the <a href="#driver" style="text-decoration:underline">driver panel</a> with a sound.<span class="live-only"> Each driver logs in with the Google email you add here. Nobody else can open the driver panel. Send this link to your drivers: <b class="drlink" id="drLink"></b></span></p>
+    <p class="hint live-only" style="margin:0 0 10px">Send this link to your drivers: <b class="drlink" id="drLink"></b></p>
     <div class="acc" style="margin-top:12px">
       <div class="box"><div class="ahead"><h2>Drivers</h2><a class="cnt" href="#driver" target="_blank" rel="noopener">Open driver panel ↗</a></div>
         <div class="dvlist" id="drList"></div>
@@ -579,8 +573,7 @@
 
   <section id="vAdmR" hidden>
     <div class="phead"><h1>Report</h1><span id="arCount"></span></div>
-    <p class="rules">Sales, delivery fees and the cash each driver collected. Orders count on the day they were placed, driver cash on the day it was delivered. Cancelled orders are not counted.</p>
-    <div class="chips" id="arF" role="toolbar" aria-label="Time" style="margin-top:12px"></div>
+    <div class="chips" id="arF" role="toolbar" aria-label="Time"></div>
     <div class="acc" id="arBody" style="margin-top:4px"></div>
   </section>
 

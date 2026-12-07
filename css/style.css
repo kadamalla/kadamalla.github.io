@@ -851,6 +851,7 @@ a.evi:hover .evcard{animation-play-state:paused}
 .is-live .demo-only{display:none!important}
 .live-only{display:none}
 .is-live .live-only{display:inline}
+.is-live p.live-only{display:block}
 /* shop admin login (#vAdmL): no admin menu until logged in */
 #vAdmL:not([hidden]){display:flex;justify-content:center;padding-top:16px}
 .admg{display:flex;justify-content:center;min-height:44px;margin:4px 0 6px}
@@ -1052,6 +1053,13 @@ div.dal .order{justify-self:start}
 .apadd{display:grid;gap:0 10px}
 .addbtn.alt{border-style:solid;border-color:var(--line);color:var(--ink)}
 @media (min-width:720px){.apadd{grid-template-columns:1fr 1fr}}
+/* phone: "+ Add new product" on its own line, the other two side by side and a bit lower, so the list starts sooner */
+@media (max-width:719px){
+  .apadd{grid-template-columns:1fr 1fr}
+  .apadd #npOpen{grid-column:1/-1}
+  .apadd .addbtn.alt{height:44px;margin-top:8px;padding:0 6px;font-size:14px;line-height:1.15}
+  .apadd:has(#shOpen[hidden]) #ceOpen{grid-column:1/-1}
+}
 .celist{display:grid;gap:10px}
 .cerow{border:1px solid var(--line);border-radius:14px;padding:10px;display:grid;gap:8px}
 .cetop{display:flex;gap:8px;align-items:center}
