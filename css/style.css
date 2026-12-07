@@ -1044,6 +1044,9 @@ div.dal .order{justify-self:start}
 .bsbn .f input{height:44px;font-weight:700}
 .bsbn small{color:var(--mute);font-size:13px;overflow-wrap:anywhere}
 .bsn{color:var(--mute);font-size:13px;white-space:nowrap}
+.bsph{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center}
+.bsph .rm{min-height:44px;padding:0 8px}
+.bsph small{flex-basis:100%;color:var(--mute);font-size:13px}
 .bssz{display:grid}
 .bsrow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;align-items:center;padding:6px 0;border-top:1px solid var(--line)}
 .bsrow b{font-weight:700;overflow-wrap:anywhere}
