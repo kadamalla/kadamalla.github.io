@@ -77,26 +77,20 @@ const updDq=(sv=true)=>{
   const out=isOut(p.id);$("dqGo").textContent=out?"Out of stock":"Add to pack · "+rs(add);$("dqGo").disabled=out;
   if(out){m.classList.remove("ok");m.textContent="Sorry, this item is out of stock right now."}
 };
-// kind popup, step 1: the brands of one kind (Rice > Samba: Araliya, Nipuna…). One brand: straight to its sizes
+// kind popup (Rice > Keeri samba): one card. Brand buttons on top, size buttons under them, then how many.
+// Starts on the first brand that is in stock. k: opened from a kind ({c,t})
 let dk=null;
-const openK=(c,t,back)=>{
-  const B=brandsOf(c,t);if(!B.length)return;
-  if(B.length===1){openP(B[0].d.id,{c,t,one:1});return}
-  dk=null;dq={id:0,q:1};
-  $("dlgB").innerHTML=`<div class="dtop"><span class="dcat">${esc(CATS[c][0])}</span><h2 id="dlgT">${esc(t)}</h2><p class="dsub">Choose a brand</p></div>
-    <ul class="kbl">${B.map(g=>{const p=g.d,out=g.L.every(x=>isOut(x.id)),inS=g.L.filter(x=>!isOut(x.id)),n=g.L.reduce((s,x)=>s+(cart[x.id]||0),0);
-      return`<li><button type="button" class="kbr${out?" oos":""}" data-kb="${p.id}"><span class="pic" style="${tint(CATS[c][1])}">${ppic(p)}</span>
-      <span class="kbn"><b>${esc(p.brand||p.name)}</b><small>${g.L.map(x=>esc(x.size)).join(" · ")}</small>${out?`<small class="oos">Out of stock</small>`:n?`<small class="kin">${n} in your pack</small>`:""}</span>
-      <span class="kfrom"><small>${g.L.length>1?"from":""}</small>${rs(Math.min(...(inS.length?inS:g.L).map(x=>x.price)))}</span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button></li>`}).join("")}</ul>`;
-  if(!dlg.open)dlg.showModal();
-  (back&&dlg.querySelector(`[data-kb="${back}"]`)||dlg.querySelector("[data-kb]")).focus();
-};
-// product popup; k: opened from a kind ({c,t}): a way back to the brands, and the price on each size
+const openK=(c,t)=>{const B=brandsOf(c,t);if(B.length)openP((B.find(g=>!isOut(g.d.id))||B[0]).d.id,{c,t})};
 const openP=(id,k)=>{
   const p=byId(id);if(!p)return;const c=CATS[p.cat][1],have=cart[p.id]||0;dq={id:p.id,q:1};dk=k||null;
-  $("dlgB").innerHTML=`${dk&&!dk.one?`<button type="button" class="dback" data-kback><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg>All ${esc(dk.t)} brands</button>`:""}<div class="dh"><div class="pic" style="${tint(c)}">${ppic(p)}</div>
-    <div><span class="dcat">${p.type?esc(p.type):CATS[p.cat][0]}</span><h2 id="dlgT">${p.name}</h2>${(G=>G.length>1?`<div class="sizes" role="group" aria-label="Size">${G.map(x=>`<button type="button" class="sz${isOut(x.id)?" oos":""}" data-dsz="${x.id}" aria-pressed="${x.id===p.id}">${x.size}${dk?`<small>${rs(x.price)}</small>`:""}</button>`).join("")}</div>`:`<span class="size">${p.size}</span>`)(sizesOf(p))}
+  const G=sizesOf(p),B=dk?brandsOf(dk.c,dk.t):[],bk=gkey(p);
+  // a brand button opens the same size of that brand when it has it, else its own best size
+  const brTo=g=>g.L.find(x=>x.size===p.size&&!isOut(x.id))||g.L.find(x=>x.id===gsel[g.k]&&!isOut(x.id))||g.d;
+  $("dlgB").innerHTML=`<div class="dh"><div class="pic" style="${tint(c)}">${ppic(p)}</div>
+    <div><span class="dcat">${p.type?esc(p.type):CATS[p.cat][0]}</span><h2 id="dlgT">${esc(p.name)}</h2>
     <span class="price">${wasHTML(p,1)}${rs(p.price)}<small> each</small></span></div></div>
+    ${B.length?`<div class="dopt" role="group" aria-label="Brand"><p class="opth">Brand <b>${esc(p.brand||p.name)}</b></p><div class="ochips">${B.map(g=>`<button type="button" class="och${g.L.every(x=>isOut(x.id))?" oos":""}" data-dbr="${brTo(g).id}" aria-pressed="${g.k===bk}">${esc(g.d.brand||g.d.name)}</button>`).join("")}</div></div>`:""}
+    ${p.size||G.length>1?`<div class="dopt" role="group" aria-label="Size"><p class="opth">Size <b>${esc(p.size)}</b></p><div class="ochips">${G.map(x=>`<button type="button" class="och${isOut(x.id)?" oos":""}" data-dsz="${x.id}" aria-pressed="${x.id===p.id}">${esc(x.size)}${G.length>1?`<small>${rs(x.price)}</small>`:""}</button>`).join("")}</div></div>`:""}
     <p class="ddesc">${DESC[p.id]||esc(p.desc||"")}</p>
     ${have?`<p class="dhave">You already have <b>${have}</b> in your pack.</p>`:""}
     <div class="dq"><span id="dqL">How many to add?</span><div class="qty"><button type="button" data-dq="-1" aria-label="One less">−</button><input type="number" id="dqI" inputmode="numeric" min="1" max="${Math.max(1,maxQ(p.id)-have)}" value="1" aria-labelledby="dqL"><button type="button" data-dq="1" aria-label="One more">+</button></div></div>
@@ -153,9 +147,8 @@ dlg.addEventListener("click",e=>{
   if(e.target===dlg||e.target.closest("[data-close]")){dlg.close();return}
   // another size of this product: show that size in the popup
   const zs=e.target.closest("[data-dsz]");if(zs){const id=+zs.dataset.dsz;if(dk){const p=byId(id);if(p)gsel[gkey(p)]=id}openP(id,dk);dlg.querySelector(`[data-dsz="${id}"]`)?.focus();return}
-  // kind popup: a brand, and back to the brands
-  const kb=e.target.closest("[data-kb]");if(kb){const p=byId(kb.dataset.kb);if(p)openP(p.id,{c:p.cat,t:p.type});return}
-  if(e.target.closest("[data-kback]")&&dk){const p=byId(dq.id);openK(dk.c,dk.t,brandsOf(dk.c,dk.t).find(g=>g.L.some(x=>x.id===p.id))?.d.id);return}
+  // kind popup: another brand
+  const br=e.target.closest("[data-dbr]");if(br){openP(+br.dataset.dbr,dk);dlg.querySelector("[data-dbr][aria-pressed=true]")?.focus();return}
   const b=e.target.closest("[data-dq]");if(b){dq.q+=+b.dataset.dq;updDq();return}
   if(e.target.closest("#dqGo")){if(isOut(dq.id))return;
     const p=byId(dq.id),q=dq.q;if((cart[p.id]||0)+q>maxQ(p.id)){toast("Sorry, only "+maxQ(p.id)+" left of "+p.name+".");return}setQ(p.id,(cart[p.id]||0)+q);dlg.close();
