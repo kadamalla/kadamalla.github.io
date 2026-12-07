@@ -48,21 +48,25 @@ const SQL = [
 //   products.type:  the kind of product in its category, e.g. "Keeri samba" in Rice ("" = none)
 //   products.brand: the brand, e.g. "Araliya" ("" = none). One row is one size: the sizes of a brand are rows with the same cat, type and brand.
 //   products.auto:  1 = the price follows the shop price and cost (customer share), 0 = a price typed by hand (special offer, no wallet)
+//   users.lang:     the site language the customer chose ("en", "si", "" = not chosen yet)
 const NEW_COLS = [
   ["products", "stock", "ALTER TABLE products ADD COLUMN stock INTEGER CHECK (stock IS NULL OR stock >= 0)"],
   ["products", "cost", "ALTER TABLE products ADD COLUMN cost INTEGER NOT NULL DEFAULT 0"],
   ["products", "type", "ALTER TABLE products ADD COLUMN type TEXT NOT NULL DEFAULT ''"],
   ["products", "brand", "ALTER TABLE products ADD COLUMN brand TEXT NOT NULL DEFAULT ''"],
-  ["products", "auto", "ALTER TABLE products ADD COLUMN auto INTEGER NOT NULL DEFAULT 1"]
+  ["products", "auto", "ALTER TABLE products ADD COLUMN auto INTEGER NOT NULL DEFAULT 1"],
+  ["users", "lang", "ALTER TABLE users ADD COLUMN lang TEXT NOT NULL DEFAULT ''"]
 ];
 
 let done = null;   // once per server start
 export function ensureTables(db) {
   if (!done) done = (async () => {
     await db.batch(SQL.map(s => db.prepare(s)));
-    const have = new Set((await db.prepare("PRAGMA table_info(products)").all()).results.map(c => c.name));
-    for (const [, col, sql] of NEW_COLS) {
-      if (have.has(col)) continue;
+    const have = {};
+    for (const t of new Set(NEW_COLS.map(c => c[0])))
+      have[t] = new Set((await db.prepare(`PRAGMA table_info(${t})`).all()).results.map(c => c.name));
+    for (const [table, col, sql] of NEW_COLS) {
+      if (have[table].has(col)) continue;
       // another server may add it at the same moment
       try { await db.prepare(sql).run(); } catch (e) { if (!/duplicate column/i.test(String(e && e.message))) throw e; }
     }

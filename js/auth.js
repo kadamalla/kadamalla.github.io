@@ -49,7 +49,7 @@ const Auth=(()=>{
   let srvWa=true,srvGoogle=""; // srvWa: WhatsApp codes work; srvGoogle: Google client ID ("" = no Google)
   const subs=[];
   const changed=()=>subs.forEach(f=>{try{f()}catch(e){console.error(e)}});
-  const setMe=u=>{srvMe=u&&key(u.key)?{key:key(u.key),name:u.name||"",phone:fmt(u.key)}:null;srvMe?wr("authMe",srvMe):rm("authMe")};
+  const setMe=u=>{srvMe=u&&key(u.key)?{key:key(u.key),name:u.name||"",phone:fmt(u.key),lang:u.lang||""}:null;srvMe?wr("authMe",srvMe):rm("authMe")};
 
   // where the login API is: WordPress sets window.KD_API, the Cloudflare server uses /api
   const API=(window.KD_API||"/api").replace(/\/$/,"");
@@ -370,6 +370,17 @@ const Auth=(()=>{
       if("pic" in p){if(p.pic)u.pic=p.pic;else delete u.pic}
       u.phone=fmt(ses.key);   // the number never changes here: it is the login
       saveUsers();return true;
+    },
+
+    // save the site language ("en" / "si") on the account (see js/lang.js)
+    setLang(l){
+      if(srv()){
+        if(!srvMe)return;
+        srvMe.lang=l;wr("authMe",srvMe);
+        api(API+"/lang",{lang:l}).then(r=>{if(r.ok)setMe(r.user)});
+        return;
+      }
+      if(ses&&users[ses.key]){users[ses.key].lang=l;saveUsers()}
     },
 
     // log out (server: clears the cookie)

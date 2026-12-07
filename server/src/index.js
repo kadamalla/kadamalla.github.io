@@ -15,6 +15,7 @@
                                                           or {ok, link:true, name} (add the number once)
      POST /api/login/google/phone {phone, name}        -> {ok, user} + login cookie
      POST /api/profile         {name}                  -> {ok, user}   (logged in only)
+     POST /api/lang            {lang:"en"|"si"}        -> {ok, user}   (logged in only; the site language)
      POST /api/account/delete                          -> {ok}         (logged in only)
      POST /api/logout                                  -> {ok}
      /api/shop, /api/pic/.., /api/order, /api/orders/mine, /api/admin/..  -> see shop.js
@@ -90,16 +91,18 @@ async function readLinkCookie(req, env, kind, cookie) {
 const makeFbCookie = (env, fb) => makeLinkCookie(env, "fb", fb, FB_LIFE);
 const readFbCookie = (req, env) => readLinkCookie(req, env, "fb", FB_COOKIE);
 
-const userOut = (k, name) => ({ key: k, name: name || "", phone: fmt(k) });
+// lang: the language the customer chose for the site ("en" English, "si" Sinhala, "" not chosen yet)
+const LANGS = ["en", "si"];
+const userOut = (k, name, lang) => ({ key: k, name: name || "", phone: fmt(k), lang: LANGS.includes(lang) ? lang : "" });
 
 async function currentUser(req, env) {
   const token = readCookie(req);
   if (!token) return null;
   const row = await env.DB.prepare(
-    "SELECT s.phone, s.exp, u.name FROM sessions s JOIN users u ON u.phone = s.phone WHERE s.token = ?"
+    "SELECT s.phone, s.exp, u.name, u.lang FROM sessions s JOIN users u ON u.phone = s.phone WHERE s.token = ?"
   ).bind(await sha256(token)).first();
   if (!row || row.exp < now()) return null;
-  return userOut(row.phone, row.name);
+  return userOut(row.phone, row.name, row.lang);
 }
 
 export default {
@@ -155,6 +158,7 @@ async function api(req, env, url) {
   if (p === "/api/login/google") return google(env, body);
   if (p === "/api/login/google/phone") return googlePhone(req, env, body);
   if (p === "/api/profile") return profile(req, env, body);
+  if (p === "/api/lang") return setLang(req, env, body);
   if (p === "/api/account/delete") return deleteAccount(req, env);
   if (p === "/api/logout") return logout(req, env);
   return fail("Not found.", 404);
@@ -231,7 +235,7 @@ async function check(req, env, body) {
 
   // right code: log in (a new customer gets an account with no name yet)
   const token = randomToken();
-  const u = await db.prepare("SELECT name FROM users WHERE phone = ?").bind(k).first();
+  const u = await db.prepare("SELECT name, lang FROM users WHERE phone = ?").bind(k).first();
   let name = (u && u.name) || "";
   const steps = [
     db.prepare("DELETE FROM codes WHERE phone = ?").bind(k),
@@ -255,7 +259,7 @@ async function check(req, env, body) {
     }
   }
   await db.batch(steps);
-  const user = userOut(k, name);
+  const user = userOut(k, name, u && u.lang);
   const headers = new Headers();
   headers.append("set-cookie", setCookie(token, SESSION_LIFE));
   if (fb) headers.append("set-cookie", setFbCookie("", 0));
@@ -270,7 +274,7 @@ async function facebook(env, body) {
   const db = env.DB, t = now();
 
   const row = await db.prepare(
-    "SELECT l.phone, u.name FROM fb_links l JOIN users u ON u.phone = l.phone WHERE l.fb_id = ?"
+    "SELECT l.phone, u.name, u.lang FROM fb_links l JOIN users u ON u.phone = l.phone WHERE l.fb_id = ?"
   ).bind(fb.id).first();
   if (!row) {
     // first time: the customer adds the WhatsApp number once (checked with a code)
@@ -290,7 +294,7 @@ async function facebook(env, body) {
     steps.push(db.prepare("UPDATE users SET name = ? WHERE phone = ?").bind(name, row.phone));
   }
   await db.batch(steps);
-  const user = userOut(row.phone, name);
+  const user = userOut(row.phone, name, row.lang);
   return json({ ok: true, isNew: !user.name, user }, 200, { "set-cookie": setCookie(token, SESSION_LIFE) });
 }
 
@@ -301,14 +305,14 @@ async function google(env, body) {
   const g = await checkGoogleToken(env, String(body.credential || ""));
   if (!g) return fail("We couldn't log you in with Google. Please try again.");
   const row = await env.DB.prepare(
-    "SELECT l.phone, u.name FROM google_links l JOIN users u ON u.phone = l.phone WHERE l.g_id = ?"
+    "SELECT l.phone, u.name, u.lang FROM google_links l JOIN users u ON u.phone = l.phone WHERE l.g_id = ?"
   ).bind(g.id).first();
   if (!row) {
     // first time: the customer adds the phone number (and checks the name) once
     return json({ ok: true, link: true, name: cleanName(g.name) },
       200, { "set-cookie": setGCookie(await makeLinkCookie(env, "g", g, LINK_LIFE), LINK_LIFE) });
   }
-  return logIn(env, row.phone, row.name);
+  return logIn(env, row.phone, row.name, [], false, row.lang);
 }
 
 // step 2 of the first Google login: the phone number and the name
@@ -333,7 +337,7 @@ async function googlePhone(req, env, body) {
 }
 
 // make a login (session) for this number and send the login cookie
-async function logIn(env, phone, name, before = [], clearG = false) {
+async function logIn(env, phone, name, before = [], clearG = false, lang = "") {
   const db = env.DB, t = now(), token = randomToken();
   await db.batch([
     ...before,
@@ -341,7 +345,7 @@ async function logIn(env, phone, name, before = [], clearG = false) {
     db.prepare("INSERT INTO sessions (token, phone, exp, created) VALUES (?, ?, ?, ?)")
       .bind(await sha256(token), phone, t + SESSION_LIFE, t)
   ]);
-  const user = userOut(phone, name);
+  const user = userOut(phone, name, lang);
   const headers = new Headers();
   headers.append("set-cookie", setCookie(token, SESSION_LIFE));
   if (clearG) headers.append("set-cookie", setGCookie("", 0));
@@ -361,7 +365,17 @@ async function profile(req, env, body) {
   if (name.length < 2) return fail("Enter your name.");
   if (name.length > 60) return fail("Please use a shorter name.");
   await env.DB.prepare("UPDATE users SET name = ? WHERE phone = ?").bind(name, me.key).run();
-  return json({ ok: true, user: userOut(me.key, name) });
+  return json({ ok: true, user: userOut(me.key, name, me.lang) });
+}
+
+// save the site language (the first-login popup, or My profile)
+async function setLang(req, env, body) {
+  const me = await currentUser(req, env);
+  if (!me) return fail("Please log in again.", 401, { restart: true });
+  const lang = String(body.lang || "");
+  if (!LANGS.includes(lang)) return fail("Please choose a language.");
+  await env.DB.prepare("UPDATE users SET lang = ? WHERE phone = ?").bind(lang, me.key).run();
+  return json({ ok: true, user: userOut(me.key, me.name, lang) });
 }
 
 async function logout(req, env) {

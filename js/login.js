@@ -190,13 +190,14 @@ const lgWords=()=>{
 };
 // after login / logout: load this customer's profile and addresses again
 const lgApply=()=>{
-  lgWords();loadUser();drawProf();
+  lgWords();loadUser();drawProf();Lang.sync();
   const io=Auth.isIn(),d=$("drLog");
   d.textContent=io?"Log out":"Log in";d.classList.toggle("del",io);
 };
 const lgDone=msg=>{
   lgNewKey=null;lgStep=1;$("lgPhone").value="";$("lgGPhone").value="";lgClear();lgErr0("");lgApply();
   toast(msg);const go=lgNext||"account";lgNext="account";location.replace("#"+go);
+  const m=Auth.me();if(m&&!m.lang)Lang.ask();   // no language on the account yet: ask once
 };
 const lgOut=()=>{
   Auth.out();lgNewKey=null;lgStep=1;lgApply();toast("You are logged out.");
@@ -207,7 +208,7 @@ $("pOut").addEventListener("click",lgOut);
 // "Delete my account": the login, the Facebook / Google link and this phone's saved addresses
 $("pDel").addEventListener("click",async()=>{
   if(!Auth.isIn())return;
-  if(!confirm("Delete your account? Your login, your Google or Facebook link and your saved addresses will be removed. This cannot be undone."))return;
+  if(!confirm(Lang.t("Delete your account? Your login, your Google or Facebook link and your saved addresses will be removed. This cannot be undone.")))return;
   const b=$("pDel");b.disabled=true;const r=await Auth.remove();b.disabled=false;
   if(!r.ok){toast(r.err);return}
   try{localStorage.removeItem("addrs:"+r.key)}catch(e){}
