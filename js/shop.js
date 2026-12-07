@@ -3,8 +3,14 @@
    All js files share the same names, so keep the order in index.html. */
 
 const drawChips=()=>{
-  const all=[["all","All"],...Object.entries(CATS).map(([k,[n]])=>[k,n])];
+  if(st.cat!=="all"&&!CATS[st.cat])st.cat="all";
+  const all=[["all","All"],...Object.entries(CATS).filter(([k])=>k===st.cat||P.some(p=>p.cat===k)).map(([k,[n]])=>[k,n])];
   $("chips").innerHTML=all.map(([k,n])=>`<button class="chip" data-cat="${k}" aria-pressed="${st.cat===k}">${n}</button>`).join("");
+  // the kinds of the chosen category that have products (e.g. Rice: Keeri samba, Samba, Nadu…)
+  const T=st.cat==="all"?[]:CATS[st.cat][2].filter(t=>P.some(p=>p.cat===st.cat&&p.type===t));
+  if(!T.includes(st.type))st.type="";
+  $("tchips").hidden=!T.length;
+  $("tchips").innerHTML=T.length?[["","All "+CATS[st.cat][0].toLowerCase()],...T.map(t=>[t,t])].map(([t,n])=>`<button class="chip sm" data-type="${esc(t)}" aria-pressed="${st.type===t}">${esc(n)}</button>`).join(""):"";
 };
 
 // how many of this product the ready packs in the cart hold: the customer can't go below this
@@ -17,20 +23,27 @@ const ctrl=p=>{
 };
 
 // one product card (used on the products page and in "Popular products" on the home page)
-const cardHTML=p=>{
+// G: all sizes of this product (only on the products page): a button for each size
+const szBtns=(p,G)=>`<div class="sizes" role="group" aria-label="Size of ${p.name}">${G.map(x=>`<button type="button" class="sz${isOut(x.id)?" oos":""}" data-sz="${x.id}" aria-pressed="${x.id===p.id}">${x.size}${cart[x.id]?`<b> ×${cart[x.id]}</b>`:""}</button>`).join("")}</div>`;
+const cardHTML=(p,G)=>{
   const c=CATS[p.cat][1],off=offP(p),out=isOut(p.id);
   const tag=out?`<span class="tag oos">Out of stock</span>`:off?`<span class="tag off">${off}% OFF</span>`:pnew.some(x=>x.id===p.id)?`<span class="tag new">New</span>`:p.pop>=10?`<span class="tag best">Best seller</span>`:"";
-  return`<article class="card${out?" oos":""}"><div class="pic" data-add="${p.id}" style="${tint(c)}">${ppic(p)}</div>${tag}<h3><button class="pname" data-add="${p.id}">${p.name}</button></h3><span class="size">${p.size}</span>${!out&&stkOf(p.id)!==null&&stkOf(p.id)<=10?`<span class="few">Only ${stkOf(p.id)} left</span>`:""}<div class="cfoot"><span class="price">${wasHTML(p)}${rs(p.price)}</span>${ctrl(p)}</div></article>`;
+  return`<article class="card${out?" oos":""}"><div class="pic" data-add="${p.id}" style="${tint(c)}">${ppic(p)}</div>${tag}<h3><button class="pname" data-add="${p.id}">${p.name}</button></h3>${G&&G.length>1?szBtns(p,G):`<span class="size">${p.size}</span>`}${!out&&stkOf(p.id)!==null&&stkOf(p.id)<=10?`<span class="few">Only ${stkOf(p.id)} left</span>`:""}<div class="cfoot"><span class="price">${wasHTML(p)}${rs(p.price)}</span>${ctrl(p)}</div></article>`;
 };
 const drawPop=()=>{$("popGrid").innerHTML=P.filter(p=>!isOut(p.id)).sort((a,b)=>b.pop-a.pop).slice(0,10).map(cardHTML).join("")};
 
 const drawGrid=()=>{
-  let list=P.filter(p=>(st.cat==="all"||p.cat===st.cat)&&(!st.offers||p.old)&&(!st.q||(p.name+" "+CATS[p.cat][0]).toLowerCase().includes(st.q)));
+  const list=P.filter(p=>(st.cat==="all"||p.cat===st.cat)&&(!st.type||p.type===st.type)&&(!st.offers||p.old)&&(!st.q||[p.name,p.brand,p.type,CATS[p.cat][0]].join(" ").toLowerCase().includes(st.q)));
   const s={pop:(a,b)=>b.pop-a.pop,low:(a,b)=>a.price-b.price,high:(a,b)=>b.price-a.price,name:(a,b)=>a.name.localeCompare(b.name)}[st.sort];
-  list.sort((a,b)=>isOut(a.id)-isOut(b.id)||s(a,b));
-  $("pTitle").textContent=st.offers&&st.cat==="all"?"Offers":st.cat==="all"?"Products":CATS[st.cat][0];
-  $("pCount").textContent=list.length+(list.length===1?" item":" items");
-  $("grid").innerHTML=list.length?list.map(cardHTML).join(""):`<p class="empty"><b>No items found</b>Try another word, or tap "All".</p>`;
+  // one card for each brand: the size the customer chose, else the most popular one in stock
+  const G=new Map();list.forEach(p=>{const k=gkey(p);G.has(k)?G.get(k).push(p):G.set(k,[p])});
+  const cards=[...G].map(([k,L])=>{L.sort((a,b)=>a.price-b.price||a.id-b.id);
+    const d=[...L].sort((a,b)=>isOut(a.id)-isOut(b.id)||b.pop-a.pop)[0];return{p:L.find(x=>x.id===gsel[k])||d,d,L}});
+  // the order uses the usual size, so a card stays in its place when the customer taps another size
+  cards.sort((a,b)=>isOut(a.d.id)-isOut(b.d.id)||s(a.d,b.d));
+  $("pTitle").textContent=st.offers&&st.cat==="all"?"Offers":st.cat==="all"?"Products":st.type||CATS[st.cat][0];
+  $("pCount").textContent=cards.length+(cards.length===1?" item":" items");
+  $("grid").innerHTML=cards.length?cards.map(({p,L})=>cardHTML(p,L)).join(""):`<p class="empty"><b>No items found</b>Try another word, or tap "All".</p>`;
   drawPop();
 };
 

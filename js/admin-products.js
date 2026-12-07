@@ -112,16 +112,19 @@ const drawAP=()=>{
   loadCosts();
   const q=$("apQ").value.trim().toLowerCase(),nf=pfav.length,np=P.filter(p=>!pimg[p.id]).length,low=p=>!isOut(p.id)&&stkOf(p.id)!==null&&stkOf(p.id)<=5;
   $("apF").innerHTML=[["all","All",P.length],["fav","★ Favorites",nf],["nophoto","No photo",np],["low","Low stock",P.filter(low).length],["out","Out of stock",P.filter(p=>isOut(p.id)).length]].map(([k,n,c])=>`<button type="button" class="chip" data-apf="${k}" aria-pressed="${apF===k}">${n} (${c})</button>`).join("");
-  const list=P.filter(p=>(apF!=="fav"||isFav(p.id))&&(apF!=="out"||isOut(p.id))&&(apF!=="low"||low(p))&&(apF!=="nophoto"||!pimg[p.id])&&(!q||(p.name+" "+CATS[p.cat][0]).toLowerCase().includes(q)))
-    .sort((a,b)=>isFav(b.id)-isFav(a.id));
+  const co=Object.keys(CATS),ki=p=>CATS[p.cat][2].indexOf(p.type);
+  const list=P.filter(p=>(apF!=="fav"||isFav(p.id))&&(apF!=="out"||isOut(p.id))&&(apF!=="low"||low(p))&&(apF!=="nophoto"||!pimg[p.id])&&(!q||[p.name,p.brand,p.type,CATS[p.cat][0]].join(" ").toLowerCase().includes(q)))
+    .sort((a,b)=>isFav(b.id)-isFav(a.id)||co.indexOf(a.cat)-co.indexOf(b.cat)||ki(a)-ki(b)||(a.brand||a.name).localeCompare(b.brand||b.name)||a.name.localeCompare(b.name)||a.price-b.price);
+  $("apBrandL").innerHTML=[...new Set(P.map(p=>p.brand).filter(Boolean))].sort().map(b=>`<option value="${esc(b)}">`).join("");
   $("apCount").textContent=list.length+(list.length===1?" product":" products");
   $("apList").innerHTML=list.map(p=>{const has=!!pimg[p.id],fv=isFav(p.id),out=isOut(p.id);return`<div class="aprow${fv?" isfav":""}${out?" out":""}">
     <div class="pic" style="${tint(CATS[p.cat][1])}">${ppic(p)}</div>
-    <div><b>${p.name}</b><small>${p.size} · ${CATS[p.cat][0]}${!LIVE&&p.id>=1000?" · Added by you":""}</small><span class="apst${has?" ok":""}">${has?"✓ Photo added":"No photo yet"}</span><span class="apst chg" data-chg="${p.id}">${chgTxt(p.id)}</span><label class="stk"><input type="checkbox" role="switch" data-stk="${p.id}"${pout.includes(p.id)?"":" checked"} aria-label="In stock: ${p.name}"><span>${stkLab(p.id)}</span></label>${LIVE||p.id>=1000?`<button type="button" class="rm del" data-pdel="${p.id}">${pDel===p.id?"Tap again to delete":"Delete product"}</button>`:""}</div>
+    <div><b>${p.name}</b><small>${p.size} · ${CATS[p.cat][0]}${p.type?" · "+esc(p.type):""}${p.brand?" · "+esc(p.brand):""}${!LIVE&&p.id>=1000?" · Added by you":""}</small><span class="apst${has?" ok":""}">${has?"✓ Photo added":"No photo yet"}</span><span class="apst chg" data-chg="${p.id}">${chgTxt(p.id)}</span><label class="stk"><input type="checkbox" role="switch" data-stk="${p.id}"${pout.includes(p.id)?"":" checked"} aria-label="In stock: ${p.name}"><span>${stkLab(p.id)}</span></label>${LIVE||p.id>=1000?`<button type="button" class="rm del" data-pdel="${p.id}">${pDel===p.id?"Tap again to delete":"Delete product"}</button>`:""}</div>
     <button type="button" class="fav" data-fav="${p.id}" aria-pressed="${fv}" aria-label="Favorite: ${p.name}" title="${fv?"Remove from favorites":"Add to favorites"}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1 6.2L12 17.3 6.5 20.2l1-6.2L3 9.6l6.2-.9z"/></svg></button>
     <div class="prs"><label class="prw"><small>Our price</small><span class="prf">Rs<input type="number" inputmode="numeric" min="1" max="1000000" step="1" value="${p.price}" data-pr="${p.id}" aria-label="Our price of ${p.name} (Rs)"></span></label><label class="prw"><small>Shop price</small><span class="prf">Rs<input type="number" inputmode="numeric" min="1" max="1000000" step="1" value="${p.old0||""}" placeholder="None" data-op="${p.id}" aria-label="Shop price of ${p.name} (Rs)"></span></label>${offSpan(p)}
       <label class="prw"><small>Cost (only you see it)</small><span class="prf">Rs<input type="number" inputmode="numeric" min="0" max="1000000" step="1" value="${pcost[p.id]||""}" placeholder="None" data-cs="${p.id}" aria-label="What ${p.name} costs the shop (Rs)"></span></label><label class="prw"><small>Stock left</small><span class="prf"><input type="number" inputmode="numeric" min="0" max="1000000" step="1" value="${stkOf(p.id)??""}" placeholder="Not counted" data-sq="${p.id}" aria-label="How many ${p.name} are left (empty = not counted)"></span></label>${pfSpan(p)}</div>
-    <div class="apbtn"><label class="ghost upl"><input type="file" accept="image/*" class="sr" data-up="${p.id}" aria-label="${has?"Change":"Upload"} photo for ${p.name}">${has?"Change photo":"Add photo"}</label>${has?`<button type="button" class="rm" data-uprm="${p.id}" aria-label="Remove photo from ${p.name}">Remove</button>`:""}</div>
+    <div class="pmeta"><label class="prw"><small>Category</small><select data-pc="${p.id}" aria-label="Category of ${p.name}">${Object.entries(CATS).map(([k,[n]])=>`<option value="${k}"${k===p.cat?" selected":""}>${esc(n)}</option>`).join("")}</select></label><label class="prw"><small>Kind</small><select data-pt="${p.id}" aria-label="Kind of ${p.name}"><option value="">None</option>${CATS[p.cat][2].map(t=>`<option${t===p.type?" selected":""}>${esc(t)}</option>`).join("")}</select></label><label class="prw"><small>Brand</small><input data-pb="${p.id}" value="${esc(p.brand)}" maxlength="30" list="apBrandL" autocomplete="off" placeholder="None" aria-label="Brand of ${p.name}"></label></div>
+    <div class="apbtn"><button type="button" class="ghost" data-psz="${p.id}" aria-label="Add another size of ${p.name}">+ Add size</button><label class="ghost upl"><input type="file" accept="image/*" class="sr" data-up="${p.id}" aria-label="${has?"Change":"Upload"} photo for ${p.name}">${has?"Change photo":"Add photo"}</label>${has?`<button type="button" class="rm" data-uprm="${p.id}" aria-label="Remove photo from ${p.name}">Remove</button>`:""}</div>
   </div>`}).join("")||`<p class="hint">${apF==="fav"&&!q?"No favorites yet. Tap the ☆ star on a product to add it here.":"No products found."}</p>`;
 };
 // real shop: save one product on the server. Shows the error itself; returns the answer (j.p = the product).
@@ -247,8 +250,24 @@ $("apList").addEventListener("click",e=>{const b=e.target.closest("[data-uprm]")
   delete pimg[id];savePimg();afterPimg(id,"Photo removed from "+byId(id).name)});
 
 // admin: add a new product / delete a product added by the admin
-let npImg=null,pDel=null;
-$("npCat").innerHTML+=Object.entries(CATS).map(([k,[n]])=>`<option value="${k}">${n}</option>`).join("");
+let npImg=null,pDel=null,npAuto=true;
+const npClean=v=>v.replace(/[<>"&`]/g,"").replace(/\s+/g," ").trim();
+// the kinds of the chosen category, and the brands already used in it
+const npKinds=keep=>{const k=$("npCat").value,c=CATS[k],v=keep??$("npType").value;
+  $("npType").innerHTML='<option value="">None</option>'+(c?c[2].map(t=>`<option>${esc(t)}</option>`).join(""):"");
+  $("npType").value=c&&c[2].includes(v)?v:"";$("npType").disabled=!c;
+  $("npBrandL").innerHTML=[...new Set(P.filter(p=>p.brand&&(!c||p.cat===k)).map(p=>p.brand))].sort().map(b=>`<option value="${esc(b)}">`).join("")};
+// the category lists (after the categories change)
+const npCats=()=>{const v=$("npCat").value;
+  $("npCat").innerHTML='<option value="">Choose…</option>'+Object.entries(CATS).map(([k,[n]])=>`<option value="${k}">${esc(n)}</option>`).join("");
+  $("npCat").value=CATS[v]?v:"";npKinds()};
+npCats();
+// the name is brand + kind (e.g. "Nipuna Keeri samba") until the admin types their own
+const npName=()=>{if(npAuto)$("npName").value=[npClean($("npBrand").value),$("npType").value].filter(Boolean).join(" ")};
+$("npCat").addEventListener("change",()=>{npKinds();npName()});
+$("npType").addEventListener("change",npName);
+$("npBrand").addEventListener("input",npName);
+$("npName").addEventListener("input",()=>{npAuto=!$("npName").value.trim()});
 const npThumb=()=>{$("npThumb").innerHTML=npImg?`<img src="${npImg}" alt="Photo of the new product">`:"No photo";$("npThumb").classList.toggle("has",!!npImg);$("npPicRm").hidden=!npImg;$("npPicT").textContent=npImg?"Change photo":"Add photo"};
 const NP_OFF=$("npOff").textContent;
 const npOffShow=()=>{const pr=Number($("npPrice").value),op=Number($("npOld").value),e=$("npOff");
@@ -257,8 +276,13 @@ const npOffShow=()=>{const pr=Number($("npPrice").value),op=Number($("npOld").va
   if(op<=pr){e.textContent="The shop price must be more than our price.";e.className="npoff full warn";return}
   e.textContent="Customers see "+rs(op)+" crossed out and "+offP({price:pr,old:op})+"% less ✓";e.className="npoff full ok"};
 ["npPrice","npOld"].forEach(i=>$(i).addEventListener("input",()=>{npOffShow();if($("npOld").closest(".f").classList.contains("bad"))mark("npOld",true)}));
-const npReset=()=>{$("npForm").reset();npImg=null;npThumb();npOffShow();["npName","npSize","npCat","npPrice","npOld","npCost","npQty"].forEach(i=>mark(i,true))};
-$("npOpen").addEventListener("click",()=>{npReset();$("npForm").hidden=false;$("npOpen").hidden=true;$("npName").focus()});
+const npReset=()=>{$("npForm").reset();npImg=null;npAuto=true;$("npH").textContent="New product";npKinds();npThumb();npOffShow();["npName","npSize","npCat","npPrice","npOld","npCost","npQty"].forEach(i=>mark(i,true))};
+$("npOpen").addEventListener("click",()=>{npReset();$("npForm").hidden=false;$("npOpen").hidden=true;$("npCat").focus()});
+// "+ Add size" on a product: the form with the same category, kind, brand and name. Only the size and prices are new.
+$("apList").addEventListener("click",e=>{const b=e.target.closest("[data-psz]");if(!b)return;const p=byId(+b.dataset.psz);if(!p)return;
+  npReset();$("npCat").value=p.cat;npKinds(p.type);$("npBrand").value=p.brand||"";$("npName").value=p.name;npAuto=false;
+  $("npDesc").value=p.desc||DESC[p.id]||"";$("npH").textContent="New size of "+p.name;
+  $("npForm").hidden=false;$("npOpen").hidden=true;$("npForm").scrollIntoView({block:"start"});$("npSize").focus()});
 $("npCancel").addEventListener("click",()=>{$("npForm").hidden=true;$("npOpen").hidden=false;$("npOpen").focus()});
 $("npPicRm").addEventListener("click",()=>{npImg=null;npThumb();$("npPic").focus()});
 $("npPic").addEventListener("change",e=>{
@@ -282,23 +306,23 @@ $("npForm").addEventListener("submit",async e=>{
   if(ok.includes(false)){$(ids[ok.indexOf(false)]).focus();return}
   if(P.some(p=>p.name.toLowerCase()===nm.toLowerCase()&&p.size.toLowerCase()===sz.toLowerCase())){mark("npName",false);$("npName").focus();toast("This product is already in the list.");return}
   if(LIVE){
-    const body={name:nm,size:sz,cat:ct,price:pr,old:op,desc:clean($("npDesc").value),out:!$("npStock").checked,cost:cs,stock:sq};if(npImg)body.img=npImg;
+    const body={name:nm,size:sz,cat:ct,type:$("npType").value,brand:npClean($("npBrand").value),price:pr,old:op,desc:clean($("npDesc").value),out:!$("npStock").checked,cost:cs,stock:sq};if(npImg)body.img=npImg;
     const sb=$("npForm").querySelector('[type="submit"]');npBusy=true;if(sb)sb.disabled=true;
     const j=await apSave(body);npBusy=false;if(sb)sb.disabled=false;
-    if(!j.ok){const f={name:"npName",size:"npSize",cat:"npCat",price:"npPrice",old:"npOld",desc:"npDesc",cost:"npCost",stock:"npQty"}[j.field];if(f){if(f!=="npDesc")mark(f,false);$(f).focus()}return}
+    if(!j.ok){const f={name:"npName",size:"npSize",cat:"npCat",type:"npType",brand:"npBrand",price:"npPrice",old:"npOld",desc:"npDesc",cost:"npCost",stock:"npQty"}[j.field];if(f){if(f!=="npDesc")mark(f,false);$(f).focus()}return}
     if(j.cost)pcost[j.p.id]=+j.cost;
-    $("npForm").hidden=true;$("npOpen").hidden=false;apF="all";$("apQ").value="";drawAP();drawGrid();drawHP();toast("New product added: "+j.p.name+" ✓");
+    $("npForm").hidden=true;$("npOpen").hidden=false;apF="all";$("apQ").value="";drawAP();drawChips();drawGrid();drawHP();toast("New product added: "+j.p.name+" · "+j.p.size+" ✓");
     $("apList").querySelector(`[data-pr="${j.p.id}"]`)?.focus();
     return;
   }
-  const SH={hal:"sack",oil:"bottle",tea:"box",noodles:"box",biscuits:"box"};
-  const id=Math.max(999,...P.map(p=>p.id))+1,p={id,name:nm,size:sz,cat:ct,price:pr,old:op>pr?op:0,old0:op,shape:SH[ct]||"bag",pop:5,desc:clean($("npDesc").value)};
+  const SH={hal:"sack",biscuits:"box",drinks:"bottle",choc:"box",sauce:"bottle",home:"box"};
+  const id=Math.max(999,...P.map(p=>p.id))+1,p={id,name:nm,size:sz,cat:ct,type:$("npType").value,brand:npClean($("npBrand").value),price:pr,old:op>pr?op:0,old0:op,shape:SH[ct]||"bag",pop:5,desc:clean($("npDesc").value)};
   P.push(p);pnew.push(p);svj("pnew",pnew);if(op){pold[id]=op;svj("pold",pold)}
   if(!$("npStock").checked){pout.push(id);svj("pout",pout)}
   if(cs){pcost[id]=cs;svj("pcost",pcost)}if(sq!==null){pstk[id]=sq;svj("pstk",pstk)}
-  let m="New product added: "+nm+" ✓";
+  let m="New product added: "+nm+" · "+sz+" ✓";
   if(npImg){pimg[id]=npImg;if(!savePimg()){delete pimg[id];m+=" (photo not saved: not enough space)"}}
-  $("npForm").hidden=true;$("npOpen").hidden=false;apF="all";$("apQ").value="";drawAP();drawGrid();toast(m);
+  $("npForm").hidden=true;$("npOpen").hidden=false;apF="all";$("apQ").value="";drawAP();drawChips();drawGrid();toast(m);
   $("apList").querySelector(`[data-pr="${id}"]`)?.focus();
 });
 $("apList").addEventListener("click",async e=>{const b=e.target.closest("[data-pdel]");if(!b)return;const id=+b.dataset.pdel,p=byId(id);if(!p)return;
@@ -310,3 +334,85 @@ $("apList").addEventListener("click",async e=>{const b=e.target.closest("[data-p
   pDel=null;P.splice(P.indexOf(p),1);pnew=pnew.filter(x=>x.id!==id);svj("pnew",pnew);pout=pout.filter(x=>x!==id);svj("pout",pout);
   pfav=pfav.filter(x=>x!==id);svj("pfav",pfav);delete pchg[id];svj("pchg",pchg);delete pold[id];svj("pold",pold);delete pstk[id];svj("pstk",pstk);delete pcost[id];svj("pcost",pcost);if(pimg[id]){delete pimg[id];savePimg()}delete cart[id];
   drawAP();drawGrid();drawHP();drawCart();toast(p.name+" deleted");$("npOpen").focus()});
+
+// ---------- category, kind and brand of a product (the selects on each product) ----------
+let ptbBusy=false;
+const saveMeta=async el=>{
+  const a=["pc","pt","pb"].find(x=>x in el.dataset),id=+el.dataset[a],p=byId(id);if(!p||ptbBusy)return;
+  const b={id};
+  if(a==="pc"){if(el.value===p.cat||!CATS[el.value])return;b.cat=el.value;b.type=CATS[el.value][2].includes(p.type)?p.type:""}
+  else if(a==="pt"){if(el.value===p.type)return;b.type=el.value}
+  else{const v=npClean(el.value);if(v===p.brand){el.value=p.brand;return}b.brand=v}
+  if(LIVE){ptbBusy=true;el.disabled=true;const j=await apSave(b);ptbBusy=false;if(!j.ok){drawAP();return}}
+  else{Object.assign(p,b);ptb[id]=[p.cat,p.type,p.brand];svj("ptb",ptb);svj("pnew",pnew)}
+  drawAP();drawChips();drawGrid();drawCats();
+  toast(a==="pc"?p.name+" moved to "+CATS[p.cat][0]+" ✓":a==="pt"?p.name+": kind "+(p.type||"none")+" ✓":p.name+": brand "+(p.brand||"none")+" ✓");
+  $("apList").querySelector(`[data-${a}="${id}"]`)?.focus();
+};
+$("apList").addEventListener("change",e=>{const el=e.target.closest("[data-pc],[data-pt],[data-pb]");if(el)saveMeta(el)});
+$("apList").addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.matches("[data-pb]")){e.preventDefault();e.target.blur()}});
+
+// ---------- categories and kinds (the admin changes the list) ----------
+// ceD: [{k, n, c, t:[{n, was}]}]; was = the kind's saved name, so its products follow a new name
+let ceD=null;
+const ceMsg=(m,bad)=>{$("ceMsg").textContent=m;$("ceMsg").className="msg"+(bad?" bad":"")};
+const ceCount=(k,t)=>P.filter(p=>p.cat===k&&(t===undefined||p.type===t)).length;
+const ceDraw=()=>{
+  $("ceList").innerHTML=ceD.map((c,i)=>{const n=c.k?ceCount(c.k):0,nm=esc(c.n||"new category");return`<div class="cerow" data-ci="${i}">
+    <div class="cetop"><input type="color" value="${c.c}" data-cc aria-label="Colour of ${nm}"><input class="cen" data-cn value="${esc(c.n)}" maxlength="30" placeholder="Category name, e.g. Rice" aria-label="Category name">
+      <button type="button" class="cemv" data-cup${i?"":" disabled"} aria-label="Move ${nm} up">↑</button><button type="button" class="cemv" data-cdn${i<ceD.length-1?"":" disabled"} aria-label="Move ${nm} down">↓</button></div>
+    <small class="cecnt">${n?n+(n>1?" products":" product"):"No products yet"}</small>
+    <div class="cekinds">${c.t.map((t,j)=>{const m=t.was&&c.k?ceCount(c.k,t.was):0;return`<span class="cek"><input data-kn="${j}" value="${esc(t.n)}" maxlength="30" placeholder="Kind" aria-label="Kind ${j+1} of ${nm}${m?" (${m} products)":""}"><button type="button" data-krm="${j}" aria-label="Remove kind ${esc(t.n||j+1)}">×</button></span>`}).join("")}<button type="button" class="lnk" data-kadd>+ Add kind</button></div>
+    ${n?"":`<button type="button" class="rm del" data-crm>Remove this category</button>`}
+  </div>`}).join("");
+};
+const ceOpen=()=>{ceD=catList().map(c=>({k:c.k,n:c.n,c:c.c,t:c.t.map(n=>({n,was:n}))}));ceMsg("");ceDraw();$("ceBox").hidden=false;$("ceOpen").hidden=true;$("ceList").querySelector("[data-cn]")?.focus()};
+const ceClose=()=>{ceD=null;$("ceBox").hidden=true;$("ceOpen").hidden=false;$("ceOpen").focus()};
+$("ceOpen").addEventListener("click",ceOpen);
+$("ceCancel").addEventListener("click",ceClose);
+$("ceAdd").addEventListener("click",()=>{ceD.push({k:"",n:"",c:"#3a7bbf",t:[]});ceDraw();ceMsg("");$("ceList").querySelector(".cerow:last-child [data-cn]").focus()});
+$("ceList").addEventListener("input",e=>{const r=e.target.closest("[data-ci]");if(!r)return;const c=ceD[+r.dataset.ci],t=e.target;
+  if(t.matches("[data-cn]"))c.n=t.value;else if(t.matches("[data-cc]"))c.c=t.value;else if(t.matches("[data-kn]"))c.t[+t.dataset.kn].n=t.value});
+$("ceList").addEventListener("click",e=>{const r=e.target.closest("[data-ci]"),b=e.target.closest("button");if(!r||!b)return;const i=+r.dataset.ci,c=ceD[i];
+  const at=sel=>$("ceList").querySelector(`[data-ci="${sel[0]}"] ${sel[1]}`)?.focus();
+  if(b.matches("[data-cup],[data-cdn]")){const j=b.matches("[data-cup]")?i-1:i+1;if(j<0||j>=ceD.length)return;[ceD[i],ceD[j]]=[ceD[j],ceD[i]];ceDraw();at([j,b.matches("[data-cup]")?(j?"[data-cup]":"[data-cdn]"):(j<ceD.length-1?"[data-cdn]":"[data-cup]")]);return}
+  if(b.matches("[data-kadd]")){if(c.t.length>=40){toast("A category can have up to 40 kinds.");return}c.t.push({n:"",was:""});ceDraw();at([i,`[data-kn="${c.t.length-1}"]`]);return}
+  if(b.matches("[data-krm]")){const j=+b.dataset.krm,t=c.t[j],m=t.was&&c.k?ceCount(c.k,t.was):0;
+    if(m){toast(`${m} ${m>1?"products are":"product is"} "${t.was}". Change their kind first.`);return}
+    c.t.splice(j,1);ceDraw();at([i,c.t.length?`[data-kn="${Math.min(j,c.t.length-1)}"]`:"[data-kadd]"]);return}
+  if(b.matches("[data-crm]")){if(c.k&&ceCount(c.k))return;ceD.splice(i,1);ceDraw();($("ceList").querySelector(`[data-ci="${Math.min(i,ceD.length-1)}"] [data-cn]`)||$("ceAdd")).focus()}
+});
+// after the categories changed: draw everything that shows them
+const catsDrawn=()=>{drawCats();drawChips();drawGrid();npCats();drawAP();drawHP()};
+let ceBusy=false;
+$("ceSave").addEventListener("click",async()=>{
+  if(ceBusy)return;
+  const bad=(m,i,sel)=>{ceMsg(m,true);$("ceList").querySelector(`[data-ci="${i}"] ${sel||"[data-cn]"}`)?.focus();return false};
+  if(!ceD.length){ceMsg("Please keep at least one category.",true);return}
+  const cats=[],ren=[];
+  for(const [i,c] of ceD.entries()){
+    const n=npClean(c.n);if(n.length<2)return bad("Each category needs a name.",i);
+    if(cats.some(x=>x.n.toLowerCase()===n.toLowerCase()))return bad(`Two categories are called "${n}".`,i);
+    const t=[];
+    for(const [j,x] of c.t.entries()){const v=npClean(x.n);
+      if(!v){if(x.was&&c.k&&ceCount(c.k,x.was))return bad(`${n}: please give "${x.was}" a name.`,i,`[data-kn="${j}"]`);continue}
+      if(t.some(y=>y.toLowerCase()===v.toLowerCase()))return bad(`${n}: there are two "${v}".`,i,`[data-kn="${j}"]`);
+      t.push(v);if(c.k&&x.was&&x.was!==v)ren.push([c.k,x.was,v])}
+    cats.push({k:c.k||undefined,n,c:c.c,t});
+  }
+  ceBusy=true;$("ceSave").disabled=true;ceMsg("Saving…");
+  if(LIVE){
+    const j=await sapi("/admin/cats",{cats,ren});ceBusy=false;$("ceSave").disabled=false;
+    if(!j.ok){if(!admFail(j)){ceMsg(j.err,true);if(j.reload)liveLoad()}return}
+    setCats(j.cats);if(Array.isArray(j.products))j.products.forEach(liveProd);
+  }else{
+    ceBusy=false;$("ceSave").disabled=false;
+    // demo: a key for a new category, and the products follow renamed kinds
+    const used=new Set(Object.keys(CATS));
+    cats.forEach(c=>{if(c.k)return;const b=c.n.toLowerCase().replace(/[^a-z0-9]+/g,"").slice(0,16)||"cat";let k=b;for(let j=2;used.has(k);j++)k=b+j;used.add(k);c.k=k});
+    ren.forEach(([k,a,b])=>P.forEach(p=>{if(p.cat===k&&p.type===a){p.type=b;ptb[p.id]=[p.cat,p.type,p.brand]}}));
+    setCats(cats);svj("cats",catList());svj("ptb",ptb);svj("pnew",pnew);
+  }
+  ceD=null;$("ceBox").hidden=true;$("ceOpen").hidden=false;catsDrawn();ceMsg("");toast("Categories saved ✓");$("ceOpen").focus();
+  if(LIVE)liveLoad();
+});

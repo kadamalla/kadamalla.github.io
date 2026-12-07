@@ -80,7 +80,7 @@ const updDq=(sv=true)=>{
 const openP=id=>{
   const p=byId(id);if(!p)return;const c=CATS[p.cat][1],have=cart[p.id]||0;dq={id:p.id,q:1};
   $("dlgB").innerHTML=`<div class="dh"><div class="pic" style="${tint(c)}">${ppic(p)}</div>
-    <div><span class="dcat">${CATS[p.cat][0]}</span><h2 id="dlgT">${p.name}</h2><span class="size">${p.size}</span>
+    <div><span class="dcat">${p.type?esc(p.type):CATS[p.cat][0]}</span><h2 id="dlgT">${p.name}</h2>${(G=>G.length>1?`<div class="sizes" role="group" aria-label="Size">${G.map(x=>`<button type="button" class="sz${isOut(x.id)?" oos":""}" data-dsz="${x.id}" aria-pressed="${x.id===p.id}">${x.size}</button>`).join("")}</div>`:`<span class="size">${p.size}</span>`)(sizesOf(p))}
     <span class="price">${wasHTML(p,1)}${rs(p.price)}<small> each</small></span></div></div>
     <p class="ddesc">${DESC[p.id]||esc(p.desc||"")}</p>
     ${have?`<p class="dhave">You already have <b>${have}</b> in your pack.</p>`:""}
@@ -88,7 +88,7 @@ const openP=id=>{
     <div class="dsum"><div><span>You are adding</span><b id="dqA"></b></div><div><span>Pack total after this</span><b id="dqT"></b></div></div>
     <p class="msg" id="dqM" style="margin:0"></p>
     <button class="order" type="button" id="dqGo"></button>`;
-  updDq();dlg.showModal();(isOut(p.id)?dlg.querySelector("[data-close]"):$("dqGo")).focus();
+  updDq();if(!dlg.open)dlg.showModal();(isOut(p.id)?dlg.querySelector("[data-close]"):$("dqGo")).focus();
 };
 // add a ready pack: its items are locked in the cart (the customer can add more, but not less).
 // qm: the amounts from the popup (never less than the pack's own amounts)
@@ -136,6 +136,8 @@ const updPk=()=>{
 const setPq=(id,v)=>{pkq.q[id]=Math.max(pkq.d[id]||0,Math.min(maxQ(id),v|0));const x=dlg.querySelector(`[data-pqi="${id}"]`);if(x&&document.activeElement!==x)x.value=pkq.q[id];updPk()};
 dlg.addEventListener("click",e=>{
   if(e.target===dlg||e.target.closest("[data-close]")){dlg.close();return}
+  // another size of this product: show that size in the popup
+  const zs=e.target.closest("[data-dsz]");if(zs){const id=+zs.dataset.dsz;openP(id);dlg.querySelector(`[data-dsz="${id}"]`)?.focus();return}
   const b=e.target.closest("[data-dq]");if(b){dq.q+=+b.dataset.dq;updDq();return}
   if(e.target.closest("#dqGo")){if(isOut(dq.id))return;
     const p=byId(dq.id),q=dq.q;if((cart[p.id]||0)+q>maxQ(p.id)){toast("Sorry, only "+maxQ(p.id)+" left of "+p.name+".");return}setQ(p.id,(cart[p.id]||0)+q);dlg.close();

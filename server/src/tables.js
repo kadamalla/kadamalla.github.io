@@ -21,7 +21,7 @@ const SQL = [
   `CREATE TABLE IF NOT EXISTS google_links (g_id TEXT PRIMARY KEY, phone TEXT NOT NULL, created INTEGER NOT NULL)`,
   `CREATE INDEX IF NOT EXISTS google_links_phone ON google_links (phone)`,
   // the shop (see shop.js): products, settings, photos, orders, admin logins
-  `CREATE TABLE IF NOT EXISTS products (id INTEGER PRIMARY KEY, name TEXT NOT NULL, size TEXT NOT NULL DEFAULT '', cat TEXT NOT NULL, price INTEGER NOT NULL, old INTEGER NOT NULL DEFAULT 0, shape TEXT NOT NULL DEFAULT 'bag', pop INTEGER NOT NULL DEFAULT 5, descr TEXT NOT NULL DEFAULT '', out INTEGER NOT NULL DEFAULT 0, fav INTEGER NOT NULL DEFAULT 0, isnew INTEGER NOT NULL DEFAULT 0, pic INTEGER NOT NULL DEFAULT 0, changed INTEGER NOT NULL DEFAULT 0, stock INTEGER CHECK (stock IS NULL OR stock >= 0), cost INTEGER NOT NULL DEFAULT 0)`,
+  `CREATE TABLE IF NOT EXISTS products (id INTEGER PRIMARY KEY, name TEXT NOT NULL, size TEXT NOT NULL DEFAULT '', cat TEXT NOT NULL, price INTEGER NOT NULL, old INTEGER NOT NULL DEFAULT 0, shape TEXT NOT NULL DEFAULT 'bag', pop INTEGER NOT NULL DEFAULT 5, descr TEXT NOT NULL DEFAULT '', out INTEGER NOT NULL DEFAULT 0, fav INTEGER NOT NULL DEFAULT 0, isnew INTEGER NOT NULL DEFAULT 0, pic INTEGER NOT NULL DEFAULT 0, changed INTEGER NOT NULL DEFAULT 0, stock INTEGER CHECK (stock IS NULL OR stock >= 0), cost INTEGER NOT NULL DEFAULT 0, type TEXT NOT NULL DEFAULT '', brand TEXT NOT NULL DEFAULT '')`,
   `CREATE TABLE IF NOT EXISTS kv (k TEXT PRIMARY KEY, v TEXT NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS pics (k TEXT PRIMARY KEY, data TEXT NOT NULL, v INTEGER NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS orders (no TEXT PRIMARY KEY, phone TEXT NOT NULL, created INTEGER NOT NULL, status INTEGER NOT NULL DEFAULT 0, data TEXT NOT NULL)`,
@@ -45,9 +45,13 @@ const SQL = [
 // columns added after the first version (old databases get them here)
 //   products.stock: how many are left (NULL = not counted). It can never go under 0, so two orders can not take the last one.
 //   products.cost:  what the shop paid for one (0 = not set). Only the admin sees it.
+//   products.type:  the kind of product in its category, e.g. "Keeri samba" in Rice ("" = none)
+//   products.brand: the brand, e.g. "Araliya" ("" = none). One row is one size: the sizes of a brand are rows with the same cat, type and brand.
 const NEW_COLS = [
   ["products", "stock", "ALTER TABLE products ADD COLUMN stock INTEGER CHECK (stock IS NULL OR stock >= 0)"],
-  ["products", "cost", "ALTER TABLE products ADD COLUMN cost INTEGER NOT NULL DEFAULT 0"]
+  ["products", "cost", "ALTER TABLE products ADD COLUMN cost INTEGER NOT NULL DEFAULT 0"],
+  ["products", "type", "ALTER TABLE products ADD COLUMN type TEXT NOT NULL DEFAULT ''"],
+  ["products", "brand", "ALTER TABLE products ADD COLUMN brand TEXT NOT NULL DEFAULT ''"]
 ];
 
 let done = null;   // once per server start

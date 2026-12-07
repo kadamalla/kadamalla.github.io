@@ -3,19 +3,38 @@
    Change product names, sizes and prices in the list P below.
    All js files share the same names, so keep the order in index.html. */
 
-const CATS={kulubadu:["Spices","#d9412f"],seeni:["Sugar","#e0a400"],noodles:["Noodles","#ef7d1a"],hal:["Rice","#b08a4e"],dhal:["Dhal","#e39a2d"],tea:["Tea","#2f7a45"],oil:["Oil","#c9a21a"],biscuits:["Biscuits","#9a5b2f"]};
-// [id, name, size, category, price, oldPrice, shape, popularity]
+// the categories, in shop order: key: [name, colour, kinds]. The admin changes them ("Products & prices" > "Categories").
+// The real shop gets them from the server (js/live.js setCats). Same as server/src/seed.js.
+const CATS={
+  hal:["Rice","#b08a4e",["Keeri samba","Samba","Nadu","White raw rice","Red raw rice","Basmati"]],
+  dhal:["Pulses","#e39a2d",["Dhal","Green gram","Chickpeas","Soya meat","Beans"]],
+  kulubadu:["Spices","#d9412f",["Chilli pieces","Chilli powder","Curry powder","Turmeric","Pepper","Cinnamon","Curry leaves","Urad dhal"]],
+  seeni:["Oil, milk and sugar","#e0a400",["Coconut oil","Vegetable oil","Milk powder","White sugar","Brown sugar","Butter","Cheese"]],
+  piti:["Flour","#c7a77a",["Wheat flour","Semolina","Gram flour","Bread flour"]],
+  sauce:["Sauces and taste","#c2452d",["Sauce","Soy sauce","Salt","Vinegar","Ajinomoto"]],
+  biscuits:["Biscuits and snacks","#9a5b2f",["Cream crackers","Marie biscuits","Chocolate biscuits","Wafers","Rusks","Papadam","Noodles"]],
+  drinks:["Drinks","#2f7a45",["Soft drinks","Soda","Milk drinks","Tea and coffee","Malt drinks"]],
+  choc:["Chocolate","#6b3a26",["Dairy Milk","KitKat","Snickers / Twix","Ferrero Rocher"]],
+  home:["Household","#3a7bbf",["Soap","Detergent","Toothpaste","Dishwash"]]
+};
+// old category keys (saved in some browsers) -> the new ones
+const OLD_CATS={oil:"seeni",noodles:"biscuits",tea:"drinks"};
+// put a new list of categories [{k, n, c, t}] in CATS (same object, new order)
+const setCats=L=>{if(!Array.isArray(L)||!L.length)return;for(const k in CATS)delete CATS[k];L.forEach(c=>{CATS[c.k]=[c.n,c.c,Array.isArray(c.t)?c.t:[]]})};
+const catList=()=>Object.entries(CATS).map(([k,[n,c,t]])=>({k,n,c,t:[...t]}));
+// One product = one size. Products of the same category, kind and brand (or name) are shown as one card with size buttons.
+// [id, name, size, category, price, oldPrice, shape, popularity, kind]
 const P=[
-  [1,"Chilli powder","100 g","kulubadu",220,0,"bag",9],[2,"Curry powder (roasted)","100 g","kulubadu",260,290,"bag",8],[3,"Turmeric powder","50 g","kulubadu",150,0,"bag",6],[4,"Black pepper","50 g","kulubadu",300,0,"jar",5],[5,"Cinnamon sticks","50 g","kulubadu",280,0,"jar",4],
-  [6,"White sugar","1 kg","seeni",280,0,"bag",10],[7,"Brown sugar","1 kg","seeni",340,370,"bag",5],
-  [8,"Instant noodles, 5 pack","5 × 74 g","noodles",650,720,"box",9],[9,"Rice noodles","400 g","noodles",360,0,"bag",4],
-  [10,"Samba rice","5 kg","hal",1290,0,"sack",10],[11,"Nadu rice","5 kg","hal",1150,1240,"sack",8],[12,"Red raw rice","1 kg","hal",240,0,"bag",6],
-  [13,"Red dhal","1 kg","dhal",380,0,"bag",9],[14,"Chickpeas","500 g","dhal",320,0,"bag",5],[15,"Green gram","500 g","dhal",350,0,"bag",4],
-  [16,"Ceylon tea leaves","200 g","tea",520,0,"box",8],[17,"Tea bags","50 bags","tea",480,540,"box",6],
-  [18,"Coconut oil","1 L","oil",750,0,"bottle",9],[19,"Vegetable oil","1 L","oil",690,0,"bottle",6],
-  [20,"Cream crackers","490 g","biscuits",480,0,"box",8],[21,"Marie biscuits","300 g","biscuits",320,350,"box",7]
-].map(([id,name,size,cat,price,old,shape,pop])=>({id,name,size,cat,price,old,shape,pop}));
-const DESC={1:"Hot and red, made from dried chillies. Good for curries and sambol.",2:"Dark roasted curry powder for meat and fish curries.",3:"Bright yellow powder. Adds colour and taste to curries.",4:"Whole black pepper. Grind it fresh for a strong taste.",5:"Real Ceylon cinnamon. Use it in curries, rice and tea.",6:"Clean white sugar for tea, cakes and sweets.",7:"Soft brown sugar with a light caramel taste.",8:"Five packs of quick noodles. Ready in 3 minutes.",9:"Thin rice noodles. Boil for a few minutes, then fry with vegetables.",10:"Small grain samba rice. Great for everyday rice and curry.",11:"Soft white nadu rice for daily meals.",12:"Healthy red rice with more fibre.",13:"Red dhal (masoor). Cooks fast and soft. A daily favourite.",14:"Dry chickpeas. Soak overnight, then boil.",15:"Green gram (mung beans). Boil for a healthy breakfast or snack.",16:"Strong black tea from the Sri Lankan hills.",17:"50 tea bags. A cup of tea in one minute.",18:"Pure coconut oil for cooking and frying.",19:"Light oil for frying and cooking.",20:"Crispy crackers. Good with tea, butter or jam.",21:"Light, sweet biscuits for tea time."};
+  [1,"Chilli powder","100 g","kulubadu",220,0,"bag",9,"Chilli powder"],[2,"Curry powder (roasted)","100 g","kulubadu",260,290,"bag",8,"Curry powder"],[3,"Turmeric powder","50 g","kulubadu",150,0,"bag",6,"Turmeric"],[4,"Black pepper","50 g","kulubadu",300,0,"jar",5,"Pepper"],[5,"Cinnamon sticks","50 g","kulubadu",280,0,"jar",4,"Cinnamon"],
+  [6,"White sugar","1 kg","seeni",280,0,"bag",10,"White sugar"],[7,"Brown sugar","1 kg","seeni",340,370,"bag",5,"Brown sugar"],
+  [8,"Instant noodles, 5 pack","5 × 74 g","biscuits",650,720,"box",9,"Noodles"],[9,"Rice noodles","400 g","biscuits",360,0,"bag",4,"Noodles"],
+  [10,"Samba rice","5 kg","hal",1290,0,"sack",10,"Samba"],[22,"Samba rice","1 kg","hal",270,0,"bag",7,"Samba"],[11,"Nadu rice","5 kg","hal",1150,1240,"sack",8,"Nadu"],[12,"Red raw rice","1 kg","hal",240,0,"bag",6,"Red raw rice"],
+  [13,"Red dhal","1 kg","dhal",380,0,"bag",9,"Dhal"],[14,"Chickpeas","500 g","dhal",320,0,"bag",5,"Chickpeas"],[15,"Green gram","500 g","dhal",350,0,"bag",4,"Green gram"],
+  [16,"Ceylon tea leaves","200 g","drinks",520,0,"box",8,"Tea and coffee"],[17,"Tea bags","50 bags","drinks",480,540,"box",6,"Tea and coffee"],
+  [18,"Coconut oil","1 L","seeni",750,0,"bottle",9,"Coconut oil"],[19,"Vegetable oil","1 L","seeni",690,0,"bottle",6,"Vegetable oil"],
+  [20,"Cream crackers","490 g","biscuits",480,0,"box",8,"Cream crackers"],[21,"Marie biscuits","300 g","biscuits",320,350,"box",7,"Marie biscuits"]
+].map(([id,name,size,cat,price,old,shape,pop,type])=>({id,name,size,cat,price,old,shape,pop,type,brand:""}));
+const DESC={22:"Small grain samba rice. Great for everyday rice and curry.",1:"Hot and red, made from dried chillies. Good for curries and sambol.",2:"Dark roasted curry powder for meat and fish curries.",3:"Bright yellow powder. Adds colour and taste to curries.",4:"Whole black pepper. Grind it fresh for a strong taste.",5:"Real Ceylon cinnamon. Use it in curries, rice and tea.",6:"Clean white sugar for tea, cakes and sweets.",7:"Soft brown sugar with a light caramel taste.",8:"Five packs of quick noodles. Ready in 3 minutes.",9:"Thin rice noodles. Boil for a few minutes, then fry with vegetables.",10:"Small grain samba rice. Great for everyday rice and curry.",11:"Soft white nadu rice for daily meals.",12:"Healthy red rice with more fibre.",13:"Red dhal (masoor). Cooks fast and soft. A daily favourite.",14:"Dry chickpeas. Soak overnight, then boil.",15:"Green gram (mung beans). Boil for a healthy breakfast or snack.",16:"Strong black tea from the Sri Lankan hills.",17:"50 tea bags. A cup of tea in one minute.",18:"Pure coconut oil for cooking and frying.",19:"Light oil for frying and cooking.",20:"Crispy crackers. Good with tea, butter or jam.",21:"Light, sweet biscuits for tea time."};
 
 // admin price changes and favorites (saved in this browser for the demo)
 const ldj=(k,d)=>{try{return JSON.parse(localStorage.getItem(k)||"null")||d}catch(e){return d}};
@@ -39,7 +58,11 @@ const maxQ=id=>{const s=stkOf(id);return s===null?MAXQ:Math.max(0,Math.min(MAXQ,
 const offP=p=>p.old>p.price?Math.max(1,Math.round((1-p.price/p.old)*100)):0;
 // the shop price crossed out, and how much less we are
 const wasHTML=(p,long)=>p.old?`<span class="was"><span class="sr">Shop price </span>${long?"Shop price ":""}<s>${rs(p.old)}</s> <b>${long?"You save "+offP(p)+"%":"-"+offP(p)+"%"}</b></span>`:"";
-pnew.forEach(p=>{if(!P.some(x=>x.id===p.id))P.push(p)}); // products added by the admin
+// demo: categories, and the category, kind and brand of products, changed by the admin (saved in this browser)
+setCats(ldj("cats",null));
+let ptb=ldj("ptb",{});
+pnew.forEach(p=>{if(OLD_CATS[p.cat])p.cat=OLD_CATS[p.cat];if(!P.some(x=>x.id===p.id))P.push(p)}); // products added by the admin
+P.forEach(p=>{const t=ptb[p.id];if(t){p.cat=t[0];p.type=t[1];p.brand=t[2]}p.type=p.type||"";p.brand=p.brand||"";if(!CATS[p.cat])p.cat=Object.keys(CATS)[0]});
 P.forEach(p=>{p.old0=p.id in pold?+pold[p.id]||0:p.old;const c=pchg[p.id];if(c&&c[0]>0)p.price=c[0];p.old=p.old0>p.price?p.old0:0});
 
 const MAXQ=99; // max quantity per item
@@ -52,7 +75,11 @@ let cart={};try{cart=JSON.parse(localStorage.getItem("cart")||"{}")||{}}catch(e)
 let cartPk=[];try{cartPk=JSON.parse(localStorage.getItem("cartPk")||"[]");if(!Array.isArray(cartPk))cartPk=[]}catch(e){cartPk=[]}
 let cartDemo=false;
 if(!Object.keys(cart).length&&ldj("authMode","")!=="server"){cart={6:1,13:2};cartDemo=true} // demo only: a sample pack
-const st={cat:"all",offers:false,sort:"pop",q:""};
+const st={cat:"all",type:"",offers:false,sort:"pop",q:""};
+// the sizes of one product: same category, kind and brand (no brand: same name). gsel: the size each card shows
+const gkey=p=>p.cat+"|"+(p.type||"")+"|"+(p.brand||p.name).toLowerCase();
+const sizesOf=(p,L=P)=>{const k=gkey(p);return L.filter(x=>gkey(x)===k).sort((a,b)=>a.price-b.price||a.id-b.id)};
+let gsel={};
 
 const pack=(shape,c)=>{
   const lab='fill="#fff" opacity=".92"';
@@ -65,9 +92,11 @@ const pack=(shape,c)=>{
 const tint=c=>`background:color-mix(in srgb,${c} 14%,transparent)`;
 // product photos added by the admin (falls back to the drawing)
 let pimg={};try{pimg=JSON.parse(localStorage.getItem("pimg")||"{}")||{}}catch(e){pimg={}}
-const ppic=p=>pimg[p.id]?`<img src="${pimg[p.id]}" alt="">`:pack(p.shape,CATS[p.cat][1]);
+// no photo: the photo of another size of the same product, else a drawing
+const ppic=p=>{const im=pimg[p.id]||pimg[(sizesOf(p).find(x=>pimg[x.id])||{}).id];return im?`<img src="${im}" alt="">`:pack(p.shape,CATS[p.cat][1])};
 
 // category tiles on the home page: the drawing (or photo) of the most popular item in each category
-const drawCats=()=>{$("cats").innerHTML=Object.entries(CATS).map(([k,[n,c]])=>{const top=P.filter(p=>p.cat===k).sort((a,b)=>b.pop-a.pop)[0];
+// customers only see categories that have products (a new, empty category stays hidden until it has one)
+const drawCats=()=>{$("cats").innerHTML=Object.entries(CATS).filter(([k])=>P.some(p=>p.cat===k)).map(([k,[n,c]])=>{const top=P.filter(p=>p.cat===k).sort((a,b)=>b.pop-a.pop)[0];
   return`<a class="cat" href="#products" data-cat="${k}"><i style="${tint(c)}">${top?ppic(top):""}</i><span>${n}</span></a>`}).join("")};
 drawCats();

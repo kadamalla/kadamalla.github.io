@@ -3,7 +3,8 @@
    orders, and the shop admin (owner) pages.
 
    Customer and shop page:
-     GET  /api/shop              products and settings      -> {ok, products, packs, site, areas, slots}
+     GET  /api/shop              products and settings      -> {ok, products, packs, site, areas, slots, cats}
+                                 cats: [{k, n, c, t}] key, name, colour, kinds (in this order)
      GET  /api/pic/<key>?v=..    a photo (product, pack, home page)
      POST /api/order             {items:[[id,qty]], area, addr, note, day, slot, name, pay, lat?, lng?, packs?:[{id, items:[[id,qty]]}], total?}
                                  -> {ok, order}   (logged in only; prices come from the database.
@@ -15,8 +16,11 @@
      GET  /api/admin/me          -> {ok, admin: email|null, google}
      POST /api/admin/login       {credential} (Google) -> {ok, admin} + admin cookie
      POST /api/admin/logout
-     POST /api/admin/product     {id?, name, size, cat, price, desc, out, fav, img?, stock?, cost?} -> {ok, product, cost}
+     POST /api/admin/product     {id?, name, size, cat, type?, brand?, price, desc, out, fav, img?, stock?, cost?} -> {ok, product, cost}
                                  stock: how many are left (null = not counted), cost: what the shop paid (admin only)
+                                 One product = one size. type: a kind of its category ("" = none), brand ("" = none)
+     POST /api/admin/cats        {cats:[{k?, n, c, t:[kinds]}], ren?:[[k, old kind, new kind]]} -> {ok, cats, products?}
+                                 a new category has no k. A category or kind that still has products can not be removed.
      GET  /api/admin/costs       -> {ok, costs: {id: cost}}
      POST /api/admin/product/delete {id}
      POST /api/admin/packs       {packs}
@@ -39,7 +43,7 @@
 
 import { checkGoogleToken } from "./google.js";
 import { now, key, fmt, json, fail, sha256, randomToken, googleId, readHexCookie } from "./util.js";
-import { CATS, SHAPES, PRODUCTS, PACKS, SITE, AREAS, SLOTS } from "./seed.js";
+import { CATS, OLD_CATS, TYPE_OF, SHAPES, PRODUCTS, PACKS, SITE, AREAS, SLOTS } from "./seed.js";
 
 // same numbers as the shop pages (js/data.js, js/home.js). MIN: the minimum order when the admin has not set one
 const MIN = 5000, MAXQ = 99, MAXP = 6, MAX_SLOTS = 6, MAX_AREAS = 30;
@@ -51,24 +55,50 @@ const ADM_COOKIE = "kd_adm", ADM_LIFE = 7 * 86400;
 const PIC_MAX = 1500000;                  // characters of one photo (about 1.1 MB)
 const PIC_RE = /^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/]+=*)$/;
 const PIC_KEY = /^(p-\d{1,15}|k-\d{1,15}|hero|ad|ev[0-2])$/;
-const SH = { hal: "sack", oil: "bottle", tea: "box", noodles: "box", biscuits: "box" };
+const SH = { hal: "sack", biscuits: "box", drinks: "bottle", choc: "box", sauce: "bottle", home: "box" };
+const MAX_CATS = 20, MAX_TYPES = 40;
 
 // ---------- the first products and settings (once) ----------
 let seeded = null;
 function ensureShop(db) {
   if (!seeded) seeded = (async () => {
-    if (await db.prepare("SELECT v FROM kv WHERE k = 'seeded'").first()) return;
+    if (await db.prepare("SELECT v FROM kv WHERE k = 'seeded'").first()) {
+      if (!await db.prepare("SELECT v FROM kv WHERE k = 'cats'").first()) await moveToCats(db);
+      return;
+    }
     const t = Date.now();
     await db.batch([
       ...PRODUCTS.map(([id, name, size, cat, price, old, shape, pop, descr]) => db.prepare(
-        "INSERT OR IGNORE INTO products (id, name, size, cat, price, old, shape, pop, descr) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)"
-      ).bind(id, name, size, cat, price, old, shape, pop, descr)),
-      ...[["packs", PACKS], ["site", SITE], ["areas", AREAS], ["slots", SLOTS], ["seeded", t]].map(([k, v]) =>
+        "INSERT OR IGNORE INTO products (id, name, size, cat, price, old, shape, pop, descr, type) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+      ).bind(id, name, size, cat, price, old, shape, pop, descr, TYPE_OF[name.toLowerCase()] || "")),
+      ...[["packs", PACKS], ["site", SITE], ["areas", AREAS], ["slots", SLOTS], ["cats", CATS], ["seeded", t]].map(([k, v]) =>
         db.prepare("INSERT OR IGNORE INTO kv (k, v) VALUES (?, ?)").bind(k, JSON.stringify(v)))
     ]);
   })().catch(e => { seeded = null; throw e; });
   return seeded;
 }
+
+// once, for a database from before the categories could be changed: the new categories,
+// products of the old ones moved (oil -> Oil, milk & sugar ...), the kinds of the sample products,
+// and links of the home page to an old category
+async function moveToCats(db) {
+  const steps = Object.entries(OLD_CATS).map(([o, n]) => db.prepare("UPDATE products SET cat = ? WHERE cat = ?").bind(n, o));
+  for (const [nm, ty] of Object.entries(TYPE_OF)) steps.push(db.prepare("UPDATE products SET type = ? WHERE lower(name) = ? AND type = ''").bind(ty, nm));
+  const site = await getKv(db, "site", null);
+  if (site && typeof site === "object") {
+    const fix = x => { if (x && typeof x.go === "string" && x.go.startsWith("cat:") && OLD_CATS[x.go.slice(4)]) x.go = "cat:" + OLD_CATS[x.go.slice(4)]; };
+    fix(site.ad); if (Array.isArray(site.evs)) site.evs.forEach(fix);
+    steps.push(putKv(db, "site", site));
+  }
+  steps.push(db.prepare("INSERT OR IGNORE INTO kv (k, v) VALUES ('cats', ?)").bind(JSON.stringify(CATS)));
+  await db.batch(steps);
+}
+// the categories (in shop order)
+const getCats = async db => {
+  const c = await getKv(db, "cats", CATS);
+  return Array.isArray(c) && c.length ? c : CATS;
+};
+const catKeys = async db => (await getCats(db)).map(c => c.k);
 
 const getKv = async (db, k, d) => {
   const r = await db.prepare("SELECT v FROM kv WHERE k = ?").bind(k).first();
@@ -137,7 +167,7 @@ async function servePic(env, url) {
 // off: only what the admin set. The cost is never sent here (customers see this).
 const counted = p => p.stock !== null && p.stock !== undefined;
 const prodOut = p => ({
-  id: p.id, name: p.name, size: p.size, cat: p.cat, price: p.price,
+  id: p.id, name: p.name, size: p.size, cat: p.cat, type: p.type || "", brand: p.brand || "", price: p.price,
   old: p.old > p.price ? p.old : 0, old0: p.old, shape: p.shape, pop: p.pop, desc: p.descr,
   out: !!p.out || (counted(p) && p.stock <= 0), off: !!p.out, stock: counted(p) ? p.stock : null,
   fav: !!p.fav, isnew: !!p.isnew, img: picUrl("p-" + p.id, p.pic), changed: p.changed || 0
@@ -145,10 +175,10 @@ const prodOut = p => ({
 const allProducts = async db => (await db.prepare("SELECT * FROM products ORDER BY id").all()).results;
 
 async function shopData(db) {
-  const [products, packs, site, areas, slots] = await Promise.all([
-    allProducts(db), getKv(db, "packs", []), getKv(db, "site", SITE), getAreas(db), getKv(db, "slots", SLOTS)
+  const [products, packs, site, areas, slots, cats] = await Promise.all([
+    allProducts(db), getKv(db, "packs", []), getKv(db, "site", SITE), getAreas(db), getKv(db, "slots", SLOTS), getCats(db)
   ]);
-  return { ok: true, products: products.map(prodOut), packs, site: { ...SITE, ...site }, areas, slots, full: await fullSlots(db, slots) };
+  return { ok: true, products: products.map(prodOut), packs, site: { ...SITE, ...site }, areas, slots, cats, full: await fullSlots(db, slots) };
 }
 
 // ---------- time slot limits ----------
@@ -363,7 +393,7 @@ async function adminLogout(req, env) {
 async function saveProduct(env, b) {
   const db = env.DB, isNew = b.id === undefined || b.id === null;
   let p;
-  if (isNew) p = { name: "", size: "", cat: "", price: 0, old: 0, shape: "", pop: 5, descr: "", out: 0, fav: 0, isnew: 1, pic: 0, changed: 0, stock: null, cost: 0 };
+  if (isNew) p = { name: "", size: "", cat: "", type: "", brand: "", price: 0, old: 0, shape: "", pop: 5, descr: "", out: 0, fav: 0, isnew: 1, pic: 0, changed: 0, stock: null, cost: 0 };
   else {
     const id = int(b.id, 1, 1e15);
     p = id && await db.prepare("SELECT * FROM products WHERE id = ?").bind(id).first();
@@ -372,7 +402,17 @@ async function saveProduct(env, b) {
   const bad = f => fail("Please check: " + f, 400, { field: f });
   if (isNew || "name" in b) { const v = clean(b.name, 60); if (!v || v.length < 2) return bad("name"); p.name = v; }
   if (isNew || "size" in b) { const v = clean(b.size, 30); if (!v) return bad("size"); p.size = v; }
-  if (isNew || "cat" in b) { if (!CATS.includes(b.cat)) return bad("cat"); p.cat = b.cat; }
+  const cats = await getCats(db);
+  if (isNew || "cat" in b) { if (!cats.some(c => c.k === b.cat)) return bad("cat"); p.cat = b.cat; }
+  // the kind must be one of its category ("" = none). A product moved to another category loses a kind that is not there.
+  const kinds = cats.find(c => c.k === p.cat)?.t || [];
+  if ("type" in b) {
+    const v = clean(b.type, 30); if (v === null) return bad("type");
+    const k = kinds.find(x => x.toLowerCase() === v.toLowerCase());
+    if (v && !k) return bad("type");
+    p.type = k || "";
+  } else if (p.type && !kinds.includes(p.type)) p.type = "";
+  if ("brand" in b) { const v = clean(b.brand, 40); if (v === null) return bad("brand"); p.brand = v; }
   if (isNew || "price" in b) {
     const v = int(b.price, 1, 1e6); if (v === null) return bad("price");
     if (v !== p.price) { p.price = v; p.changed = Date.now(); }
@@ -413,8 +453,8 @@ async function saveProduct(env, b) {
   if (pic === "") { p.pic = 0; steps.push(env.DB.prepare("DELETE FROM pics WHERE k = ?").bind("p-" + p.id)); }
   else if (pic) { p.pic = Date.now(); steps.push(putPic(db, "p-" + p.id, pic, p.pic)); }
   steps.push(db.prepare(
-    "UPDATE products SET name = ?, size = ?, cat = ?, price = ?, old = ?, shape = ?, descr = ?, out = ?, fav = ?, pic = ?, changed = ?, cost = ? WHERE id = ?"
-  ).bind(p.name, p.size, p.cat, p.price, p.old, p.shape, p.descr, p.out, p.fav, p.pic, p.changed, p.cost || 0, p.id));
+    "UPDATE products SET name = ?, size = ?, cat = ?, type = ?, brand = ?, price = ?, old = ?, shape = ?, descr = ?, out = ?, fav = ?, pic = ?, changed = ?, cost = ? WHERE id = ?"
+  ).bind(p.name, p.size, p.cat, p.type || "", p.brand || "", p.price, p.old, p.shape, p.descr, p.out, p.fav, p.pic, p.changed, p.cost || 0, p.id));
   if (setStock) steps.push(db.prepare("UPDATE products SET stock = ? WHERE id = ?").bind(p.stock, p.id));
   await db.batch(steps);
   if (!setStock && !isNew) {   // the newest count (an order may have taken some meanwhile)
@@ -422,6 +462,59 @@ async function saveProduct(env, b) {
     if (r) p.stock = r.stock;
   }
   return json({ ok: true, product: prodOut(p), cost: p.cost || 0 });
+}
+
+// the categories and their kinds (the "Categories" admin tab). ren: kinds that were renamed, so their products follow.
+async function saveCats(env, b) {
+  const db = env.DB, L = b.cats, old = await getCats(db), oldK = new Set(old.map(c => c.k));
+  if (!Array.isArray(L) || !L.length || L.length > MAX_CATS) return fail(`You can have 1 to ${MAX_CATS} categories.`);
+  const out = [];
+  for (const [i, c] of L.entries()) {
+    const n = clean(c && c.n, 30), col = typeof (c && c.c) === "string" && /^#[0-9a-f]{6}$/i.test(c.c) ? c.c.toLowerCase() : null;
+    if (!n || n.length < 2) return fail("Each category needs a name.", 400, { cat: i, field: "n" });
+    if (out.some(x => x.n.toLowerCase() === n.toLowerCase())) return fail(`Two categories are called "${n}".`, 400, { cat: i, field: "n" });
+    if (!col) return fail("Please pick a colour.", 400, { cat: i, field: "c" });
+    const T = Array.isArray(c.t) ? c.t : [];
+    if (T.length > MAX_TYPES) return fail(`${n}: you can have up to ${MAX_TYPES} kinds.`, 400, { cat: i });
+    const t = [];
+    for (const x of T) {
+      const v = clean(x, 30);
+      if (!v) return fail(`${n}: a kind has no name (or a too long name).`, 400, { cat: i });
+      if (t.some(y => y.toLowerCase() === v.toLowerCase())) return fail(`${n}: there are two "${v}".`, 400, { cat: i });
+      t.push(v);
+    }
+    let k = c.k;
+    if (k !== undefined && k !== null && k !== "") {
+      if (!oldK.has(k) || out.some(x => x.k === k)) return fail("This category is not in the list any more. Please reload the page.", 400, { reload: true });
+    } else {
+      // a new category: a key from its name (letters and numbers), never one in use
+      const base = n.toLowerCase().replace(/[^a-z0-9]+/g, "").slice(0, 16) || "cat";
+      k = base; for (let j = 2; oldK.has(k) || out.some(x => x.k === k); j++) k = base + j;
+    }
+    out.push({ k, n, c: col, t });
+  }
+  // renamed kinds: [category key, old name, new name]
+  const R = Array.isArray(b.ren) ? b.ren.slice(0, 200) : [], ren = [];
+  for (const r of R) {
+    if (!Array.isArray(r)) continue;
+    const c = out.find(x => x.k === r[0]), from = clean(r[1], 60), to = clean(r[2], 30);
+    if (c && from && to && from !== to && c.t.includes(to) && !ren.some(x => x[0] === c.k && x[1] === from)) ren.push([c.k, from, to]);
+  }
+  // what the products would have after the renames
+  const rows = (await db.prepare("SELECT cat, type, COUNT(*) AS n FROM products GROUP BY cat, type").all()).results;
+  for (const r of rows) {
+    const c = out.find(x => x.k === r.cat), s = r.n > 1 ? "s" : "";
+    if (!c) {
+      const was = old.find(x => x.k === r.cat);
+      return fail(`"${was ? was.n : r.cat}" still has ${r.n} product${s}. Move or delete them first.`, 400, { field: "cats" });
+    }
+    const ty = ren.find(x => x[0] === r.cat && x[1] === r.type)?.[2] ?? r.type;
+    if (ty && !c.t.includes(ty)) return fail(`${c.n}: "${r.type}" still has ${r.n} product${s}. Move them to another kind first.`, 400, { field: "cats" });
+  }
+  const steps = ren.map(([k, from, to]) => db.prepare("UPDATE products SET type = ? WHERE cat = ? AND type = ?").bind(to, k, from));
+  steps.push(putKv(db, "cats", out));
+  await db.batch(steps);
+  return json({ ok: true, cats: out, products: ren.length ? (await allProducts(db)).map(prodOut) : undefined });
 }
 
 async function deleteProduct(env, b) {
@@ -486,7 +579,8 @@ async function promo(db, x, k, name, steps) {
   if (p === null) return fail(name + ": please use a shorter text.", 400, { field: k + "P" });
   const from = DAY.test(a.from || "") ? a.from : "", to = DAY.test(a.to || "") ? a.to : "";
   if (from && to && to < from) return fail(name + ": the last day is before the first day.", 400, { field: k + "To" });
-  const go = a.go === "products" || a.go === "offers" || (typeof a.go === "string" && CATS.includes(a.go.slice(4)) && a.go.startsWith("cat:")) ? a.go : "";
+  const keys = await catKeys(db);
+  const go = a.go === "products" || a.go === "offers" || (typeof a.go === "string" && keys.includes(a.go.slice(4)) && a.go.startsWith("cat:")) ? a.go : "";
   const col = ["lime", "yel", "red", "grn"].includes(a.col) ? a.col : "lime";
   const img = await picField(db, k, a.img, steps);
   if (img === false) return fail(name + ": the photo could not be saved. Please try another photo.", 400, { field: k + "Img" });
@@ -501,7 +595,8 @@ async function evPost(db, x, i, steps) {
   if (h === null) return fail(N + "please use a shorter name.", 400, { field: k + "H" });
   const from = DAY.test(a.from || "") ? a.from : "", to = DAY.test(a.to || "") ? a.to : "";
   if (from && to && to < from) return fail(N + "the last day is before the first day.", 400, { field: k + "To" });
-  const go = a.go === "link" || a.go === "products" || a.go === "offers" || (typeof a.go === "string" && a.go.startsWith("cat:") && CATS.includes(a.go.slice(4))) ? a.go : "";
+  const keys = await catKeys(db);
+  const go = a.go === "link" || a.go === "products" || a.go === "offers" || (typeof a.go === "string" && a.go.startsWith("cat:") && keys.includes(a.go.slice(4))) ? a.go : "";
   let link = "";
   if (go === "link") {
     const t = typeof a.link === "string" ? a.link.trim() : "";
@@ -817,6 +912,7 @@ export async function shopPost(req, env, url, body, me) {
   if (p === "/api/admin/product") return saveProduct(env, body);
   if (p === "/api/admin/product/delete") return deleteProduct(env, body);
   if (p === "/api/admin/packs") return savePacks(env, body);
+  if (p === "/api/admin/cats") return saveCats(env, body);
   if (p === "/api/admin/site") return saveSite(env, body);
   if (p === "/api/admin/delivery") return saveDelivery(env, body);
   if (p === "/api/admin/order/status") return setStatus(env, body);

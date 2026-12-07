@@ -64,7 +64,7 @@ CREATE TABLE IF NOT EXISTS products (
   id      INTEGER PRIMARY KEY,
   name    TEXT NOT NULL,
   size    TEXT NOT NULL DEFAULT '',     -- "1 kg"
-  cat     TEXT NOT NULL,                -- category key, see CATS in js/data.js
+  cat     TEXT NOT NULL,                -- category key (kv "cats", first ones in src/seed.js)
   price   INTEGER NOT NULL,             -- Rs
   old     INTEGER NOT NULL DEFAULT 0,   -- old price, shown crossed out when higher
   shape   TEXT NOT NULL DEFAULT 'bag',  -- drawing when there is no photo
@@ -76,10 +76,12 @@ CREATE TABLE IF NOT EXISTS products (
   pic     INTEGER NOT NULL DEFAULT 0,   -- photo version (0 = no photo)
   changed INTEGER NOT NULL DEFAULT 0,   -- when the price was last changed (ms)
   stock   INTEGER CHECK (stock IS NULL OR stock >= 0),   -- how many are left (NULL = not counted)
-  cost    INTEGER NOT NULL DEFAULT 0    -- what the shop paid for one (0 = not set, admin only)
+  cost    INTEGER NOT NULL DEFAULT 0,   -- what the shop paid for one (0 = not set, admin only)
+  type    TEXT NOT NULL DEFAULT '',     -- kind in its category, "Keeri samba" ("" = none)
+  brand   TEXT NOT NULL DEFAULT ''      -- "Araliya" ("" = none). One row = one size of a brand
 );
 
--- shop settings as JSON: packs, site (home page), areas, slots
+-- shop settings as JSON: packs, site (home page), areas, slots, cats (categories and their kinds)
 CREATE TABLE IF NOT EXISTS kv (k TEXT PRIMARY KEY, v TEXT NOT NULL);
 
 -- photos (data: URL), served by GET /api/pic/<key>

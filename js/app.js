@@ -35,11 +35,14 @@ const view=()=>{
 };
 
 document.addEventListener("click",e=>{
-  if(e.target.closest('[data-v="products"]'))st.cat="all";
+  if(e.target.closest('[data-v="products"]')){st.cat="all";st.type=""}
   const a=e.target.closest("main [data-add],main [data-pk],main [data-pkadd]");
   if(a){if(a.dataset.add)openP(+a.dataset.add);else if(a.dataset.pk)openPk(+a.dataset.pk);else addPk(+a.dataset.pkadd);return}
   const rp=e.target.closest("[data-rmpk]");if(rp){rmPk(+rp.dataset.rmpk);return}
   const g=e.target.closest("[data-go]");if(g){$(g.dataset.go)?.scrollIntoView({behavior:"smooth",block:"start"});return}
+  // a size button on a product card: the card shows that size
+  const z=e.target.closest("[data-sz]");if(z){const p=byId(+z.dataset.sz);if(p){gsel[gkey(p)]=p.id;drawGrid();$("grid").querySelector(`[data-sz="${p.id}"]`)?.focus()}return}
+  const ty=e.target.closest("[data-type]");if(ty){st.type=ty.dataset.type;drawChips();drawGrid();$("tchips").querySelector('[aria-pressed="true"]')?.focus();return}
   const t=e.target.closest("[data-inc],[data-dec],[data-rm],[data-cat]");if(!t)return;
   if(t.dataset.inc||t.dataset.dec){
     // keep the keyboard focus on the same product after the card is drawn again
@@ -50,7 +53,7 @@ document.addEventListener("click",e=>{
     (box&&document.querySelector(`#${box} ${sel}`)||document.querySelector(`#${box} [data-inc="${id}"]`)||document.querySelector(`main [data-inc="${id}"]`))?.focus();
     return}
   else if(t.dataset.rm)setQ(t.dataset.rm,0);
-  else{st.cat=t.dataset.cat;if(t.classList.contains("chip")){drawChips();drawGrid()}}
+  else{st.cat=t.dataset.cat;st.type="";if(t.classList.contains("chip")){drawChips();drawGrid()}}
 });
 document.addEventListener("change",e=>{const i=e.target.closest("[data-qty]");if(i)setQ(i.dataset.qty,+i.value)});
 $("orderBtn").addEventListener("click",()=>{const T=totals();if(T.t>=minO()&&!T.o)location.hash="checkout"});

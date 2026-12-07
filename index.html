@@ -140,6 +140,7 @@
   <section id="vProducts" hidden>
     <div class="phead"><h1 id="pTitle">Products</h1><span id="pCount"></span></div>
     <div class="chips" id="chips" role="toolbar" aria-label="Category"></div>
+    <div class="chips tchips" id="tchips" role="toolbar" aria-label="Kind" hidden></div>
     <div class="tools">
       <button class="chip" id="offerBtn" aria-pressed="false">Offers only</button>
       <label for="sort">Sort
@@ -363,22 +364,32 @@
 
   <section id="vAdmP" hidden>
     <div class="phead"><h1>Products &amp; prices</h1><span id="apCount"></span></div>
-    <p class="rules"><b>Change a price:</b> type the new price and press Enter. It saves at once, and Enter takes you to the next price. <b>Shop price:</b> the usual price in other shops. Customers see it crossed out, with how much less we are (for example "-17%"). Leave it empty to show no shop price. <b>Favorites:</b> tap the ☆ star on products whose price changes often. Then tap "Favorites" to see only those. <b>Stock:</b> turn the switch off when a product runs out. Customers then see "Out of stock". Or type how many you have in "Stock left": each order takes from it, a cancelled order puts it back, and at 0 customers see "Out of stock". Leave it empty if you don't count it. <b>Cost:</b> what the shop pays for one. Only you see it. The Report uses it to show your profit. <b>Photos:</b> use a square photo with a plain, light background.</p>
-    <button class="addbtn" id="npOpen" type="button">+ Add new product</button>
+    <p class="rules"><b>Change a price:</b> type the new price and press Enter. It saves at once, and Enter takes you to the next price. <b>Shop price:</b> the usual price in other shops. Customers see it crossed out, with how much less we are (for example "-17%"). Leave it empty to show no shop price. <b>Favorites:</b> tap the ☆ star on products whose price changes often. Then tap "Favorites" to see only those. <b>Stock:</b> turn the switch off when a product runs out. Customers then see "Out of stock". Or type how many you have in "Stock left": each order takes from it, a cancelled order puts it back, and at 0 customers see "Out of stock". Leave it empty if you don't count it. <b>Cost:</b> what the shop pays for one. Only you see it. The Report uses it to show your profit. <b>Photos:</b> use a square photo with a plain, light background. <b>Sizes:</b> each size (500 g, 1 kg, 5 kg…) has its own price and stock. Tap "+ Add size" on a product to add another size. Customers see one card with a button for each size. <b>Kind and brand:</b> customers tap a category (Rice), then a kind (Keeri samba), then pick a brand and size.</p>
+    <div class="apadd"><button class="addbtn" id="npOpen" type="button">+ Add new product</button><button class="addbtn alt" id="ceOpen" type="button">Categories and kinds</button></div>
+    <div class="box ce" id="ceBox" hidden style="margin-top:12px">
+      <h2>Categories and kinds</h2>
+      <p class="hint">Rice and Spices are categories. Keeri samba, Samba and Nadu are kinds of rice. Customers tap a category, then a kind. Use ↑ and ↓ to change the order.</p>
+      <div class="celist" id="ceList"></div>
+      <button class="addbtn" type="button" id="ceAdd">+ Add category</button>
+      <p class="msg" id="ceMsg" role="alert"></p>
+      <div class="btns"><button class="ghost" type="button" id="ceCancel">Cancel</button><button class="order" type="button" id="ceSave">Save categories</button></div>
+    </div>
     <form class="box" id="npForm" novalidate hidden style="margin-top:12px">
-      <h2>New product</h2>
+      <h2 id="npH">New product</h2>
       <div class="mph"><div class="mthumb" id="npThumb" style="aspect-ratio:1">No photo</div>
         <div class="mphb"><b>Photo (optional)</b><small>Use a square photo with a plain, light background.</small>
         <div class="apbtn"><label class="ghost upl"><input type="file" accept="image/*" class="sr" id="npPic" aria-label="Add a photo for the new product"><span id="npPicT">Add photo</span></label><button type="button" class="rm" id="npPicRm" hidden>Remove</button></div></div></div>
       <div class="fgrid two">
-        <label class="f">Product name<input id="npName" maxlength="40" placeholder="e.g. Garlic powder"><span class="err">Enter a product name</span></label>
+        <label class="f">Category<select id="npCat"><option value="">Choose…</option></select><span class="err">Choose a category</span></label>
+        <label class="f">Kind (optional)<select id="npType"><option value="">None</option></select></label>
+        <label class="f">Brand (optional)<input id="npBrand" maxlength="30" list="npBrandL" autocomplete="off" placeholder="e.g. Nipuna"><datalist id="npBrandL"></datalist></label>
+        <label class="f">Product name<input id="npName" maxlength="40" placeholder="e.g. Nipuna Keeri samba"><span class="err">Enter a product name</span></label>
         <label class="f">Size<input id="npSize" maxlength="20" placeholder="e.g. 100 g, 1 kg, 1 L"><span class="err">Enter the size</span></label>
         <label class="f">Our price (Rs)<input id="npPrice" type="number" inputmode="numeric" min="1" max="1000000" step="1" placeholder="e.g. 250"><span class="err">Enter a whole number from 1 to 1,000,000</span></label>
         <label class="f">Shop price (Rs, optional)<input id="npOld" type="number" inputmode="numeric" min="1" max="1000000" step="1" placeholder="e.g. 300" aria-describedby="npOff"><span class="err">Must be more than our price, up to 1,000,000</span></label>
         <p class="npoff full" id="npOff" aria-live="polite">The usual price in other shops. Customers see it crossed out, with how much less we are.</p>
         <label class="f">Cost (Rs, optional)<small>What the shop pays for one. Only you see it.</small><input id="npCost" type="number" inputmode="numeric" min="0" max="1000000" step="1" placeholder="e.g. 200"><span class="err">A whole number up to 1,000,000</span></label>
         <label class="f">Stock left (optional)<small>Leave it empty if you don't count it.</small><input id="npQty" type="number" inputmode="numeric" min="0" max="1000000" step="1" placeholder="e.g. 50"><span class="err">A whole number up to 1,000,000</span></label>
-        <label class="f">Category<select id="npCat"><option value="">Choose…</option></select><span class="err">Choose a category</span></label>
         <label class="f">Short description (optional)<input id="npDesc" maxlength="120" placeholder="e.g. Made from dried garlic. Good for curries."></label>
         <label class="chk full"><input type="checkbox" id="npStock" checked>In stock (customers can buy it now)</label>
       </div>
@@ -387,6 +398,7 @@
     <label class="field" style="margin:12px 0" for="apQ"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="apQ" type="search" placeholder="Find a product…" autocomplete="off"></label>
     <div class="chips" id="apF" role="toolbar" aria-label="Show"></div>
     <div class="aplist" id="apList"></div>
+    <datalist id="apBrandL"></datalist>
   </section>
 
   <section id="vAdmL" hidden>

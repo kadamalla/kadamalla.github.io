@@ -21,7 +21,7 @@ const sapi=async(path,body)=>{
 // one product from the server -> the shop's product list (null if its category is unknown)
 const liveProd=x=>{
   if(!x||!CATS[x.cat])return null;
-  const id=+x.id,np={id,name:x.name,size:x.size,cat:x.cat,price:+x.price,old:+x.old||0,old0:+x.old0||0,shape:x.shape,pop:+x.pop||0,desc:x.desc||""};
+  const id=+x.id,np={id,name:x.name,size:x.size,cat:x.cat,type:x.type||"",brand:x.brand||"",price:+x.price,old:+x.old||0,old0:+x.old0||0,shape:x.shape,pop:+x.pop||0,desc:x.desc||""};
   let p=byId(id);if(p)Object.assign(p,np);else{p=np;P.push(p)}
   pout=pout.filter(i=>i!==id);if(x.off??x.out)pout.push(id);
   if(x.stock===null||x.stock===undefined)delete pstk[id];else pstk[id]=+x.stock;
@@ -41,6 +41,7 @@ const liveGone=id=>{
 };
 const liveApply=j=>{
   LIVE=true;
+  setCats(j.cats);
   P.length=0;for(const k in DESC)delete DESC[k];   // the server's text goes in p.desc
   pout=[];pfav=[];pnew=[];pimg={};pchg={};pold={};pstk={};
   (Array.isArray(j.products)?j.products:[]).forEach(liveProd);
@@ -56,7 +57,7 @@ const liveApply=j=>{
   if(!dvDirty){dvA=clone(areas);dvS=clone(slots)}
   if(!ahDirty)ahD=clone(site);
 };
-const liveDraw=()=>{drawCats();fillAreas();drawAreaMaps();drawHP();drawSite();view();drawCart()};
+const liveDraw=()=>{drawCats();npCats();fillAreas();drawAreaMaps();drawHP();drawSite();view();drawCart()};
 let liveBusy=null,liveTried=false;
 // the first check is still running (admin pages wait for it)
 const livePending=()=>!LIVE&&!liveTried&&/^https?:$/.test(location.protocol);
