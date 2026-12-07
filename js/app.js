@@ -42,7 +42,8 @@ document.addEventListener("click",e=>{
   const g=e.target.closest("[data-go]");if(g){$(g.dataset.go)?.scrollIntoView({behavior:"smooth",block:"start"});return}
   // a size button on a product card: the card shows that size
   const z=e.target.closest("[data-sz]");if(z){const p=byId(+z.dataset.sz);if(p){gsel[gkey(p)]=p.id;drawGrid();$("grid").querySelector(`[data-sz="${p.id}"]`)?.focus()}return}
-  const ty=e.target.closest("[data-type]");if(ty){st.type=ty.dataset.type;drawChips();drawGrid();$("tchips").querySelector('[aria-pressed="true"]')?.focus();return}
+  // a kind tile (e.g. Rice > Samba): a popup with its brands, then the sizes
+  const kd=e.target.closest("main [data-kind]");if(kd){openK(st.cat,kd.dataset.kind);return}
   const t=e.target.closest("[data-inc],[data-dec],[data-rm],[data-cat]");if(!t)return;
   if(t.dataset.inc||t.dataset.dec){
     // keep the keyboard focus on the same product after the card is drawn again

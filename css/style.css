@@ -974,10 +974,7 @@ div.dal .order{justify-self:start}
 .arok{background:var(--soft);border-radius:10px;padding:8px 12px;font-size:14px}
 .linkb{background:none;border:0;padding:0;min-height:0;color:inherit;font:inherit;font-weight:700;text-decoration:underline;cursor:pointer}
 
-/* kinds (under the categories) and the size buttons of a product */
-.tchips{margin-top:-4px}
-.chip.sm{height:34px;padding:0 13px;font-size:13px;font-weight:600}
-.chip.sm[aria-pressed=true]{background:var(--pill);border-color:var(--green);color:var(--green)}
+/* the size buttons of a product */
 .sizes{display:flex;flex-wrap:wrap;gap:6px;margin:2px 0 4px}
 .sz{min-height:34px;min-width:44px;padding:0 10px;border-radius:10px;border:1px solid var(--line);font-size:13px;font-weight:700;color:var(--ink);background:var(--bg)}
 .sz b{color:var(--green);font-weight:800}
@@ -986,6 +983,33 @@ div.dal .order{justify-self:start}
 .sz.oos{color:var(--mute);text-decoration:line-through}
 .sz.oos[aria-pressed=true]{background:var(--soft);border-color:var(--mute);color:var(--mute)}
 .dh .sizes{margin:6px 0}
+/* kinds of a category (Rice: Samba, Nadu…) as tiles; the popup lists the brands, then the sizes */
+.kt{border:1px solid var(--line);border-radius:18px;padding:10px;display:flex;flex-direction:column;gap:2px;text-align:left;background:var(--bg);color:var(--ink);position:relative;transition:border-color .15s,box-shadow .15s}
+.kt:hover{border-color:color-mix(in srgb,var(--green) 35%,var(--line));box-shadow:0 8px 20px rgb(0 0 0/.06)}
+.kt b{font-size:17px;line-height:1.25}
+.kt small{color:var(--mute);font-size:13px;margin-bottom:8px}
+.kgo{display:flex;align-items:center;justify-content:center;gap:2px;margin-top:auto;min-height:44px;border-radius:12px;background:var(--pill);color:var(--green);font-weight:700;font-size:14px;padding:0 8px}
+.kt:hover .kgo{background:var(--green);color:var(--onGreen)}
+.kt.oos .pic{opacity:.45}.kt.oos .kgo{background:var(--soft);color:var(--mute)}
+.kin{position:absolute;top:16px;right:16px;background:var(--green);color:var(--onGreen);font-size:12px;font-weight:800;padding:3px 8px;border-radius:8px}
+.gsub{grid-column:1/-1;margin:10px 0 0;font-size:17px}
+.dsub{margin:2px 0 0;color:var(--mute);font-size:14px}
+.kbl{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.kbr{width:100%;display:grid;grid-template-columns:60px minmax(0,1fr) auto 18px;gap:12px;align-items:center;text-align:left;padding:8px 10px 8px 8px;border:1px solid var(--line);border-radius:14px;background:var(--bg);color:var(--ink);min-height:76px}
+.kbr:hover{border-color:var(--green)}
+.kbr svg{color:var(--mute)}
+.kbr .pic{margin:0;width:60px}
+.kbn{min-width:0}
+.kbn b{display:block;font-size:16px;line-height:1.25}
+.kbn small{display:block;color:var(--mute);font-size:13px}
+.kbn .kin{position:static;display:inline-block;margin-top:3px;padding:1px 7px;color:var(--onGreen)}
+.kbn .oos{color:var(--red);font-weight:700}
+.kbr.oos .pic{opacity:.45}
+.kfrom{font-weight:800;font-size:16px;white-space:nowrap;text-align:right}
+.kfrom small{display:block;font-weight:500;color:var(--mute);font-size:12px}
+.dback{justify-self:start;display:inline-flex;align-items:center;gap:4px;min-height:40px;padding:0 12px 0 6px;border-radius:10px;background:var(--soft);color:var(--ink);font-weight:700;font-size:14px;margin-right:44px}
+.dh .sz small{display:block;font-size:12px;font-weight:600;opacity:.85}
+.dh .sz:has(small){padding:5px 12px;line-height:1.25}
 /* admin: category, kind and brand of a product, and the categories list */
 .pmeta{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px 10px}
 .pmeta .prw{flex:1 1 140px;min-width:0;max-width:220px}

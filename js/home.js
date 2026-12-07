@@ -77,10 +77,25 @@ const updDq=(sv=true)=>{
   const out=isOut(p.id);$("dqGo").textContent=out?"Out of stock":"Add to pack · "+rs(add);$("dqGo").disabled=out;
   if(out){m.classList.remove("ok");m.textContent="Sorry, this item is out of stock right now."}
 };
-const openP=id=>{
-  const p=byId(id);if(!p)return;const c=CATS[p.cat][1],have=cart[p.id]||0;dq={id:p.id,q:1};
-  $("dlgB").innerHTML=`<div class="dh"><div class="pic" style="${tint(c)}">${ppic(p)}</div>
-    <div><span class="dcat">${p.type?esc(p.type):CATS[p.cat][0]}</span><h2 id="dlgT">${p.name}</h2>${(G=>G.length>1?`<div class="sizes" role="group" aria-label="Size">${G.map(x=>`<button type="button" class="sz${isOut(x.id)?" oos":""}" data-dsz="${x.id}" aria-pressed="${x.id===p.id}">${x.size}</button>`).join("")}</div>`:`<span class="size">${p.size}</span>`)(sizesOf(p))}
+// kind popup, step 1: the brands of one kind (Rice > Samba: Araliya, Nipuna…). One brand: straight to its sizes
+let dk=null;
+const openK=(c,t,back)=>{
+  const B=brandsOf(c,t);if(!B.length)return;
+  if(B.length===1){openP(B[0].d.id,{c,t,one:1});return}
+  dk=null;dq={id:0,q:1};
+  $("dlgB").innerHTML=`<div class="dtop"><span class="dcat">${esc(CATS[c][0])}</span><h2 id="dlgT">${esc(t)}</h2><p class="dsub">Choose a brand</p></div>
+    <ul class="kbl">${B.map(g=>{const p=g.d,out=g.L.every(x=>isOut(x.id)),inS=g.L.filter(x=>!isOut(x.id)),n=g.L.reduce((s,x)=>s+(cart[x.id]||0),0);
+      return`<li><button type="button" class="kbr${out?" oos":""}" data-kb="${p.id}"><span class="pic" style="${tint(CATS[c][1])}">${ppic(p)}</span>
+      <span class="kbn"><b>${esc(p.brand||p.name)}</b><small>${g.L.map(x=>esc(x.size)).join(" · ")}</small>${out?`<small class="oos">Out of stock</small>`:n?`<small class="kin">${n} in your pack</small>`:""}</span>
+      <span class="kfrom"><small>${g.L.length>1?"from":""}</small>${rs(Math.min(...(inS.length?inS:g.L).map(x=>x.price)))}</span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button></li>`}).join("")}</ul>`;
+  if(!dlg.open)dlg.showModal();
+  (back&&dlg.querySelector(`[data-kb="${back}"]`)||dlg.querySelector("[data-kb]")).focus();
+};
+// product popup; k: opened from a kind ({c,t}): a way back to the brands, and the price on each size
+const openP=(id,k)=>{
+  const p=byId(id);if(!p)return;const c=CATS[p.cat][1],have=cart[p.id]||0;dq={id:p.id,q:1};dk=k||null;
+  $("dlgB").innerHTML=`${dk&&!dk.one?`<button type="button" class="dback" data-kback><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg>All ${esc(dk.t)} brands</button>`:""}<div class="dh"><div class="pic" style="${tint(c)}">${ppic(p)}</div>
+    <div><span class="dcat">${p.type?esc(p.type):CATS[p.cat][0]}</span><h2 id="dlgT">${p.name}</h2>${(G=>G.length>1?`<div class="sizes" role="group" aria-label="Size">${G.map(x=>`<button type="button" class="sz${isOut(x.id)?" oos":""}" data-dsz="${x.id}" aria-pressed="${x.id===p.id}">${x.size}${dk?`<small>${rs(x.price)}</small>`:""}</button>`).join("")}</div>`:`<span class="size">${p.size}</span>`)(sizesOf(p))}
     <span class="price">${wasHTML(p,1)}${rs(p.price)}<small> each</small></span></div></div>
     <p class="ddesc">${DESC[p.id]||esc(p.desc||"")}</p>
     ${have?`<p class="dhave">You already have <b>${have}</b> in your pack.</p>`:""}
@@ -137,12 +152,15 @@ const setPq=(id,v)=>{pkq.q[id]=Math.max(pkq.d[id]||0,Math.min(maxQ(id),v|0));con
 dlg.addEventListener("click",e=>{
   if(e.target===dlg||e.target.closest("[data-close]")){dlg.close();return}
   // another size of this product: show that size in the popup
-  const zs=e.target.closest("[data-dsz]");if(zs){const id=+zs.dataset.dsz;openP(id);dlg.querySelector(`[data-dsz="${id}"]`)?.focus();return}
+  const zs=e.target.closest("[data-dsz]");if(zs){const id=+zs.dataset.dsz;if(dk){const p=byId(id);if(p)gsel[gkey(p)]=id}openP(id,dk);dlg.querySelector(`[data-dsz="${id}"]`)?.focus();return}
+  // kind popup: a brand, and back to the brands
+  const kb=e.target.closest("[data-kb]");if(kb){const p=byId(kb.dataset.kb);if(p)openP(p.id,{c:p.cat,t:p.type});return}
+  if(e.target.closest("[data-kback]")&&dk){const p=byId(dq.id);openK(dk.c,dk.t,brandsOf(dk.c,dk.t).find(g=>g.L.some(x=>x.id===p.id))?.d.id);return}
   const b=e.target.closest("[data-dq]");if(b){dq.q+=+b.dataset.dq;updDq();return}
   if(e.target.closest("#dqGo")){if(isOut(dq.id))return;
     const p=byId(dq.id),q=dq.q;if((cart[p.id]||0)+q>maxQ(p.id)){toast("Sorry, only "+maxQ(p.id)+" left of "+p.name+".");return}setQ(p.id,(cart[p.id]||0)+q);dlg.close();
     toast("Added "+q+" × "+p.name+" · "+rs(q*p.price));
-    document.querySelector(`main [data-inc="${p.id}"]`)?.focus();return}
+    (document.querySelector(`main [data-inc="${p.id}"]`)||dk&&document.querySelector(`main [data-kind="${CSS.escape(dk.t)}"]`))?.focus();return}
   const pq=e.target.closest("[data-pq]");if(pq&&pkq){setPq(+pq.dataset.id,(pkq.q[pq.dataset.id]||0)+ +pq.dataset.pq);return}
   if(e.target.closest("#pkReset")&&pkq){Object.assign(pkq.q,pkq.d);dlg.querySelectorAll("[data-pqi]").forEach(x=>x.value=pkq.q[x.dataset.pqi]);updPk();return}
   if(e.target.closest("#pkGo")&&pkq){const i=pkq.i,q={...pkq.q};dlg.close();addPk(i,q)}
@@ -151,7 +169,7 @@ dlg.addEventListener("input",e=>{if(e.target.id==="dqI"){const v=parseInt(e.targ
   const pi=e.target.dataset.pqi;if(pi&&pkq){const v=parseInt(e.target.value);if(v>=(pkq.d[pi]||0))setPq(+pi,v)}});
 dlg.addEventListener("change",e=>{if(e.target.id==="dqI"){dq.q=parseInt(e.target.value)||1;updDq()}
   const pi=e.target.dataset.pqi;if(pi&&pkq){setPq(+pi,parseInt(e.target.value)||0);e.target.value=pkq.q[pi]}});
-dlg.addEventListener("close",()=>{pkq=null});
+dlg.addEventListener("close",()=>{pkq=null;dk=null});
 
 // shop home page: big green box (hero) and offer banners (admin can edit them on #admin/home)
 const ICO={box:'<path d="M3 7l9-4 9 4-9 4-9-4z"/><path d="M3 7v10l9 4 9-4V7"/><path d="M12 11v10"/>',

@@ -6,11 +6,7 @@ const drawChips=()=>{
   if(st.cat!=="all"&&!CATS[st.cat])st.cat="all";
   const all=[["all","All"],...Object.entries(CATS).filter(([k])=>k===st.cat||P.some(p=>p.cat===k)).map(([k,[n]])=>[k,n])];
   $("chips").innerHTML=all.map(([k,n])=>`<button class="chip" data-cat="${k}" aria-pressed="${st.cat===k}">${n}</button>`).join("");
-  // the kinds of the chosen category that have products (e.g. Rice: Keeri samba, Samba, Nadu…)
-  const T=st.cat==="all"?[]:CATS[st.cat][2].filter(t=>P.some(p=>p.cat===st.cat&&p.type===t));
-  if(!T.includes(st.type))st.type="";
-  $("tchips").hidden=!T.length;
-  $("tchips").innerHTML=T.length?[["","All "+CATS[st.cat][0].toLowerCase()],...T.map(t=>[t,t])].map(([t,n])=>`<button class="chip sm" data-type="${esc(t)}" aria-pressed="${st.type===t}">${esc(n)}</button>`).join(""):"";
+  st.type="";
 };
 
 // how many of this product the ready packs in the cart hold: the customer can't go below this
@@ -32,8 +28,24 @@ const cardHTML=(p,G)=>{
 };
 const drawPop=()=>{$("popGrid").innerHTML=P.filter(p=>!isOut(p.id)).sort((a,b)=>b.pop-a.pop).slice(0,10).map(cardHTML).join("")};
 
+// the kinds of a category that have products (Rice: Keeri samba, Samba, Nadu…), in the order set in admin
+const kindsOf=c=>CATS[c]?CATS[c][2].filter(t=>P.some(p=>p.cat===c&&p.type===t)):[];
+const L1=g=>g.L.every(x=>isOut(x.id))?1:0; // 1: every size of this brand is out of stock
+// the brands of one kind: one entry per brand, with all its sizes (cheapest first)
+const brandsOf=(c,t)=>{const G=new Map();P.filter(p=>p.cat===c&&p.type===t).forEach(p=>{const k=gkey(p);G.has(k)?G.get(k).push(p):G.set(k,[p])});
+  return[...G].map(([k,L])=>{L.sort((a,b)=>a.price-b.price||a.id-b.id);return{k,L,d:L.find(x=>x.id===gsel[k])||[...L].sort((a,b)=>isOut(a.id)-isOut(b.id)||b.pop-a.pop)[0]}})
+    .sort((a,b)=>L1(a)-L1(b)||b.d.pop-a.d.pop)};
+// a big tile for a kind: tapping it opens the brands of that kind
+const kindHTML=t=>{
+  const B=brandsOf(st.cat,t),A=B.flatMap(g=>g.L),inS=A.filter(p=>!isOut(p.id)),n=A.reduce((s,p)=>s+(cart[p.id]||0),0);
+  const top=[...A].sort((a,b)=>!!pimg[b.id]-!!pimg[a.id]||b.pop-a.pop)[0],from=Math.min(...(inS.length?inS:A).map(p=>p.price));
+  return`<button type="button" class="kt${inS.length?"":" oos"}" data-kind="${esc(t)}"><span class="pic" style="${tint(CATS[st.cat][1])}">${ppic(top)}</span>${n?`<span class="kin">${n} in pack</span>`:""}<b>${esc(t)}</b><small>${B.length} ${B.length===1?"brand":"brands"} · from ${rs(from)}</small><span class="kgo">${inS.length?(B.length===1?"Choose size":"Choose brand"):"Out of stock"}<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></span></button>`;
+};
+
 const drawGrid=()=>{
-  const list=P.filter(p=>(st.cat==="all"||p.cat===st.cat)&&(!st.type||p.type===st.type)&&(!st.offers||p.old)&&(!st.q||[p.name,p.brand,p.type,CATS[p.cat][0]].join(" ").toLowerCase().includes(st.q)));
+  // a category with kinds: show a tile for each kind (search and "Offers only" still show the products)
+  const T=st.cat!=="all"&&!st.q&&!st.offers?kindsOf(st.cat):[];
+  const list=P.filter(p=>(st.cat==="all"||p.cat===st.cat)&&!(T.length&&T.includes(p.type))&&(!st.offers||p.old)&&(!st.q||[p.name,p.brand,p.type,CATS[p.cat][0]].join(" ").toLowerCase().includes(st.q)));
   const s={pop:(a,b)=>b.pop-a.pop,low:(a,b)=>a.price-b.price,high:(a,b)=>b.price-a.price,name:(a,b)=>a.name.localeCompare(b.name)}[st.sort];
   // one card for each brand: the size the customer chose, else the most popular one in stock
   const G=new Map();list.forEach(p=>{const k=gkey(p);G.has(k)?G.get(k).push(p):G.set(k,[p])});
@@ -41,9 +53,11 @@ const drawGrid=()=>{
     const d=[...L].sort((a,b)=>isOut(a.id)-isOut(b.id)||b.pop-a.pop)[0];return{p:L.find(x=>x.id===gsel[k])||d,d,L}});
   // the order uses the usual size, so a card stays in its place when the customer taps another size
   cards.sort((a,b)=>isOut(a.d.id)-isOut(b.d.id)||s(a.d,b.d));
-  $("pTitle").textContent=st.offers&&st.cat==="all"?"Offers":st.cat==="all"?"Products":st.type||CATS[st.cat][0];
-  $("pCount").textContent=cards.length+(cards.length===1?" item":" items");
-  $("grid").innerHTML=cards.length?cards.map(({p,L})=>cardHTML(p,L)).join(""):`<p class="empty"><b>No items found</b>Try another word, or tap "All".</p>`;
+  $("pTitle").textContent=st.offers&&st.cat==="all"?"Offers":st.cat==="all"?"Products":CATS[st.cat][0];
+  $("pCount").textContent=T.length?T.length+(T.length===1?" kind":" kinds"):cards.length+(cards.length===1?" item":" items");
+  $("vProducts").classList.toggle("kview",!!T.length);
+  $("grid").innerHTML=T.length?T.map(kindHTML).join("")+(cards.length?`<h2 class="gsub">Other ${esc(CATS[st.cat][0].toLowerCase())}</h2>`+cards.map(({p,L})=>cardHTML(p,L)).join(""):"")
+    :cards.length?cards.map(({p,L})=>cardHTML(p,L)).join(""):`<p class="empty"><b>No items found</b>Try another word, or tap "All".</p>`;
   drawPop();
 };
 
