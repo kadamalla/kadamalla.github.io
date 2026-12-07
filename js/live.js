@@ -132,14 +132,23 @@ const loadMine=()=>mineBusy||(mineBusy=(async()=>{
 })());
 Auth.onChange(()=>{mineO=null});
 // the customer's wallet: balance (cents) and the last orders that added or used money
-let wHist=[],wBusy=null,wErr="";
+let wHist=[],wBusy=null,wErr="",wAt=0,wGen=0;
 const loadWal=()=>wBusy||(wBusy=(async()=>{
-  const j=await sapi("/wallet");wBusy=null;
-  if(j.ok){wBal=Math.max(0,Math.round(+j.bal||0));wHist=Array.isArray(j.hist)?j.hist:[];wErr=""}
+  const g=wGen,j=await sapi("/wallet");if(g!==wGen)return;wBusy=null;
+  if(j.ok){wBal=Math.max(0,Math.round(+j.bal||0));wHist=Array.isArray(j.hist)?j.hist:[];wErr="";wAt=Date.now()}
   else wErr=j.err||"Could not load your wallet.";
-  if(!$("vCo").hidden)drawCo();if(!$("vAcc").hidden)drawWal();
+  if(!$("vCo").hidden)drawCo();if(!$("vAcc").hidden)drawWal();if(!$("vHome").hidden)drawHWal();
 })());
-Auth.onChange(()=>{wBal=null;wHist=[];wErr=""});
+// a new login: forget the old wallet (an answer still on its way is for the old login)
+Auth.onChange(()=>{wGen++;wBusy=null;wBal=null;wHist=[];wErr="";wAt=0;drawHWal();
+  if(LIVE&&Auth.isIn()&&(!$("vHome").hidden||!$("vAcc").hidden||!$("vCo").hidden))loadWal()});
+// the wallet on the home page: the balance, and the money that comes after delivery
+const drawHWal=()=>{
+  const e=$("hWal"),on=LIVE&&Auth.isIn()&&wBal!=null&&(shareOn||wBal>0||wHist.length>0);e.hidden=!on;if(!on)return;
+  const wait=wHist.reduce((s,h)=>s+(h.wal>0&&h.st!==3&&h.st!==4?h.wal:0),0),s=$("hWalS");
+  $("hWalB").textContent=rsC(wBal);
+  s.textContent=wait?"+ "+rsC(wait)+" after delivery":wBal>0?"Use it at checkout":"Money back when an order is delivered";s.className=wait?"wait":"";
+};
 const drawWal=()=>{
   const on=LIVE&&Auth.isIn()&&(shareOn||wBal>0||wHist.length>0);$("wBox").hidden=!on;if(!on)return;
   $("wBalT").textContent=wBal==null?"":rsC(wBal);

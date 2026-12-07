@@ -26,7 +26,7 @@ const view=()=>{
   document.querySelectorAll("[data-av]").forEach(a=>a.toggleAttribute("aria-current",adm&&h==="admin/"+a.dataset.av));
   if(dlg.open)dlg.close();
   if(h==="offers"){st.offers=true;st.cat="all"}
-  $("vHome").hidden=isP||isK||isC||isD||isA||isO||adm||isDr||isL;$("vAdm").hidden=!isM;if(isM){if(!dirty){draft=clone(packs);mDel=null;$("mMsg").textContent=""}drawAdm()}$("vAcc").hidden=!isA;if(isA){closeForm();drawAcc()}$("vProducts").hidden=!isP;$("vPack").hidden=!isK;$("vCo").hidden=!isC;$("vDone").hidden=!isD;
+  $("vHome").hidden=isP||isK||isC||isD||isA||isO||adm||isDr||isL;if(!$("vHome").hidden){if(LIVE&&Auth.isIn()&&(wBal==null||Date.now()-wAt>6e4))loadWal();drawHWal()}$("vAdm").hidden=!isM;if(isM){if(!dirty){draft=clone(packs);mDel=null;$("mMsg").textContent=""}drawAdm()}$("vAcc").hidden=!isA;if(isA){closeForm();drawAcc()}$("vProducts").hidden=!isP;$("vPack").hidden=!isK;$("vCo").hidden=!isC;$("vDone").hidden=!isD;
   document.body.classList.toggle("on-pack",isK);document.body.classList.toggle("on-co",isC||isD||isA||isO||isL);
   if(isC){if(!$("cName").value)$("cName").value=prof.name;$("cPhone").value=prof.phone;drawSaved();if(LIVE&&Auth.isIn())loadWal();drawCo()}
   document.querySelectorAll("[data-v]").forEach(a=>a.toggleAttribute("aria-current",a.dataset.v===(isO?"orders":isA||isL?"account":isK||isC||isD?"pack":h==="offers"?"offers":isP?"products":"home")));
@@ -135,7 +135,11 @@ $("closeBtn").addEventListener("click",()=>setOpen(false));
 $("scrim").addEventListener("click",()=>setOpen(false));
 dr.querySelectorAll("a").forEach(a=>a.addEventListener("click",()=>setOpen(false)));
 document.addEventListener("keydown",e=>{if(e.key==="Escape")setOpen(false)});
-window.addEventListener("hashchange",()=>{if(location.hash!=="#offers")st.offers=false;view();scrollTo(0,0)});
+// the wallet on the home page opens My wallet on the account page
+let toWal=false;
+$("hWal").addEventListener("click",()=>{toWal=true});
+window.addEventListener("hashchange",()=>{if(location.hash!=="#offers")st.offers=false;view();
+  if(toWal&&location.hash==="#account"&&!$("wBox").hidden)$("wBox").scrollIntoView({block:"start"});else scrollTo(0,0);toWal=false});
 
 // light / dark mode (saved in this browser)
 const thBtns=[$("themeBtn"),$("themeBtn2")];

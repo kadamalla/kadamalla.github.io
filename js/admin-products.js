@@ -121,7 +121,7 @@ let pcostL=false;
 const loadCosts=async()=>{if(!LIVE||pcostL)return;pcostL=true;
   const j=await sapi("/admin/costs");if(!j.ok){pcostL=false;return}
   pcost={};for(const k in j.costs)pcost[+k]=+j.costs[k]||0;
-  pman=new Set((j.manual||[]).map(Number));if(j.share){shr=j.share;shareOn=!!shr.on}shTxt();$("shOpen").hidden=false;
+  pman=new Set((j.manual||[]).map(Number));if(j.share){shr=j.share;shareOn=!!shr.on}shTxt();$("shOpen").hidden=false;npOffShow();
   $("apList").querySelectorAll("[data-cs]").forEach(i=>{if(document.activeElement!==i)i.value=pcost[+i.dataset.cs]||"";setOff(+i.dataset.cs)})};
 const drawAP=()=>{
   loadCosts();
@@ -182,8 +182,9 @@ const saveOld=inp=>{
   if(!p)return;const back=()=>{inp.value=p.old0||""};
   if(v===(p.old0||0)){back();return}
   if(!Number.isInteger(v)||v<0||v>1e6){back();toast("Please type a whole number up to 1,000,000, or leave it empty.");return}
-  const autoOk=LIVE&&shr.on&&!pman.has(id)&&+pcost[id]>0&&v>+pcost[id],pw=p.price;
-  if(v&&v<=p.price&&!autoOk){back();toast("The shop price must be more than our price ("+rs(p.price)+").");return}
+  // with the customer share on, our price follows the shop price and cost (the cost may come next)
+  const autoOk=LIVE&&shr.on&&!pman.has(id)&&+pcost[id]>0&&v>+pcost[id],noCost=LIVE&&shr.on&&!pman.has(id)&&!(+pcost[id]>0),pw=p.price;
+  if(v&&v<=p.price&&!autoOk&&!noCost){back();toast("The shop price must be more than our price ("+rs(p.price)+").");return}
   const flash=b=>{if(!b)return;b.classList.add("saved");setTimeout(()=>b.classList.remove("saved"),1500)};
   if(LIVE){
     box.classList.add("busy");
@@ -191,7 +192,7 @@ const saveOld=inp=>{
       const now=$("apList").querySelector(`[data-op="${id}"]`);
       if(now&&document.activeElement!==now)now.value=byId(id)?.old0||"";
       if(!j.ok)return;
-      flash(now?.closest(".prf"));prSync(id);drawGrid();drawHP();drawCart();toast(oldMsg(j.p)+(j.p.price!==pw?" · our price is now "+rs(j.p.price):""));
+      flash(now?.closest(".prf"));prSync(id);drawGrid();drawHP();drawCart();toast(oldMsg(j.p)+(j.p.price!==pw?" · our price is now "+rs(j.p.price):noCost&&v?" · type the cost to work out our price":""));
     });
     return;
   }
@@ -285,7 +286,7 @@ $("shSave").addEventListener("click",async()=>{if(shBusy)return;
   const j=await sapi("/admin/share",{on:$("shOn").checked,off:o,wal:w});shBusy=false;$("shSave").disabled=false;
   if(!j.ok){if(admFail(j))return;const f={off:"shOff",wal:"shWal"}[j.field];if(f){mark(f,false);$(f).focus()}$("shMsg").textContent=j.err;return}
   shr=j.share;shareOn=!!shr.on;(j.products||[]).forEach(liveProd);
-  $("shBox").hidden=true;$("shOpen").hidden=false;shTxt();drawAP();drawGrid();drawHP();drawCart();
+  $("shBox").hidden=true;$("shOpen").hidden=false;shTxt();npOffShow();drawAP();drawGrid();drawHP();drawCart();
   toast("Customer share is "+(shr.on?"on":"off")+" ✓"+(j.n?" · "+j.n+(j.n===1?" price":" prices")+" changed":""));$("shOpen").focus()});
 $("apList").addEventListener("click",e=>{const b=e.target.closest("[data-uprm]");if(!b)return;const id=+b.dataset.uprm;
   if(LIVE){if(b.disabled)return;b.disabled=true;apSave({id,img:""}).then(j=>{if(j.ok)afterPimg(id,"Photo removed from "+j.p.name);else drawAP()});return}
@@ -315,15 +316,20 @@ const NP_OFF=$("npOff").textContent;
 // real shop with the customer share on: a new product with a shop price and a cost gets the auto price
 const npAutoP=()=>{const op=Number($("npOld").value),c=Number($("npCost").value);
   return LIVE&&shr.on&&$("npOld").value!==""&&$("npCost").value!==""&&Number.isInteger(op)&&Number.isInteger(c)&&c>0&&op>c&&op<=1e6?Math.max(1,op-Math.round((op-c)*shr.off/100)):0};
-const npOffShow=()=>{const pr=Number($("npPrice").value),op=Number($("npOld").value),e=$("npOff"),a=npAutoP();
-  $("npPrice").placeholder=a?"Auto: "+a:"e.g. 250";
-  if(a){const w=Math.round((op-Number($("npCost").value))*shr.wal);
-    e.textContent="Our price will be the auto price "+rs(a)+(w?" · customer gets "+rsC(w)+" to wallet":"")+" ✓ For a special offer, change our price after you add it.";e.className="npoff full ok";return}
-  if($("npOld").value===""||!(op>0)){e.textContent=NP_OFF;e.className="npoff full";return}
-  if(!(pr>0)){e.textContent="Enter our price too.";e.className="npoff full";return}
-  if(op<=pr){e.textContent="The shop price must be more than our price.";e.className="npoff full warn";return}
-  e.textContent="Customers see "+rs(op)+" crossed out and "+offP({price:pr,old:op})+"% less ✓";e.className="npoff full ok"};
-["npPrice","npOld","npCost"].forEach(i=>$(i).addEventListener("input",()=>{npOffShow();if($("npOld").closest(".f").classList.contains("bad"))mark("npOld",true)}));
+// Our price can stay empty then; a price typed by hand is a special offer (no wallet money).
+const npOffShow=()=>{const raw=$("npPrice").value,pr=Number(raw),op=Number($("npOld").value),c=Number($("npCost").value),e=$("npOff"),a=npAutoP(),sh=LIVE&&shr.on,
+    set=(t,k="")=>{e.textContent=t;e.className="npoff full"+k};
+  $("npPrice").placeholder=a?"Auto: "+a:sh?"Auto":"e.g. 250";
+  $("npPrS").textContent=sh?"Leave it empty: it is worked out from the cost and shop price.":"What customers pay.";
+  if(a&&(raw===""||pr===a)){const w=Math.round((op-c)*shr.wal);
+    set("Our price: "+rs(a)+(w?" · customer gets "+rsC(w)+" to wallet":"")+(op>a?" · "+offP({price:a,old:op})+"% less than other shops":"")+" ✓"," ok");return}
+  if($("npOld").value===""||!(op>0)){set(sh?"Type the cost and the shop price. Our price is worked out for you.":NP_OFF);return}
+  if(sh&&raw===""&&$("npCost").value!==""&&c>=op){set("The cost must be less than the shop price."," warn");return}
+  if(!(pr>0)){set(sh?"Type the cost too, or our price.":LIVE&&c>0&&op>c?"Enter our price too. Or turn on Customer share to have it worked out from the cost.":"Enter our price too.");return}
+  if(op<=pr){set("The shop price must be more than our price."," warn");return}
+  set((a?"Special offer, no wallet money. ":"")+"Customers see "+rs(op)+" crossed out and "+offP({price:pr,old:op})+"% less ✓"+(a?" Leave our price empty for the auto price "+rs(a)+".":""),a?"":" ok")};
+["npPrice","npOld","npCost"].forEach(i=>$(i).addEventListener("input",()=>{npOffShow();if($("npOld").closest(".f").classList.contains("bad"))mark("npOld",true);
+  if($("npPrice").closest(".f").classList.contains("bad")&&$("npPrice").value===""&&npAutoP())mark("npPrice",true)}));
 const npReset=()=>{$("npForm").reset();npImg=null;npAuto=true;$("npH").textContent="New product";npKinds();npThumb();npOffShow();["npName","npSize","npCat","npPrice","npOld","npCost","npQty"].forEach(i=>mark(i,true))};
 $("npOpen").addEventListener("click",()=>{npReset();$("npForm").hidden=false;$("npOpen").hidden=true;$("npCat").focus()});
 // "+ Add size" on a product: the form with the same category, kind, brand and name. Only the size and prices are new.
@@ -347,19 +353,21 @@ let npBusy=false;
 $("npForm").addEventListener("submit",async e=>{
   e.preventDefault();if(npBusy)return;
   const clean=v=>v.replace(/[<>"&]/g,"").replace(/\s+/g," ").trim();
-  const na=npAutoP(),nm=clean($("npName").value),sz=clean($("npSize").value),ct=$("npCat").value,pr=na||Number($("npPrice").value),op=$("npOld").value===""?0:Number($("npOld").value);
-  const prOk=(na>0||$("npPrice").value!=="")&&Number.isInteger(pr)&&pr>=1&&pr<=1e6;
+  // no price typed + the auto price = the server works it out; a typed price that is not the auto price = a special offer
+  const na=npAutoP(),typed=$("npPrice").value!=="",nm=clean($("npName").value),sz=clean($("npSize").value),ct=$("npCat").value,pr=typed?Number($("npPrice").value):na,op=$("npOld").value===""?0:Number($("npOld").value);
+  const prOk=(typed||na>0)&&Number.isInteger(pr)&&pr>=1&&pr<=1e6,spec=typed&&na>0&&pr!==na;
   const cs=$("npCost").value===""?0:Number($("npCost").value),sq=$("npQty").value===""?null:Number($("npQty").value),n6=v=>Number.isInteger(v)&&v>=0&&v<=1e6;
-  const ids=["npName","npSize","npPrice","npOld","npCost","npQty","npCat"],ok=[mark("npName",nm.length>1),mark("npSize",!!sz),mark("npPrice",prOk),mark("npOld",op===0||(Number.isInteger(op)&&op<=1e6&&(!prOk||op>pr||na>0))),mark("npCost",n6(cs)),mark("npQty",sq===null||n6(sq)),mark("npCat",!!ct)];
+  const ids=["npCat","npName","npSize","npCost","npOld","npPrice","npQty"],ok=[mark("npCat",!!ct),mark("npName",nm.length>1),mark("npSize",!!sz),mark("npCost",n6(cs)),mark("npOld",op===0||(Number.isInteger(op)&&op<=1e6&&(!prOk||op>pr||(!typed&&na>0)))),mark("npPrice",prOk),mark("npQty",sq===null||n6(sq))];
   if(ok.includes(false)){$(ids[ok.indexOf(false)]).focus();return}
   if(P.some(p=>p.name.toLowerCase()===nm.toLowerCase()&&p.size.toLowerCase()===sz.toLowerCase())){mark("npName",false);$("npName").focus();toast("This product is already in the list.");return}
   if(LIVE){
-    const body={name:nm,size:sz,cat:ct,type:$("npType").value,brand:npClean($("npBrand").value),price:pr,old:op,desc:clean($("npDesc").value),out:!$("npStock").checked,cost:cs,stock:sq};if(npImg)body.img=npImg;
+    const body={name:nm,size:sz,cat:ct,type:$("npType").value,brand:npClean($("npBrand").value),old:op,desc:clean($("npDesc").value),out:!$("npStock").checked,cost:cs,stock:sq};if(npImg)body.img=npImg;
+    if(typed)body.price=pr;if(spec)body.auto=false;
     const sb=$("npForm").querySelector('[type="submit"]');npBusy=true;if(sb)sb.disabled=true;
     const j=await apSave(body);npBusy=false;if(sb)sb.disabled=false;
     if(!j.ok){const f={name:"npName",size:"npSize",cat:"npCat",type:"npType",brand:"npBrand",price:"npPrice",old:"npOld",desc:"npDesc",cost:"npCost",stock:"npQty"}[j.field];if(f){if(f!=="npDesc")mark(f,false);$(f).focus()}return}
     if(j.cost)pcost[j.p.id]=+j.cost;
-    $("npForm").hidden=true;$("npOpen").hidden=false;apF="all";$("apQ").value="";drawAP();drawChips();drawGrid();drawHP();toast("New product added: "+j.p.name+" · "+j.p.size+" · "+rs(j.p.price)+" ✓");
+    $("npForm").hidden=true;$("npOpen").hidden=false;apF="all";$("apQ").value="";drawAP();drawChips();drawGrid();drawHP();toast("New product added: "+j.p.name+" · "+j.p.size+" · "+rs(j.p.price)+(spec?" · special offer":"")+" ✓");
     $("apList").querySelector(`[data-pr="${j.p.id}"]`)?.focus();
     return;
   }

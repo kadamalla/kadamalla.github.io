@@ -23,6 +23,8 @@
                                  stock: how many are left (null = not counted), cost: what the shop paid (admin only)
                                  One product = one size. type: a kind of its category ("" = none), brand ("" = none)
                                  auto: true = the price follows the shop price and cost again (see Customer share)
+                                 A new product may leave out the price when the customer share is on and it has a shop price
+                                 and a cost: it gets the auto price.
      POST /api/admin/cats        {cats:[{k?, n, c, t:[kinds]}], ren?:[[k, old kind, new kind]]} -> {ok, cats, products?}
                                  a new category has no k. A category or kind that still has products can not be removed.
      GET  /api/admin/costs       -> {ok, costs: {id: cost}, manual: [ids of prices typed by hand], share: {on, off, wal}}
@@ -466,7 +468,9 @@ async function saveProduct(env, b) {
   } else if (p.type && !kinds.includes(p.type)) p.type = "";
   if ("brand" in b) { const v = clean(b.brand, 40); if (v === null) return bad("brand"); p.brand = v; }
   const price0 = p.price;
-  if (isNew || "price" in b) {
+  // a new product with no price: the auto price (worked out below, after the shop price and cost)
+  const noPrice = isNew && (b.price === undefined || b.price === null || b.price === "");
+  if (!noPrice && (isNew || "price" in b)) {
     const v = int(b.price, 1, 1e6); if (v === null) return bad("price");
     if (v !== p.price) { p.price = v; p.changed = Date.now(); }
   }
@@ -483,9 +487,10 @@ async function saveProduct(env, b) {
   }
   if ("cost" in b) { const v = int(b.cost, 0, 1e6); if (v === null) return bad("cost"); p.cost = v; }
   // customer share: a price typed by hand that is not the auto price = a special offer (no wallet).
-  // auto: true = follow the auto price again. A new product always starts on the auto price.
+  // auto: true = follow the auto price again. A new product starts on the auto price (auto: false = a special offer).
   const sh = await getShare(db);
   if ("auto" in b) p.auto = b.auto ? 1 : 0;
+  if (noPrice) { const a = sh.on && p.auto !== 0 ? autoPrice(p, sh) : 0; if (!a) return bad("price"); p.price = a; }
   else if (sh.on && !isNew && "price" in b && p.price !== price0) { const a = autoPrice(p, sh); if (a) p.auto = p.price === a ? 1 : 0; }
   if (sh.on && p.auto !== 0) { const a = autoPrice(p, sh); if (a && p.price !== a) { p.price = a; p.changed = Date.now(); } }
   if (isNew) {
