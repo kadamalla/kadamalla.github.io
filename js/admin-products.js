@@ -133,12 +133,12 @@ const prSync=id=>{const p=byId(id),i=$("apList").querySelector(`[data-pr="${id}"
 const stkLab=id=>pout.includes(+id)?"Out of stock":stkOf(id)!==null&&stkOf(id)<=0?"None left · add stock":stkOf(id)!==null&&stkOf(id)<=5?"In stock · only "+stkOf(id)+" left":"In stock";
 const setStk=id=>{const s=$("apList").querySelector(`[data-stk="${id}"]`);if(!s)return;s.checked=!pout.includes(+id);s.nextElementSibling.textContent=stkLab(id);s.closest(".aprow").classList.toggle("out",isOut(id))};
 // real shop: the cost prices come from the server (only for the admin)
-let pcostL=false;
-const loadCosts=async()=>{if(!LIVE||pcostL)return;pcostL=true;
-  const j=await sapi("/admin/costs");if(!j.ok){pcostL=false;return}
+let pcostL=false,pcostP=null;
+const loadCosts=()=>{if(!LIVE)return Promise.resolve(false);if(pcostL)return pcostP;pcostL=true;
+  return pcostP=(async()=>{const j=await sapi("/admin/costs");if(!j.ok){pcostL=false;return false}
   pcost={};for(const k in j.costs)pcost[+k]=+j.costs[k]||0;
   pman=new Set((j.manual||[]).map(Number));if(j.share){shr=j.share;shareOn=!!shr.on}shTxt();$("shOpen").hidden=false;npOffShow();
-  $("apList").querySelectorAll("[data-cs]").forEach(i=>{if(document.activeElement!==i)i.value=pcost[+i.dataset.cs]||"";setOff(+i.dataset.cs)})};
+  $("apList").querySelectorAll("[data-cs]").forEach(i=>{if(document.activeElement!==i)i.value=pcost[+i.dataset.cs]||"";setOff(+i.dataset.cs)});return true})()};
 const drawAP=()=>{
   loadCosts();
   const q=$("apQ").value.trim().toLowerCase(),nf=pfav.length,np=P.filter(p=>!pimg[p.id]).length,low=p=>!isOut(p.id)&&stkOf(p.id)!==null&&stkOf(p.id)<=5;

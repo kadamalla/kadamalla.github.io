@@ -455,7 +455,9 @@
         <label class="f" id="bsNmW" hidden>Product name<input id="bsNm" maxlength="40" autocomplete="off" placeholder="e.g. Red lentils"><span class="err">Enter a product name</span></label>
         <label class="f"><span id="bsBrT">Brand</span><input id="bsBr" maxlength="30" list="bsBrL" autocomplete="off" placeholder="e.g. Araliya"><span class="err">Enter the brand</span></label>
         <label class="f">Size<input id="bsSz" maxlength="20" autocomplete="off" placeholder="e.g. 5 kg"><span class="err">Enter the size</span></label>
-        <label class="f">Price (Rs)<input id="bsPr" type="number" inputmode="numeric" min="1" max="1000000" step="1" placeholder="e.g. 1290"><span class="err">A whole number from 1 to 1,000,000</span></label>
+        <label class="f">Cost (Rs)<input id="bsCs" type="number" inputmode="numeric" min="0" max="1000000" step="1" placeholder="Only you see it"><span class="err">A whole number up to 1,000,000</span></label>
+        <label class="f">Shop price (Rs)<input id="bsOp" type="number" inputmode="numeric" min="0" max="1000000" step="1" placeholder="In other shops"><span class="err">A whole number up to 1,000,000</span></label>
+        <label class="f">Our price (Rs)<input id="bsPr" type="number" inputmode="numeric" min="1" max="1000000" step="1" placeholder="e.g. 1290"><span class="err">A whole number from 1 to 1,000,000</span></label>
       </div>
       <button class="addbtn" type="submit">+ Add</button>
     </form>

@@ -1095,9 +1095,15 @@ div.dal .order{justify-self:start}
 .bsph .rm{min-height:44px;padding:0 8px}
 .bsph small{flex-basis:100%;color:var(--mute);font-size:13px}
 .bssz{display:grid}
-.bsrow{display:grid;grid-template-columns:64px minmax(0,1fr) auto;gap:2px 12px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
+.bsrow{display:grid;grid-template-columns:64px minmax(0,1fr) auto;gap:4px 12px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
+.bsrow .stk{grid-row:2;grid-column:2/-1}
+.bsrow .bsra{grid-row:1;grid-column:3}
+.bsprs{grid-column:1/-1;display:flex;gap:8px;min-width:0}
+.bsprs .prw{flex:1 1 0;min-width:0;max-width:150px}
+.bsprs .prf{width:auto;padding:0 8px;gap:4px}
+.bsinfo{grid-column:1/-1;padding:0}
 .bsrow b{font-weight:700;overflow-wrap:anywhere}
-.bspic{grid-row:span 2;position:relative;width:64px;aspect-ratio:1;border-radius:12px;overflow:hidden;display:grid;place-items:center;cursor:pointer;border:1.5px dashed var(--green)}
+.bspic{grid-row:1/3;position:relative;width:64px;aspect-ratio:1;border-radius:12px;overflow:hidden;display:grid;place-items:center;cursor:pointer;border:1.5px dashed var(--green)}
 .bspic.has{border:1px solid var(--line)}
 .bspic img{width:100%;height:100%;object-fit:cover;display:block}
 .bspic span{font-size:12px;font-weight:700;color:var(--green);text-align:center;line-height:1.2}
@@ -1106,17 +1112,22 @@ div.dal .order{justify-self:start}
 .bsrow .rm{min-height:40px;padding:0 6px}
 .bsrow.out b{color:var(--mute)}
 .bsadd{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
-.bsadd>input{flex:1 1 140px;min-width:0;height:44px;border-radius:12px;border:1px solid var(--line);background:var(--bg);padding:0 12px;font:inherit;font-size:16px;color:var(--ink)}
+.bsadd>input{flex:1 1 100%;min-width:0;height:44px;border-radius:12px;border:1px solid var(--line);background:var(--bg);padding:0 12px;font:inherit;font-size:16px;color:var(--ink)}
 .bsadd>input:focus{outline:none;border-color:var(--green)}
 .bsadd .ghost{height:44px;flex:none}
+.bsadd .bsprs{flex:1 1 100%}
 .bsfoot{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:end;justify-content:space-between;border-top:1px solid var(--line);padding-top:8px}
 .bsfoot select{height:40px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:inherit;font-size:15px;padding:0 10px;max-width:100%}
 .bsnew{margin:16px 0 4px}
 .bsnewg{display:grid;gap:12px}
 #vAdmB.busy .bslist,#vAdmB.busy .bsnew,#vAdmB.busy .bskf{opacity:.7;pointer-events:none}
 @media(min-width:600px){
-  .bsrow{grid-template-columns:minmax(0,1fr) auto auto auto}
-  .bsrow .stk{min-width:150px}
+  .bsrow{grid-template-columns:64px minmax(0,1fr) auto auto}
+  .bsrow .stk{grid-row:1;grid-column:3;min-width:150px}
+  .bsrow .bsra{grid-column:4}
+  .bsrow .bsprs,.bsrow .bsinfo{grid-column:2/-1}
+  .bsadd .bsprs{flex:1 1 300px}
+  .bsadd .ghost{align-self:end}
   .bsnewg{grid-template-columns:repeat(auto-fit,minmax(170px,1fr))}
 }
 @media(min-width:1000px){.bslist{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}}

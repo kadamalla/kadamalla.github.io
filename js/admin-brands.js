@@ -3,7 +3,7 @@
    Add the brands of that kind (Araliya, Nipuna…), and give each brand its sizes and prices.
    One product in the shop = one size of one brand. Customers see the same steps:
    category → kind → brand → size. Each size can have its own photo, or a brand can have one photo for all its sizes.
-   Cost and stock count stay in "Products & prices". */
+   Cost, shop price and our price can be typed on each size (only the admin sees the cost). Stock count stays in "Products & prices". */
 let bsC="",bsK=null,bsDel=null,bsBusy=false,bsGs=[],bsKOpen=false;
 const BS_SH={hal:"sack",biscuits:"box",drinks:"bottle",choc:"box",sauce:"bottle",home:"box"};
 const bsKinds=c=>CATS[c]?CATS[c][2]:[];
@@ -20,6 +20,25 @@ const bsS=(n,w)=>n+" "+w+(n===1?"":"s");
 const bsFocus=sel=>{const e=$("vAdmB").querySelector(sel);if(e)e.focus();return e};
 const bsFlash=b=>{if(!b)return;b.classList.add("saved");setTimeout(()=>b.classList.remove("saved"),1500)};
 const bsShop=()=>{drawGrid();drawHP();drawCart();drawChips()};
+// the line under a size: profit, or the auto price (real shop, customer share on)
+const bsInfo=p=>{const c=+pcost[p.id]||0,o=+p.old0||0,a=apAuto(p);
+  if(c>p.price)return["You lose "+rs(c-p.price)+" on each one: the cost is more than our price"," warn"];
+  if(LIVE&&shr.on&&a){if(pman.has(p.id))return[`Special offer · no wallet <button type="button" class="lnk" data-bwauto="${p.id}">Use auto price (${rs(a)})</button>`,""];
+    const w=apWal(p);return["Auto price ✓"+(w?" · customer gets "+rsC(w)+" to wallet":"")," ok"]}
+  if(LIVE&&shr.on&&c&&o&&c>=o)return["No customer share: the cost is not less than the shop price"," warn"];
+  if(o&&o<=p.price)return["Shop price not shown: it must be more than our price"," warn"];
+  if(c)return c<p.price?["Profit "+rs(p.price-c)+" each"," ok"]:["No profit: the cost is the same as our price"," warn"];
+  return["",""]};
+// the prices of one size on the screen, after a save (our price can move with the cost and shop price)
+const bsSync=id=>{const p=byId(id),q=s=>$("bsList").querySelector(`[data-${s}="${id}"]`),put=(i,v)=>{if(i&&document.activeElement!==i)i.value=v};if(!p)return;
+  put(q("bp"),p.price);put(q("bop"),p.old0||"");put(q("bcs"),pcost[id]||"");
+  const w=q("bwl");if(w){const [t,c]=bsInfo(p);w.innerHTML=t;w.className="apoff bsinfo"+c}};
+// the auto price for a new size (real shop, customer share on)
+const bsAuto=(c,o)=>LIVE&&shr.on&&Number.isInteger(c)&&Number.isInteger(o)&&c>0&&o>c&&o<=1e6?Math.max(1,o-Math.round((o-c)*shr.off/100)):0;
+const bsPh=(ci,oi,pi,d)=>{const a=bsAuto(Number(ci.value),Number(oi.value));pi.placeholder=a?"Auto: "+a:LIVE&&shr.on?"Auto":d};
+const bsPhAll=()=>{$("bsList").querySelectorAll("[data-bsa]").forEach(f=>bsPh(f.cost,f.old,f.price,"Price"));bsPh($("bsCs"),$("bsOp"),$("bsPr"),"e.g. 1290")};
+// real shop: the costs come from the server
+const bsCostFill=()=>{$("bsList").querySelectorAll("[data-bcs]").forEach(i=>bsSync(+i.dataset.bcs));bsPhAll()};
 
 const drawBS=()=>{
   const ks=Object.keys(CATS);if(!CATS[bsC])bsC=ks[0];
@@ -36,12 +55,15 @@ const drawBS=()=>{
   $("bsCount").textContent=bsS(bsGs.length,bsK?"brand":"product")+" · "+bsS(nS,"size");
   $("bsH").textContent=bsK?"3. Brands of "+bsK:"3. "+cn+" without a kind";
   const mv=bsK===""&&kinds.length;
-  const row=(g,p)=>{const off=pout.includes(p.id),nm=esc((g.brand||g.name)+" "+p.size),im=pimg[p.id];return`<div class="bsrow${isOut(p.id)?" out":""}">
+  const row=(g,p)=>{const off=pout.includes(p.id),nm=esc((g.brand||g.name)+" "+p.size),im=pimg[p.id],[wt,wc]=bsInfo(p),
+      fld=(l,a,v,ph)=>`<label class="prw"><small>${l}</small><span class="prf">Rs<input type="number" inputmode="numeric" min="${a==="bp"?1:0}" max="1000000" step="1" value="${v}" placeholder="${ph}" data-${a}="${p.id}" aria-label="${l} of ${nm} (Rs)"></span></label>`;return`<div class="bsrow${isOut(p.id)?" out":""}">
       <label class="bspic${im?" has":""}" style="${tint(CATS[bsC][1])}"><input type="file" accept="image/*" class="sr" data-szph="${p.id}" aria-label="${im?"Change":"Add"} the photo of ${nm}">${im?`<img src="${im}" alt="">`:`<span aria-hidden="true">+ Photo</span>`}</label>
       <b>${esc(p.size)}</b>
-      <span class="prf">Rs<input type="number" inputmode="numeric" min="1" max="1000000" step="1" value="${p.price}" data-bp="${p.id}" aria-label="Price of ${nm} (Rs)"></span>
       <label class="stk"><input type="checkbox" role="switch" data-bo="${p.id}"${off?"":" checked"} aria-label="In stock: ${nm}"><span>${stkLab(p.id)}</span></label>
-      <span class="bsra">${im?`<button type="button" class="rm" data-szphrm="${p.id}" aria-label="Remove the photo of ${nm}">Remove photo</button>`:""}${bsCanDel(p)?`<button type="button" class="rm del" data-bsd="${p.id}" aria-label="Delete ${nm}">${bsDel===p.id?"Tap again to delete":"Delete"}</button>`:""}</span></div>`};
+      <span class="bsra">${im?`<button type="button" class="rm" data-szphrm="${p.id}" aria-label="Remove the photo of ${nm}">Remove photo</button>`:""}${bsCanDel(p)?`<button type="button" class="rm del" data-bsd="${p.id}" aria-label="Delete ${nm}">${bsDel===p.id?"Tap again to delete":"Delete"}</button>`:""}</span>
+      <div class="bsprs">${fld("Cost","bcs",pcost[p.id]||"","None")}${fld("Shop price","bop",p.old0||"","None")}${fld("Our price","bp",p.price,"")}</div>
+      <span class="apoff bsinfo${wc}" data-bwl="${p.id}">${wt}</span></div>`};
+  const nf=(n,l,ph,m)=>`<label class="prw"><small>${l}</small><span class="prf">Rs<input name="${n}" type="number" inputmode="numeric" min="${m}" max="1000000" step="1" placeholder="${ph}" aria-label="${l} of the new size (Rs)"></span></label>`;
   $("bsList").innerHTML=bsGs.map((g,i)=>{const auto=g.brand&&g.name.toLowerCase()===(g.brand+" "+bsK).toLowerCase(),all=g.sizes.every(bsCanDel),dk="b:"+g.key;return`<div class="bscard">
     <div class="bshead"><div class="pic" style="${tint(CATS[bsC][1])}">${ppic(g.sizes[0])}</div>
       <div class="bsbn"><label class="f">${bsK?"Brand":"Brand (optional)"}<input data-bn="${i}" value="${esc(g.brand)}" maxlength="30" autocomplete="off" list="bsBrL" placeholder="${bsK?"Brand name":"None"}"></label>
@@ -49,22 +71,26 @@ const drawBS=()=>{
       <span class="bsn">${bsS(g.sizes.length,"size")}</span></div>
     ${(()=>{const has=g.sizes.some(p=>pimg[p.id]),nm=esc(g.brand||g.name);return`<div class="bsph"><label class="ghost upl"><input type="file" accept="image/*" class="sr" data-bph="${i}" aria-label="One photo for all sizes of ${nm}">One photo for all sizes</label>${has?`<button type="button" class="rm" data-bphrm="${i}">${bsDel==="ph:"+g.key?"Tap again to remove all photos":"Remove all photos"}</button>`:""}<small>${has?"Customers see the photo of the size they pick. A size with no photo shows another size's photo.":"No photos yet. Customers see a drawing. Add one photo for all sizes here, or tap + Photo next to a size."}</small></div>`})()}
     <div class="bssz">${g.sizes.map(p=>row(g,p)).join("")}</div>
-    <form class="bsadd" data-bsa="${i}" novalidate><input name="size" maxlength="20" autocomplete="off" placeholder="New size, e.g. 10 kg" aria-label="New size of ${esc(g.brand||g.name)}"><span class="prf">Rs<input name="price" type="number" inputmode="numeric" min="1" max="1000000" step="1" placeholder="Price" aria-label="Price of the new size (Rs)"></span><button class="ghost" type="submit">+ Add size</button></form>
+    <form class="bsadd" data-bsa="${i}" novalidate><input name="size" maxlength="20" autocomplete="off" placeholder="New size, e.g. 10 kg" aria-label="New size of ${esc(g.brand||g.name)}"><div class="bsprs">${nf("cost","Cost","None",0)}${nf("old","Shop price","None",0)}${nf("price","Our price",LIVE&&shr.on?"Auto":"Price",1)}</div><button class="ghost" type="submit">+ Add size</button></form>
     ${mv||all?`<div class="bsfoot">${mv?`<label class="prw"><small>Move to kind</small><select data-bmv="${i}" aria-label="Move ${esc(g.brand||g.name)} to a kind"><option value="">Pick a kind…</option>${kinds.map(k=>`<option>${esc(k)}</option>`).join("")}</select></label>`:""}${all?`<button type="button" class="rm del" data-bdb="${i}">${bsDel===dk?"Tap again to delete all "+bsS(g.sizes.length,"size"):"Delete "+(bsK?"brand":"product")}</button>`:""}</div>`:""}
   </div>`}).join("")||`<p class="hint">${!kinds.length&&bsK===""&&!loose?esc(cn)+' has no kinds yet. Tap "+ Add kind" to add one (for example Keeri samba), or add a product without a kind below.':bsK?"No brands in "+esc(bsK)+" yet. Add the first one below.":"Nothing here."}</p>`;
   // the form at the bottom
   $("bsNewH").textContent=bsK?"Add a brand to "+bsK:"Add a product to "+cn;
   $("bsNmW").hidden=!!bsK;$("bsBrT").textContent=bsK?"Brand":"Brand (optional)";
   $("bsBrL").innerHTML=[...new Set(P.filter(p=>p.cat===bsC&&p.brand).map(p=>p.brand))].sort().map(b=>`<option value="${esc(b)}">`).join("");
+  bsPhAll();
+  if(LIVE)loadCosts().then(ok=>{if(ok&&!$("vAdmB").hidden)bsCostFill()});
 };
 
 // ---------- save helpers (real shop: the server; demo: this browser) ----------
-// add one size. o = {name,size,cat,type,brand,price}. Returns the product, or null.
-const bsNew=async o=>{
+// add one size. o = {name,size,cat,type,brand}, x = the prices from bsNums. Returns the product, or null.
+const bsNew=async(o,x)=>{
   if(P.some(p=>p.name.toLowerCase()===o.name.toLowerCase()&&p.size.toLowerCase()===o.size.toLowerCase())){toast(o.name+" · "+o.size+" is already in the list.");return null}
-  if(LIVE){const j=await apSave({...o,old:0,desc:""});return j.ok?j.p:null}
-  const id=Math.max(999,...P.map(p=>p.id))+1,p={id,...o,old:0,old0:0,shape:BS_SH[o.cat]||"bag",pop:5,desc:""};
-  P.push(p);pnew.push(p);svj("pnew",pnew);return p};
+  if(LIVE){const b={...o,old:x.o,cost:x.c,desc:""};if(x.typed)b.price=x.v;if(x.spec)b.auto=false;   // no price = the server works out the auto price
+    const j=await apSave(b);if(!j.ok)return null;if(j.cost)pcost[j.p.id]=+j.cost;return j.p}
+  const id=Math.max(999,...P.map(p=>p.id))+1,p={id,...o,price:x.v,old:x.o>x.v?x.o:0,old0:x.o,shape:BS_SH[o.cat]||"bag",pop:5,desc:""};
+  P.push(p);pnew.push(p);svj("pnew",pnew);
+  if(x.o){pold[id]=x.o;svj("pold",pold)}if(x.c){pcost[id]=x.c;svj("pcost",pcost)}return p};
 // change some fields of one product (brand, name, type)
 const bsSet=async(p,b)=>{
   if(LIVE){const j=await apSave({id:p.id,...b});return j.ok}
@@ -74,10 +100,16 @@ const bsGone=async id=>{
   if(LIVE){const j=await sapi("/admin/product/delete",{id});if(!j.ok){if(!admFail(j))toast(j.err);return false}liveGone(id);return true}
   demoGone(id);return true};
 const bsRun=async f=>{if(bsBusy)return;bsBusy=true;$("vAdmB").classList.add("busy");try{await f()}finally{bsBusy=false;$("vAdmB").classList.remove("busy")}};
-const bsCheck=(sz,pr)=>{
-  if(!sz){toast("Please type the size, for example 5 kg.");return 1}
-  if(!(Number.isInteger(pr)&&pr>=1&&pr<=1e6)){toast("Please type the price: a whole number from 1 to 1,000,000.");return 2}
-  return 0};
+// cost, shop price and our price of a new size (empty cost or shop price = none).
+// Our price can stay empty when it is worked out (real shop, customer share on); a price typed by hand is then a special offer.
+const bsNums=(cr,orw,pr)=>{const n=r=>r.trim()===""?0:Number(r),c=n(cr),o=n(orw),ok=v=>Number.isInteger(v)&&v>=0&&v<=1e6;
+  if(!ok(c))return{bad:"cost",m:"Please type the cost: a whole number up to 1,000,000, or leave it empty."};
+  if(!ok(o))return{bad:"old",m:"Please type the shop price: a whole number up to 1,000,000, or leave it empty."};
+  const a=bsAuto(c,o),typed=pr.trim()!=="",v=typed?Number(pr):a;
+  if(!typed&&!a)return{bad:"price",m:!(LIVE&&shr.on)?"Please type our price.":c&&o&&c>=o?"The cost must be less than the shop price. Or type our price.":"Please type our price, or the cost and the shop price."};
+  if(!(Number.isInteger(v)&&v>=1&&v<=1e6))return{bad:"price",m:"Please type our price: a whole number from 1 to 1,000,000."};
+  if(o&&o<=v&&typed)return{bad:"old",m:"The shop price must be more than our price ("+rs(v)+")."};
+  return{c,o,v,typed,spec:typed&&a>0&&v!==a}};
 
 // ---------- pick a category, a kind ----------
 $("bsCats").addEventListener("click",e=>{const b=e.target.closest("[data-bsc]");if(!b)return;bsC=b.dataset.bsc;bsK=null;bsDel=null;bsKOpen=false;drawBS();bsFocus(`[data-bsc="${bsC}"]`)});
@@ -105,26 +137,52 @@ $("bsList").addEventListener("change",e=>{
   const ph=e.target.closest("[data-bph]");if(ph){bsPhoto(ph);return}
   const sp=e.target.closest("[data-szph]");if(sp){bsSzPhoto(sp);return}
   const pr=e.target.closest("[data-bp]");if(pr){bsPrice(pr);return}
+  const mo=e.target.closest("[data-bcs],[data-bop]");if(mo){bsMoney(mo);return}
   const sk=e.target.closest("[data-bo]");if(sk){bsStock(sk);return}
   const bn=e.target.closest("[data-bn]");if(bn){bsRename(bn);return}
   const mv=e.target.closest("[data-bmv]");if(mv&&mv.value)bsMove(mv)});
 $("bsList").addEventListener("keydown",e=>{
-  const inp=e.target.closest("[data-bp],[data-bn]");if(!inp||e.key!=="Enter")return;e.preventDefault();
+  const inp=e.target.closest("[data-bcs],[data-bop],[data-bp],[data-bn]");if(!inp||e.key!=="Enter")return;e.preventDefault();
   if(inp.dataset.bn!==undefined){inp.blur();return}            // the change event saves
-  const all=[...$("bsList").querySelectorAll("[data-bp]")],nx=all[all.indexOf(inp)+1];
+  const all=[...$("bsList").querySelectorAll("[data-bcs],[data-bop],[data-bp]")],nx=all[all.indexOf(inp)+1];
   if(nx){nx.focus();nx.select()}else inp.blur()});
-$("bsList").addEventListener("focusin",e=>{const inp=e.target.closest("[data-bp]");if(inp)setTimeout(()=>inp.select(),0)});
+$("bsList").addEventListener("focusin",e=>{const inp=e.target.closest("[data-bcs],[data-bop],[data-bp]");if(inp)setTimeout(()=>inp.select(),0)});
+// + Add size: the auto price shows in "Our price" as you type the cost and shop price
+$("bsList").addEventListener("input",e=>{const f=e.target.closest("[data-bsa]");if(f&&(e.target.name==="cost"||e.target.name==="old"))bsPh(f.cost,f.old,f.price,"Price")});
 
 const bsPrice=inp=>{
   const id=+inp.dataset.bp,p=byId(id);if(!p)return;const raw=inp.value.trim(),v=Number(raw),box=inp.closest(".prf");
   if(raw===""||v===p.price){inp.value=p.price;return}
   if(!Number.isInteger(v)||v<1||v>1e6){inp.value=p.price;toast("Please type a whole number from 1 to 1,000,000.");return}
   const was=p.price,nm=(p.brand||p.name)+" "+p.size,done=()=>{
-    const now=$("bsList").querySelector(`[data-bp="${id}"]`);bsFlash(now?.closest(".prf"));bsShop();toast(nm+": "+rs(was)+" → "+rs(byId(id).price)+" ✓")};
+    const now=$("bsList").querySelector(`[data-bp="${id}"]`),q=byId(id);bsFlash(now?.closest(".prf"));bsSync(id);bsShop();
+    toast(nm+": "+rs(was)+" → "+rs(q.price)+(LIVE&&shr.on&&apAuto(q)?(pman.has(id)?" · special offer, no wallet":" · auto price"):"")+" ✓")};
   if(LIVE){box.classList.add("busy");
     apSave({id,price:v}).then(j=>{box.classList.remove("busy");const now=$("bsList").querySelector(`[data-bp="${id}"]`);
       if(now&&document.activeElement!==now)now.value=byId(id)?.price??"";if(j.ok)done()});return}
   p.price=v;p.old=p.old0>v?p.old0:0;pchg[id]=[v,Date.now()];svj("pchg",pchg);done()};
+
+// cost (only the admin sees it) and shop price (the price in other shops). Empty = none.
+// Real shop with the customer share on: our price follows them (the auto price), unless it is a special offer.
+const bsMoney=inp=>{
+  const cs=inp.dataset.bcs!==undefined,id=+(cs?inp.dataset.bcs:inp.dataset.bop),p=byId(id);if(!p)return;
+  const raw=inp.value.trim(),v=raw===""?0:Number(raw),box=inp.closest(".prf"),cur=cs?(+pcost[id]||0):(+p.old0||0),back=()=>{inp.value=cur||""};
+  if(v===cur){back();return}
+  if(!Number.isInteger(v)||v<0||v>1e6){back();toast("Please type a whole number up to 1,000,000, or leave it empty.");return}
+  const sh=LIVE&&shr.on&&!pman.has(id),c=+pcost[id]||0;
+  if(!cs&&v&&v<=p.price&&!(sh&&(c>0?v>c:true))){back();toast("The shop price must be more than our price ("+rs(p.price)+").");return}
+  const nm=(p.brand||p.name)+" "+p.size,pw=p.price,
+    msg=()=>{const q=byId(id),a=apAuto(q);return nm+": "+(cs?(v?"cost "+rs(v):"cost removed"):(v?"shop price "+rs(v):"shop price removed"))
+      +(q.price!==pw?" · our price is now "+rs(q.price):LIVE&&!shr.on&&a&&v?" · Customer share is Off, so our price stays":"")+(v?" ✓":"")};
+  if(LIVE){box.classList.add("busy");
+    apSave(cs?{id,cost:v}:{id,old:v}).then(j=>{box.classList.remove("busy");if(j.ok&&cs)pcost[id]=+j.cost||0;
+      const now=$("bsList").querySelector(cs?`[data-bcs="${id}"]`:`[data-bop="${id}"]`);
+      if(now&&document.activeElement!==now)now.value=(cs?pcost[id]:byId(id)?.old0)||"";
+      if(!j.ok)return;bsFlash(now?.closest(".prf"));bsSync(id);bsShop();toast(msg())});
+    return}
+  if(cs){if(v)pcost[id]=v;else delete pcost[id];svj("pcost",pcost)}
+  else{p.old0=v;p.old=v>p.price?v:0;if(v)pold[id]=v;else delete pold[id];svj("pold",pold)}
+  bsFlash(box);bsSync(id);bsShop();toast(msg())};
 
 const bsStock=sk=>bsRun(async()=>{
   const id=+sk.dataset.bo,p=byId(id),inS=sk.checked,nm=(p.brand||p.name)+" "+p.size;
@@ -151,6 +209,10 @@ const bsMove=sel=>bsRun(async()=>{
   drawBS();bsShop();drawCats();toast((g.brand||g.name)+" moved to "+t+" ✓");bsFocus(bsGs.length?"[data-bn]":`[data-bsk="${CSS.escape(t)}"]`)});
 
 $("bsList").addEventListener("click",e=>{
+  const w=e.target.closest("[data-bwauto]");          // a special offer goes back to the auto price
+  if(w){if(w.disabled)return;const id=+w.dataset.bwauto;w.disabled=true;
+    apSave({id,auto:true}).then(j=>{if(!j.ok){w.disabled=false;return}bsSync(id);bsShop();
+      toast((j.p.brand||j.p.name)+" "+j.p.size+": auto price "+rs(j.p.price)+" ✓");$("bsList").querySelector(`[data-bp="${id}"]`)?.focus()});return}
   const d=e.target.closest("[data-bsd]");
   if(d){const id=+d.dataset.bsd;if(bsDel!==id){bsDel=id;drawBS();bsFocus(`[data-bsd="${id}"]`);return}
     bsRun(async()=>{const p=byId(id);if(!p)return;const i=bsGs.findIndex(g=>g.sizes.includes(p)),nm=(p.brand||p.name)+" "+p.size;
@@ -202,23 +264,26 @@ $("bsList").addEventListener("click",e=>{const b=e.target.closest("[data-szphrm]
 // + Add size on a brand card
 $("bsList").addEventListener("submit",e=>{const f=e.target.closest("[data-bsa]");if(!f)return;e.preventDefault();
   bsRun(async()=>{const i=+f.dataset.bsa,g=bsGs[i];if(!g)return;
-    const sz=npClean(f.size.value),pr=Number(f.price.value),bad=bsCheck(sz,f.price.value===""?NaN:pr);
-    if(bad){(bad===1?f.size:f.price).focus();return}
-    const p0=g.sizes[0],p=await bsNew({name:g.name,size:sz,cat:bsC,type:bsKindOf(p0),brand:g.brand,price:pr});
+    const sz=npClean(f.size.value);if(!sz){toast("Please type the size, for example 5 kg.");f.size.focus();return}
+    const x=bsNums(f.cost.value,f.old.value,f.price.value);if(x.bad){toast(x.m);f[x.bad].focus();return}
+    const p0=g.sizes[0],p=await bsNew({name:g.name,size:sz,cat:bsC,type:bsKindOf(p0),brand:g.brand},x);
     if(!p){f.size.focus();return}
-    drawBS();bsShop();toast((g.brand||g.name)+" · "+p.size+" added ✓");
+    drawBS();bsShop();toast((g.brand||g.name)+" · "+p.size+" · "+rs(p.price)+(x.spec?" · special offer":"")+" added ✓");
     const j=bsGs.findIndex(x=>x.key===g.key);bsFocus(`[data-bsa="${j}"] [name="size"]`)})});
 
 // + Add brand (or a product, when there is no kind)
 $("bsNew").addEventListener("submit",e=>{e.preventDefault();bsRun(async()=>{
-  let br=npClean($("bsBr").value),nm=npClean($("bsNm").value);const sz=npClean($("bsSz").value),raw=$("bsPr").value,pr=Number(raw);
-  const ok=[bsK?mark("bsBr",br.length>0):(mark("bsNm",nm.length>1),mark("bsBr",true)),mark("bsSz",!!sz),mark("bsPr",raw!==""&&Number.isInteger(pr)&&pr>=1&&pr<=1e6)];
+  let br=npClean($("bsBr").value),nm=npClean($("bsNm").value);const sz=npClean($("bsSz").value),x=bsNums($("bsCs").value,$("bsOp").value,$("bsPr").value),
+    xf={cost:"bsCs",old:"bsOp",price:"bsPr"};
+  ["bsCs","bsOp","bsPr"].forEach(i=>mark(i,true));if(x.bad){const e=$(xf[x.bad]);e.closest(".f").querySelector(".err").textContent=x.m;mark(xf[x.bad],false)}
+  const ok=[bsK?mark("bsBr",br.length>0):(mark("bsNm",nm.length>1),mark("bsBr",true)),mark("bsSz",!!sz),!x.bad];
   if(!bsK&&nm.length<2){$("bsNm").focus();return}
-  const f=["bsBr","bsSz","bsPr"][ok.indexOf(false)];if(f){$(f).focus();return}
+  const f=["bsBr","bsSz",xf[x.bad]][ok.indexOf(false)];if(f){$(f).focus();return}
   if(bsK){const g=bsGs.find(x=>x.brand.toLowerCase()===br.toLowerCase());   // a brand that is here already gets one more size
     if(g){br=g.brand;nm=g.name}else nm=br+" "+bsK}
-  const p=await bsNew({name:nm,size:sz,cat:bsC,type:bsK,brand:br,price:pr});
+  const p=await bsNew({name:nm,size:sz,cat:bsC,type:bsK,brand:br},x);
   if(!p){mark(bsK?"bsBr":"bsNm",false);$("bsSz").focus();return}
-  $("bsNew").reset();["bsNm","bsBr","bsSz","bsPr"].forEach(i=>mark(i,true));
-  drawBS();bsShop();drawCats();toast((br||nm)+" · "+p.size+" added ✓ Add its other sizes on its card.");
+  $("bsNew").reset();["bsNm","bsBr","bsSz","bsCs","bsOp","bsPr"].forEach(i=>mark(i,true));
+  drawBS();bsShop();drawCats();toast((br||nm)+" · "+p.size+" · "+rs(p.price)+(x.spec?" · special offer":"")+" added ✓ Add its other sizes on its card.");
   const i=bsGs.findIndex(x=>x.key===bsKey(p));const c=bsFocus(`[data-bsa="${i}"] [name="size"]`);c?.closest(".bscard").scrollIntoView({block:"center"})})});
+["bsCs","bsOp","bsPr"].forEach(i=>$(i).addEventListener("input",()=>{mark(i,true);if(i!=="bsPr")bsPh($("bsCs"),$("bsOp"),$("bsPr"),"e.g. 1290")}));
