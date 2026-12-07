@@ -116,7 +116,8 @@ const pfSpan=p=>{const [t,c]=pfInfo(p);return`<span class="apoff${c}" data-pf="$
 let shr={on:false,off:4,wal:1},pman=new Set();
 const apAuto=p=>{const c=+pcost[p.id]||0,o=+p.old0||0;return c>0&&o>c?Math.max(1,o-Math.round((o-c)*shr.off/100)):0};
 const apWal=p=>Math.round(((+p.old0||0)-(+pcost[p.id]||0))*shr.wal);   // wallet cents for one
-const wlInfo=p=>{if(!LIVE||!shr.on)return["",""];const a=apAuto(p),c=+pcost[p.id]||0;
+const wlInfo=p=>{if(!LIVE)return["",""];const a=apAuto(p),c=+pcost[p.id]||0;
+  if(!shr.on)return a?['Customer share is Off, so our price is not worked out from the cost <button type="button" class="lnk" data-shon>Turn on</button>'," warn"]:["",""];
   if(!a)return c&&p.old0?["No customer share: the cost is not less than the shop price"," warn"]:["Customer share: add the shop price and the cost",""];
   if(pman.has(p.id))return[`Special offer price · no wallet <button type="button" class="lnk" data-wauto="${p.id}">Use auto price (${rs(a)})</button>`,""];
   const w=apWal(p);return[w?"Auto price · customer gets "+rsC(w)+" to wallet":"Auto price ✓"," ok"]};
@@ -285,14 +286,16 @@ $("apList").addEventListener("click",e=>{const b=e.target.closest("[data-wauto]"
   apSave({id,auto:true}).then(j=>{if(!j.ok){b.disabled=false;return}prSync(id);drawGrid();drawHP();drawCart();
     toast(j.p.name+": auto price "+rs(j.p.price)+" ✓");$("apList").querySelector(`[data-pr="${id}"]`)?.focus()})});
 // real shop: the customer share settings (% of the profit; only the admin sees the %)
-const shTxt=()=>{$("shOpen").textContent="Customer share: "+(shr.on?"On":"Off")};
+const shTxt=()=>{const b=$("shOpen");b.textContent="Customer share: "+(shr.on?"On":"Off");b.classList.toggle("shoff",!shr.on)};
 const shPct=v=>{const n=Number(v);return String(v).trim()!==""&&Number.isFinite(n)&&n>=0&&n<=50?Math.round(n*100)/100:null};
 const shEx=()=>{const o=shPct($("shOff").value),w=shPct($("shWal").value),e=$("shEx");
   if(o===null||w===null){e.textContent="Type a number from 0 to 50.";e.className="npoff warn";return}
   e.textContent="Example: shop price Rs 200, cost Rs 100, so the profit is Rs 100. Customers pay "+rs(Math.max(1,200-Math.round(100*o/100)))+(w?" and get "+rsC(Math.round(100*w))+" in their wallet when the order is delivered.":".");e.className="npoff ok"};
 const shFill=()=>{$("shOn").checked=shr.on;$("shOff").value=shr.off;$("shWal").value=shr.wal;mark("shOff",true);mark("shWal",true);$("shMsg").textContent="";shEx()};
 ["shOff","shWal"].forEach(i=>$(i).addEventListener("input",()=>{mark(i,true);shEx()}));
-$("shOpen").addEventListener("click",()=>{shFill();$("shBox").hidden=false;$("shOpen").hidden=true;$("shOn").focus()});
+const shShow=()=>{shFill();$("shBox").hidden=false;$("shOpen").hidden=true;$("shBox").scrollIntoView({block:"nearest"});$("shOn").focus()};
+$("shOpen").addEventListener("click",shShow);
+$("apList").addEventListener("click",e=>{if(e.target.closest("[data-shon]"))shShow()});
 $("shCancel").addEventListener("click",()=>{$("shBox").hidden=true;$("shOpen").hidden=false;$("shOpen").focus()});
 let shBusy=false;
 $("shSave").addEventListener("click",async()=>{if(shBusy)return;
@@ -336,7 +339,7 @@ const npAutoP=()=>{const op=Number($("npOld").value),c=Number($("npCost").value)
 const npOffShow=()=>{const raw=$("npPrice").value,pr=Number(raw),op=Number($("npOld").value),c=Number($("npCost").value),e=$("npOff"),a=npAutoP(),sh=LIVE&&shr.on,
     set=(t,k="")=>{e.textContent=t;e.className="npoff full"+k};
   $("npPrice").placeholder=a?"Auto: "+a:sh?"Auto":"e.g. 250";
-  $("npPrS").textContent=sh?"Leave it empty: it is worked out from the cost and shop price.":"What customers pay.";
+  $("npPrS").textContent=sh?"Leave it empty: it is worked out from the cost and shop price.":LIVE?"What customers pay. Customer share is Off, so type it.":"What customers pay.";
   if(a&&(raw===""||pr===a)){const w=Math.round((op-c)*shr.wal);
     set("Our price: "+rs(a)+(w?" · customer gets "+rsC(w)+" to wallet":"")+(op>a?" · "+offP({price:a,old:op})+"% less than other shops":"")+" ✓"," ok");return}
   if($("npOld").value===""||!(op>0)){set(sh?"Type the cost and the shop price. Our price is worked out for you.":NP_OFF);return}

@@ -1052,6 +1052,7 @@ div.dal .order{justify-self:start}
 .pmeta select:focus,.pmeta input:focus{outline:none;border-color:var(--green)}
 .apadd{display:grid;gap:0 10px}
 .addbtn.alt{border-style:solid;border-color:var(--line);color:var(--ink)}
+#shOpen.shoff{border-color:var(--red);color:var(--red)}   /* customer share is off: prices are not worked out */
 @media (min-width:720px){.apadd{grid-template-columns:1fr 1fr}}
 /* phone: "+ Add new product" on its own line, the other two side by side and a bit lower, so the list starts sooner */
 @media (max-width:719px){
