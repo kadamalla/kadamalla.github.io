@@ -216,4 +216,4 @@ $("pDel").addEventListener("click",async()=>{
 $("drLog").addEventListener("click",e=>{if(Auth.isIn()){e.preventDefault();lgOut()}else lgNext="home"});
 
 // the server answered who is logged in (or the mode changed): draw again
-Auth.onChange(()=>{lgApply();if(location.hash==="#login")lgModes();view()});
+Auth.onChange(()=>{lgApply();if(location.hash==="#login")lgModes();if(typeof view==="function")view()});  // app.js may not be loaded yet; it calls view() itself at start-up
