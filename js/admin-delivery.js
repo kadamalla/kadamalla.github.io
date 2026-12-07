@@ -1,4 +1,4 @@
-/* 7/12  js/admin-delivery.js
+/* 8/13  js/admin-delivery.js
    Admin: delivery areas, delivery fee, delivery time and time slots.
    Demo site: saved in this browser. Real shop (LIVE): saved on the shop server.
    All js files share the same names, so keep the order in index.html. */

@@ -1,4 +1,4 @@
-/* 5/12  js/admin-products.js
+/* 5/13  js/admin-products.js
    Admin: edit ready packs, product photos, prices, favorites,
    in stock / out of stock, add and delete products.
    Demo site: saved in this browser. Real shop (LIVE): saved on the shop server.
@@ -325,14 +325,17 @@ $("npForm").addEventListener("submit",async e=>{
   $("npForm").hidden=true;$("npOpen").hidden=false;apF="all";$("apQ").value="";drawAP();drawChips();drawGrid();toast(m);
   $("apList").querySelector(`[data-pr="${id}"]`)?.focus();
 });
+// demo: take a product you added out of the shop (and out of everything saved with it)
+const demoGone=id=>{const p=byId(id);if(p)P.splice(P.indexOf(p),1);pnew=pnew.filter(x=>x.id!==id);svj("pnew",pnew);pout=pout.filter(x=>x!==id);svj("pout",pout);
+  pfav=pfav.filter(x=>x!==id);svj("pfav",pfav);delete pchg[id];svj("pchg",pchg);delete pold[id];svj("pold",pold);delete pstk[id];svj("pstk",pstk);delete pcost[id];svj("pcost",pcost);if(pimg[id]){delete pimg[id];savePimg()}delete cart[id];
+  delete ptb[id];svj("ptb",ptb)};
 $("apList").addEventListener("click",async e=>{const b=e.target.closest("[data-pdel]");if(!b)return;const id=+b.dataset.pdel,p=byId(id);if(!p)return;
   if(pDel!==id){pDel=id;drawAP();$("apList").querySelector(`[data-pdel="${id}"]`).focus();return}
   if(LIVE){if(b.disabled)return;b.disabled=true;
     const j=await sapi("/admin/product/delete",{id});
     if(!j.ok){if(!admFail(j)){toast(j.err);drawAP()}return}
     pDel=null;liveGone(id);drawAP();drawGrid();drawHP();drawCart();toast(p.name+" deleted");$("npOpen").focus();liveLoad();return}
-  pDel=null;P.splice(P.indexOf(p),1);pnew=pnew.filter(x=>x.id!==id);svj("pnew",pnew);pout=pout.filter(x=>x!==id);svj("pout",pout);
-  pfav=pfav.filter(x=>x!==id);svj("pfav",pfav);delete pchg[id];svj("pchg",pchg);delete pold[id];svj("pold",pold);delete pstk[id];svj("pstk",pstk);delete pcost[id];svj("pcost",pcost);if(pimg[id]){delete pimg[id];savePimg()}delete cart[id];
+  pDel=null;demoGone(id);
   drawAP();drawGrid();drawHP();drawCart();toast(p.name+" deleted");$("npOpen").focus()});
 
 // ---------- category, kind and brand of a product (the selects on each product) ----------

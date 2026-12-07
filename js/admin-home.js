@@ -1,4 +1,4 @@
-/* 10/12  js/admin-home.js
+/* 11/13  js/admin-home.js
    Admin: home page (#admin/home). Big green box (hero)
    text and photo, the shop ad, the event posters, and the free delivery amount.
    Demo site: saved in this browser. Real shop (LIVE): saved on the shop server.

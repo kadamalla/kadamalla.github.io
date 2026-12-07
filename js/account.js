@@ -1,4 +1,4 @@
-/* 3/12  js/account.js
+/* 3/13  js/account.js
    Customer profile, profile photo and saved addresses (max 3).
    All js files share the same names, so keep the order in index.html. */
 

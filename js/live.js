@@ -1,4 +1,4 @@
-/* 11/12  js/live.js
+/* 12/13  js/live.js
    The real shop: products, packs, home page, delivery and orders come from
    the shop server (Cloudflare). On the demo site (no server) nothing here runs
    and the shop keeps the sample data saved in this browser.

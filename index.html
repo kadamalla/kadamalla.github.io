@@ -79,6 +79,7 @@
       <a href="#admin/orders" data-av="orders">Orders<span class="anb" id="aoN"></span></a>
       <a href="#admin/packs" data-av="packs">Ready packs</a>
       <a href="#admin/products" data-av="products">Products &amp; prices</a>
+      <a href="#admin/brands" data-av="brands">Brands &amp; sizes</a>
       <a href="#admin/delivery" data-av="delivery">Delivery</a>
       <a href="#admin/drivers" data-av="drivers">Drivers</a>
       <a href="#admin/report" data-av="report">Report</a>
@@ -399,6 +400,31 @@
     <div class="aplist" id="apList"></div>
     <datalist id="apBrandL"></datalist>
   </section>
+  <section id="vAdmB" hidden>
+    <div class="phead"><h1>Brands &amp; sizes</h1><span id="bsCount"></span></div>
+    <p class="rules"><b>How it works:</b> pick a category (Rice), then a kind (Keeri samba). Add each brand of that kind (Araliya, Nipuna…) with its first size and price. Then add its other sizes on the brand's card. Customers see the same steps: Rice → Keeri samba → brand → size. <b>Price:</b> type it and press Enter. It saves at once. <b>Photos, cost and stock count:</b> in <a class="lnk" href="#admin/products">Products &amp; prices</a>.</p>
+    <h2 class="bsh">1. Category</h2>
+    <div class="chips" id="bsCats" role="toolbar" aria-label="Category"></div>
+    <h2 class="bsh">2. Kind</h2>
+    <div class="chips bskinds" id="bsKinds" role="toolbar" aria-label="Kind"></div>
+    <form class="bskf" id="bsKF" hidden novalidate>
+      <label class="f"><span id="bsKL">New kind</span><input id="bsKN" maxlength="30" autocomplete="off" placeholder="e.g. Keeri samba"></label>
+      <button class="ghost" type="submit">Add kind</button><button class="rm" type="button" id="bsKX">Cancel</button>
+    </form>
+    <h2 class="bsh" id="bsH">3. Brands</h2>
+    <div class="bslist" id="bsList"></div>
+    <form class="box bsnew" id="bsNew" novalidate>
+      <h2 id="bsNewH">Add a brand</h2>
+      <div class="bsnewg">
+        <label class="f" id="bsNmW" hidden>Product name<input id="bsNm" maxlength="40" autocomplete="off" placeholder="e.g. Red lentils"><span class="err">Enter a product name</span></label>
+        <label class="f"><span id="bsBrT">Brand</span><input id="bsBr" maxlength="30" list="bsBrL" autocomplete="off" placeholder="e.g. Araliya"><span class="err">Enter the brand</span></label>
+        <label class="f">Size<input id="bsSz" maxlength="20" autocomplete="off" placeholder="e.g. 5 kg"><span class="err">Enter the size</span></label>
+        <label class="f">Price (Rs)<input id="bsPr" type="number" inputmode="numeric" min="1" max="1000000" step="1" placeholder="e.g. 1290"><span class="err">A whole number from 1 to 1,000,000</span></label>
+      </div>
+      <button class="addbtn" type="submit">+ Add</button>
+    </form>
+    <datalist id="bsBrL"></datalist>
+  </section>
 
   <section id="vAdmL" hidden>
     <div class="lgcard box">
@@ -555,6 +581,7 @@
 <script src="js/map.js"></script>
 <script src="js/home.js"></script>
 <script src="js/admin-products.js"></script>
+<script src="js/admin-brands.js"></script>
 <script src="js/orders.js"></script>
 <script src="js/admin-delivery.js"></script>
 <script src="js/drivers.js"></script>

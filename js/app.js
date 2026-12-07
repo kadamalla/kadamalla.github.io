@@ -1,4 +1,4 @@
-/* 12/12  js/app.js
+/* 13/13  js/app.js
    Page switching (#home, #pack, #admin/orders ...), menu, and start-up.
    This file must be loaded last.
    All js files share the same names, so keep the order in index.html. */
@@ -12,12 +12,12 @@ const view=()=>{
   if((h==="checkout"||h==="orders"||h==="account")&&!Auth.isIn()){lgNext=h;location.replace("#login");return}
   if(h==="login"&&Auth.isIn()){location.replace("#"+(lgNext||"account"));return}
   const isL=h==="login";$("vLog").hidden=!isL;if(isL)drawLogin();
-  let isP=h==="products"||h==="offers", isK=h==="pack", isC=h==="checkout", isD=h==="done", isA=h==="account", isM=h==="admin/packs", isMP=h==="admin/products", isO=h==="orders", isAO=h==="admin/orders", isAD=h==="admin/delivery", isADr=h==="admin/drivers", isDr=h==="driver"||h.startsWith("driver/"), isAH=h==="admin/home", isAR=h==="admin/report", adm=isM||isMP||isAO||isAD||isADr||isAH||isAR;
+  let isP=h==="products"||h==="offers", isK=h==="pack", isC=h==="checkout", isD=h==="done", isA=h==="account", isM=h==="admin/packs", isMP=h==="admin/products", isAB=h==="admin/brands", isO=h==="orders", isAO=h==="admin/orders", isAD=h==="admin/delivery", isADr=h==="admin/drivers", isDr=h==="driver"||h.startsWith("driver/"), isAH=h==="admin/home", isAR=h==="admin/report", adm=isM||isMP||isAB||isAO||isAD||isADr||isAH||isAR;
   // the real shop: admin pages only after the admin login
   const gate=adm&&(LIVE?!admWho:livePending());
-  if(gate)isM=isMP=isAO=isAD=isADr=isAH=isAR=false;
+  if(gate)isM=isMP=isAB=isAO=isAD=isADr=isAH=isAR=false;
   $("vAdmL").hidden=!gate;if(gate)drawAdmL();$("aTop").classList.toggle("gate",gate);$("admOut").hidden=!(LIVE&&admWho);
-  document.body.classList.toggle("is-admin",adm);$("aTop").hidden=!adm;$("admNote").hidden=!adm;$("vAdmP").hidden=!isMP;if(isMP){pDel=null;drawAP()}
+  document.body.classList.toggle("is-admin",adm);$("aTop").hidden=!adm;$("admNote").hidden=!adm;$("vAdmP").hidden=!isMP;if(isMP){pDel=null;drawAP()}$("vAdmB").hidden=!isAB;if(isAB){bsDel=null;bsKOpen=false;drawBS()}
   $("vAdmO").hidden=!isAO;if(isAO){aoCx=null;drawAO();if(LIVE&&admO)loadAdmO();if(LIVE&&admWho)loadAdmD()}$("vAdmD").hidden=!isAD;if(isAD){if(!dvDirty){dvA=clone(areas);dvS=clone(slots);$("dvMsg").textContent=""}drawDV()}
   $("vAdmDr").hidden=!isADr;if(isADr){if(LIVE&&drvLoaded){loadAdmD();if(!admO)loadAdmO()}drawADr()}$("vAdmH").hidden=!isAH;if(isAH)drawAH();
   $("vAdmR").hidden=!isAR;if(isAR)drawAR()

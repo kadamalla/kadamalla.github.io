@@ -1,4 +1,4 @@
-/* 4/12  js/home.js
+/* 4/13  js/home.js
    Ready packs, saved orders, WhatsApp message texts, home page packs,
    toast messages and the product / pack popup.
    All js files share the same names, so keep the order in index.html. */

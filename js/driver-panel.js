@@ -1,4 +1,4 @@
-/* 9/12  js/driver-panel.js
+/* 10/13  js/driver-panel.js
    Driver panel (#driver): new order alert, customer details, map, start trip,
    save the exact house location at the gate, delivered.
    Demo site: choose your name, orders are saved in this browser.

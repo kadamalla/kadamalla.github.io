@@ -1,4 +1,4 @@
-/* 1/12  js/data.js
+/* 1/13  js/data.js
    Products, categories, saved settings and small helpers.
    Change product names, sizes and prices in the list P below.
    All js files share the same names, so keep the order in index.html. */

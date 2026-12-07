@@ -1,4 +1,4 @@
-/* 6/12  js/orders.js
+/* 7/13  js/orders.js
    Customer "My orders" page and the admin Orders page (status steps, packing list).
    Demo site: orders are saved in this browser. Real shop (LIVE): they come from
    the shop server (mineO / admO in live.js).

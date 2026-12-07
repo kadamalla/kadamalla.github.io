@@ -1033,3 +1033,38 @@ div.dal .order{justify-self:start}
 .cen:focus,.cek input:focus{outline:none;box-shadow:inset 0 0 0 2px var(--green);border-radius:10px}
 .cerow .rm.del{justify-self:start;padding-left:0}
 .ce .addbtn{margin-top:10px}
+/* ---------- Admin: Brands & sizes (js/admin-brands.js) ---------- */
+.bsh{font-size:16px;margin:18px 0 8px}
+.bskinds .chip small{font-size:12px;font-weight:700;min-width:22px;height:22px;padding:0 6px;border-radius:11px;background:var(--pill);color:var(--ink);display:inline-grid;place-items:center}
+.bskinds .chip[aria-pressed=true] small{background:color-mix(in srgb,var(--onGreen) 25%,transparent);color:var(--onGreen)}
+.bsplus{border-style:dashed;border-color:var(--green);color:var(--green)}
+.bskf{display:flex;flex-wrap:wrap;align-items:end;gap:10px;margin:0 0 8px}
+.bskf .f{flex:1 1 220px;max-width:360px}
+.bslist{display:grid;gap:12px}
+.bscard{border:1px solid var(--line);border-radius:16px;padding:12px;display:grid;gap:10px;min-width:0}
+.bshead{display:grid;grid-template-columns:56px minmax(0,1fr) auto;gap:12px;align-items:center}
+.bshead .pic{margin:0;width:56px}
+.bsbn{min-width:0;display:grid;gap:4px}
+.bsbn .f input{height:44px;font-weight:700}
+.bsbn small{color:var(--mute);font-size:13px;overflow-wrap:anywhere}
+.bsn{color:var(--mute);font-size:13px;white-space:nowrap}
+.bssz{display:grid}
+.bsrow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;align-items:center;padding:6px 0;border-top:1px solid var(--line)}
+.bsrow b{font-weight:700;overflow-wrap:anywhere}
+.bsrow .rm{justify-self:end}
+.bsrow.out b{color:var(--mute)}
+.bsadd{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.bsadd>input{flex:1 1 140px;min-width:0;height:44px;border-radius:12px;border:1px solid var(--line);background:var(--bg);padding:0 12px;font:inherit;font-size:16px;color:var(--ink)}
+.bsadd>input:focus{outline:none;border-color:var(--green)}
+.bsadd .ghost{height:44px;flex:none}
+.bsfoot{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:end;justify-content:space-between;border-top:1px solid var(--line);padding-top:8px}
+.bsfoot select{height:40px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:inherit;font-size:15px;padding:0 10px;max-width:100%}
+.bsnew{margin-top:16px}
+.bsnewg{display:grid;gap:12px}
+#vAdmB.busy .bslist,#vAdmB.busy .bsnew,#vAdmB.busy .bskf{opacity:.7;pointer-events:none}
+@media(min-width:600px){
+  .bsrow{grid-template-columns:minmax(0,1fr) auto auto auto}
+  .bsrow .stk{min-width:150px}
+  .bsnewg{grid-template-columns:repeat(auto-fit,minmax(170px,1fr))}
+}
+@media(min-width:1000px){.bslist{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}}
