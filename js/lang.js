@@ -264,12 +264,15 @@ const Lang=(()=>{
   const aOrig=new WeakMap(),aMine=new WeakMap(); // element -> {attr: English} / {attr: Sinhala}
   const miss=new Set();                          // English with no Sinhala yet (Lang.miss() to see)
   const skip=el=>!el||!!el.closest(SKIP);
+  // admin and driver pages are always English, popups and messages too (app.js sets these classes)
+  const staff=()=>!!document.body&&(document.body.classList.contains("is-admin")||document.body.classList.contains("is-driver"));
+  const on=()=>cur==="si"&&!staff();
 
   const doText=n=>{
     const v=n.nodeValue;
     if(mine.get(n)===v)return;                   // our own change
     mine.delete(n);orig.set(n,v);
-    if(cur!=="si"||!/[A-Za-z]/.test(v)||skip(n.parentElement))return;
+    if(!on()||!/[A-Za-z]/.test(v)||skip(n.parentElement))return;
     ctxEl=n.parentElement;const t=tr(v);ctxEl=null;
     if(t==null){miss.add(norm(v));return}
     const o=v.match(/^\s*/)[0]+t+v.match(/\s*$/)[0];
@@ -279,7 +282,7 @@ const Lang=(()=>{
     const v=el.getAttribute(a);if(v==null)return;
     const m=aMine.get(el)||{};if(m[a]===v)return;
     const o=aOrig.get(el)||{};o[a]=v;aOrig.set(el,o);delete m[a];aMine.set(el,m);
-    if(cur!=="si"||!/[A-Za-z]/.test(v)||skip(el))return;
+    if(!on()||!/[A-Za-z]/.test(v)||skip(el))return;
     const t=tr(v);if(t==null){miss.add(norm(v));return}
     m[a]=t;el.setAttribute(a,t);
   };
@@ -308,7 +311,6 @@ const Lang=(()=>{
 
   // ---------- the switches: header (PC), menu (phone), My profile, popup ----------
   const draw=()=>{
-    document.documentElement.lang=cur==="si"?"si":"en";
     document.querySelectorAll("[data-lang]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.lang===cur)));
   };
   const set=(l,save)=>{
@@ -316,8 +318,14 @@ const Lang=(()=>{
     try{localStorage.setItem(KEY,l)}catch(e){}
     if(save&&typeof Auth!=="undefined"&&Auth.isIn())Auth.setLang(l);
     if(l===cur){draw();return}
-    cur=l;draw();
-    if(cur==="si")walk(document.body);else undo();
+    cur=l;draw();apply();
+  };
+  // Sinhala on the page only when it is chosen and this is a customer page
+  let was=false;
+  const apply=()=>{
+    const n=on();document.documentElement.lang=n?"si":"en";
+    if(n===was)return;was=n;
+    if(n)walk(document.body);else undo();
   };
   // after login / the server answered: use the account's language
   const sync=()=>{const m=typeof Auth!=="undefined"&&Auth.me();if(m&&m.lang&&m.lang!==cur)set(m.lang,false)};
@@ -329,15 +337,16 @@ const Lang=(()=>{
   });
 
   const start=()=>{
-    draw();
-    if(cur==="si")walk(document.body);
+    draw();apply();
     obs.observe(document.body,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:ATTRS});
+    // going to / leaving an admin or driver page (body class from app.js)
+    new MutationObserver(apply).observe(document.body,{attributes:true,attributeFilter:["class"]});
   };
   if(document.body)start();else document.addEventListener("DOMContentLoaded",start);
 
   return{
     get lang(){return cur},
-    t:s=>cur==="si"?tr(s)??s:s,   // for confirm() and other text not on the page
+    t:s=>on()?tr(s)??s:s,   // for confirm() and other text not on the page
     set,sync,ask,
     miss:()=>[...miss],
   };
