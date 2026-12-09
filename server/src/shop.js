@@ -313,7 +313,7 @@ async function placeOrder(env, me, body) {
     if (counted(p) && q > p.stock) return fail(`Sorry, only ${p.stock} left of ${p.name}. Please change the quantity.`, 409, { reload: true });
     const old = wasOf(p);
     const w = walOf(p, sh);
-    items.push([p.id, p.name, p.size, q, p.price, old, w]);
+    items.push([p.id, p.loose ? p.name + " (Loose)" : p.name, p.size, q, p.price, old, w]);
     sub += q * p.price; wal += q * w;
     if (old) disc += q * (old - p.price);
   }
@@ -457,7 +457,7 @@ async function saveProduct(env, b) {
     if (!p) return fail("This product is not in the list any more.", 404, { reload: true });
   }
   const bad = f => fail("Please check: " + f, 400, { field: f });
-  const nm0 = p.name, sz0 = p.size;
+  const nm0 = p.name, sz0 = p.size, lo0 = !!p.loose;
   if (isNew || "name" in b) { const v = clean(b.name, 60); if (!v || v.length < 2) return bad("name"); p.name = v; }
   if (isNew || "size" in b) { const v = clean(b.size, 30); if (!v) return bad("size"); p.size = v; }
   const cats = await getCats(db);
@@ -503,11 +503,12 @@ async function saveProduct(env, b) {
   if (isNew) {
     p.shape = SHAPES.includes(b.shape) ? b.shape : SH[p.cat] || "bag";
     p.changed = 0;
-    const same = await db.prepare("SELECT id FROM products WHERE lower(name) = lower(?) AND lower(size) = lower(?)").bind(p.name, p.size).first();
+    // a loose and a packed product may share a name and size
+    const same = await db.prepare("SELECT id FROM products WHERE lower(name) = lower(?) AND lower(size) = lower(?) AND (loose > 0) = ?").bind(p.name, p.size, p.loose ? 1 : 0).first();
     if (same) return fail("This product is already in the list.", 409, { field: "name" });
-  } else if (p.name.toLowerCase() !== nm0.toLowerCase() || p.size.toLowerCase() !== sz0.toLowerCase()) {
-    // a new name or size: not the same as another product
-    const same = await db.prepare("SELECT id FROM products WHERE lower(name) = lower(?) AND lower(size) = lower(?) AND id != ?").bind(p.name, p.size, p.id).first();
+  } else if (p.name.toLowerCase() !== nm0.toLowerCase() || p.size.toLowerCase() !== sz0.toLowerCase() || !!p.loose !== lo0) {
+    // a new name, size or Loose tag: not the same as another product (a loose and a packed one may share a name)
+    const same = await db.prepare("SELECT id FROM products WHERE lower(name) = lower(?) AND lower(size) = lower(?) AND (loose > 0) = ? AND id != ?").bind(p.name, p.size, p.loose ? 1 : 0, p.id).first();
     if (same) return fail(p.name + " · " + p.size + " is already in the list.", 409, { field: "size" });
   }
   let pic = null;
@@ -855,7 +856,7 @@ async function editItems(env, b) {
       const p = prods.get(id);
       if (!p) return fail("A product you added is no longer sold.", 409, { reload: true });
       if (p.out) return fail(`${p.name} is out of stock.`, 400);
-      it = [p.id, p.name, p.size, q, p.price, wasOf(p), walOf(p, sh)];
+      it = [p.id, p.loose ? p.name + " (Loose)" : p.name, p.size, q, p.price, wasOf(p), walOf(p, sh)];
       if (p.cost > 0) { if (!o.ic || typeof o.ic !== "object") o.ic = {}; o.ic[p.id] = p.cost; }
     }
     items.push(it);

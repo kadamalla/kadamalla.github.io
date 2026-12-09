@@ -24,7 +24,7 @@ const szBtns=(p,G)=>`<div class="sizes" role="group" aria-label="Size of ${p.nam
 const cardHTML=(p,G)=>{
   const c=CATS[p.cat][1],off=offP(p),out=isOut(p.id);
   const tag=out?`<span class="tag oos">Out of stock</span>`:off?`<span class="tag off">${off}% OFF</span>`:pnew.some(x=>x.id===p.id)?`<span class="tag new">New</span>`:p.pop>=10?`<span class="tag best">Best seller</span>`:"";
-  return`<article class="card${out?" oos":""}"><div class="pic" data-add="${p.id}" style="${tint(c)}">${ppic(p)}${p.loose?`<span class="ltag c${p.loose}">Loose</span>${tag}`:""}</div>${p.loose?"":tag}<h3><button class="pname" data-add="${p.id}">${p.name}</button></h3>${G&&G.length>1?szBtns(p,G):`<span class="size">${p.size}</span>`}${!out&&stkOf(p.id)!==null&&stkOf(p.id)<=10?`<span class="few">Only ${stkOf(p.id)} left</span>`:""}${!out?walTag(p):""}<div class="cfoot"><span class="price">${wasHTML(p)}${rs(p.price)}</span>${ctrl(p)}</div></article>`;
+  return`<article class="card${out?" oos":""}"><div class="pic" data-add="${p.id}" style="${tint(c)}">${ppic(p)}${p.loose?`<span class="ltag c${p.loose}">Loose</span>${tag}`:""}${nbTag(p)}</div>${p.loose?"":tag}<h3><button class="pname" data-add="${p.id}">${p.name}</button></h3>${G&&G.length>1?szBtns(p,G):`<span class="size">${p.size}</span>`}${!out&&stkOf(p.id)!==null&&stkOf(p.id)<=10?`<span class="few">Only ${stkOf(p.id)} left</span>`:""}${!out?walTag(p):""}<div class="cfoot"><span class="price">${wasHTML(p)}${rs(p.price)}</span>${ctrl(p)}</div></article>`;
 };
 const drawPop=()=>{$("popGrid").innerHTML=P.filter(p=>!isOut(p.id)).sort((a,b)=>b.pop-a.pop).slice(0,10).map(cardHTML).join("")};
 
@@ -87,7 +87,7 @@ const drawPack=()=>{
   $("kCount").textContent=k?k+(k===1?" product":" products"):"";
   $("rows").innerHTML=items.length?pkBox()+items.map(({p,q})=>{const c=CATS[p.cat][1],L=lockQ(p.id),mx=maxQ(p.id),ov=!isOut(p.id)&&q>mx;return`<div class="row${isOut(p.id)||ov?" oos":""}">
       <div class="pic" style="${tint(c)}">${ppic(p)}</div>
-      <div><h3>${p.name}</h3><span class="size">${p.size} · ${rs(p.price)} each</span>${isOut(p.id)?`<span class="oosT">Out of stock. Please remove it.</span>`:ov?`<span class="oosT">Only ${mx} left. Please change it to ${mx} or less.</span>`:L?`<span class="lockT">${L} in your ready pack · you can add more, not less</span>`:""}</div>
+      <div><h3>${p.name}${p.loose?` <small class="lmini c${p.loose}">Loose</small>`:""}</h3><span class="size">${p.size} · ${rs(p.price)} each</span>${isOut(p.id)?`<span class="oosT">Out of stock. Please remove it.</span>`:ov?`<span class="oosT">Only ${mx} left. Please change it to ${mx} or less.</span>`:L?`<span class="lockT">${L} in your ready pack · you can add more, not less</span>`:""}</div>
       <div class="rowb">
         <div class="qty"><button data-dec="${p.id}" aria-label="Remove one ${p.name}"${q<=L?" disabled":""}>−</button><input type="number" inputmode="numeric" min="${L}" max="${mx}" value="${q}" data-qty="${p.id}" aria-label="${p.name} quantity"><button data-inc="${p.id}" aria-label="Add one ${p.name}"${q>=mx?" disabled":""}>+</button></div>
         <div style="text-align:right"><div class="line">${rs(p.price*q)}</div>${L?"":`<button class="rm" data-rm="${p.id}">Remove</button>`}</div>
@@ -141,7 +141,7 @@ const fee=()=>{const a=areas[$("cArea").value];if($("cArea").value===""||!a)retu
 const coWal=bill=>LIVE&&$("coW").checked&&wBal>=100?Math.min(Math.floor(wBal/100)*100,Math.max(0,bill)*100):0;
 const drawCo=()=>{
   const{t}=totals();const items=Object.entries(cart).map(([id,q])=>({p:P.find(x=>x.id==id),q})).filter(x=>x.p);
-  $("coItems").innerHTML=items.map(({p,q})=>`<div class="mi"><i style="${tint(CATS[p.cat][1])}">${ppic(p)}</i><span>${q} × ${p.name}</span><span>${rs(p.price*q)}</span></div>`).join("");
+  $("coItems").innerHTML=items.map(({p,q})=>`<div class="mi"><i style="${tint(CATS[p.cat][1])}">${ppic(p)}</i><span>${q} × ${p.name}${p.loose?` <small class="lmini c${p.loose}">Loose</small>`:""}</span><span>${rs(p.price*q)}</span></div>`).join("");
   // subtotal is at the normal price; the discount row shows what the offers save
   const sub=items.reduce((a,{p,q})=>a+(p.old||p.price)*q,0),disc=sub-t;
   const d=fee();$("coSub").textContent=rs(sub);$("coDiscR").hidden=!disc;$("coDisc").textContent="− "+rs(disc);

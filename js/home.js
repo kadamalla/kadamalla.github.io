@@ -80,14 +80,14 @@ const updDq=(sv=true)=>{
 // kind popup (Rice > Keeri samba): one card. Brand buttons on top, size buttons under them, then how many.
 // Starts on the first brand that is in stock. k: opened from a kind ({c,t})
 let dk=null;
-const brLab=p=>p.brand||(p.type&&p.name.toLowerCase()===p.type.toLowerCase()?"No brand":p.name);   // no brand: named after its kind
+const brLab=p=>p.brand||(p.type&&p.name.toLowerCase()===p.type.toLowerCase()?(p.loose?"Loose":"No brand"):p.name);   // no brand: named after its kind
 const openK=(c,t)=>{const B=brandsOf(c,t);if(B.length)openP((B.find(g=>!isOut(g.d.id))||B[0]).d.id,{c,t})};
 const openP=(id,k)=>{
   const p=byId(id);if(!p)return;const c=CATS[p.cat][1],have=cart[p.id]||0;dq={id:p.id,q:1};dk=k||null;
   const G=sizesOf(p),B=dk?brandsOf(dk.c,dk.t):[],bk=gkey(p);
   // a brand button opens the same size of that brand when it has it, else its own best size
   const brTo=g=>g.L.find(x=>x.size===p.size&&!isOut(x.id))||g.L.find(x=>x.id===gsel[g.k]&&!isOut(x.id))||g.d;
-  $("dlgB").innerHTML=`<div class="dh"><div class="pic" style="${tint(c)}">${ppic(p)}${p.loose?`<span class="ltag c${p.loose}">Loose</span>`:""}</div>
+  $("dlgB").innerHTML=`<div class="dh"><div class="pic" style="${tint(c)}">${ppic(p)}${p.loose?`<span class="ltag c${p.loose}">Loose</span>`:""}${nbTag(p)}</div>
     <div><span class="dcat">${p.type?esc(p.type):CATS[p.cat][0]}</span><h2 id="dlgT">${esc(p.name)}</h2>
     <span class="price">${wasHTML(p,1)}${rs(p.price)}<small> each</small></span>${walTag(p,1)}</div></div>
     ${B.length?`<div class="dopt" role="group" aria-label="Brand"><p class="opth">Brand <b>${esc(brLab(p))}</b></p><div class="ochips">${B.map(g=>`<button type="button" class="och${g.L.every(x=>isOut(x.id))?" oos":""}" data-dbr="${brTo(g).id}" aria-pressed="${g.k===bk}">${esc(brLab(g.d))}</button>`).join("")}</div></div>`:""}

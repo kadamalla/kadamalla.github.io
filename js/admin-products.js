@@ -120,7 +120,8 @@ const saveSP=(inp,id,sync)=>{const p=byId(id),raw=inp.value.trim(),v=raw===""?0:
   saveShow(id,{shown:v},inp.closest(".prf"),sync)};
 // the Loose tag on the product photo (sold loose, no packet): v = 0 none, 1 yellow, 2 red, 3 blue. el = the switch or colour button tapped.
 const LCOL=["","Yellow","Red","Blue"];
-const setLoose=(id,v,el)=>{const p=byId(id);if(!p)return;const fs=el.matches("[data-lo]")?`[data-lo="${id}"]`:`[data-lc="${id}"][data-c="${v}"]`;
+const setLoose=(id,v,el)=>{const p=byId(id);if(!p)return;
+  if(P.some(x=>x.id!==id&&sameNS(x,p.name,p.size,v))){drawAP();toast(p.name+" · "+p.size+(v?" is already in the list as loose.":" is already in the list as not loose."));return}const fs=el.matches("[data-lo]")?`[data-lo="${id}"]`:`[data-lc="${id}"][data-c="${v}"]`;
   const done=q=>{drawAP();($("apList").querySelector(fs)||$("apQ")).focus();if(!q)return;drawGrid();drawHP();drawCart();toast(q.name+" "+q.size+(q.loose?": "+LCOL[q.loose]+" Loose tag on the photo ✓":": no Loose tag"))};
   if(LIVE){el.disabled=true;apSave({id,loose:v}).then(j=>done(j.ok&&j.p));return}
   p.loose=v;if(v)ploo[id]=v;else delete ploo[id];svj("ploo",ploo);done(p)};
@@ -405,7 +406,7 @@ $("npForm").addEventListener("submit",async e=>{
   const cs=$("npCost").value===""?0:Number($("npCost").value),sq=$("npQty").value===""?null:Number($("npQty").value),n6=v=>Number.isInteger(v)&&v>=0&&v<=1e6;
   const ids=["npCat","npName","npSize","npCost","npOld","npPrice","npQty"],ok=[mark("npCat",!!ct),mark("npName",nm.length>1),mark("npSize",!!sz),mark("npCost",n6(cs)),mark("npOld",op===0||(Number.isInteger(op)&&op<=1e6&&(!prOk||op>pr||(!typed&&na>0)))),mark("npPrice",prOk),mark("npQty",sq===null||n6(sq))];
   if(ok.includes(false)){$(ids[ok.indexOf(false)]).focus();return}
-  if(P.some(p=>p.name.toLowerCase()===nm.toLowerCase()&&p.size.toLowerCase()===sz.toLowerCase())){mark("npName",false);$("npName").focus();toast("This product is already in the list.");return}
+  if(P.some(p=>sameNS(p,nm,sz,0))){mark("npName",false);$("npName").focus();toast("This product is already in the list.");return}
   if(LIVE){
     const body={name:nm,size:sz,cat:ct,type:$("npType").value,brand:npClean($("npBrand").value),old:op,desc:clean($("npDesc").value),out:!$("npStock").checked,cost:cs,stock:sq};if(npImg)body.img=npImg;
     if(typed)body.price=pr;if(spec)body.auto=false;
@@ -459,7 +460,7 @@ $("apSelD").addEventListener("click",async()=>{const b=$("apSelD"),ids=[...psel]
 let ptbBusy=false;
 // a size typed again: not empty and not the same as another size of this product. Says why in a toast.
 const sizeOk=(p,v)=>{if(!v){toast("Please type a size, e.g. 1 kg.");return false}
-  if(P.some(x=>x.id!==p.id&&x.name.toLowerCase()===p.name.toLowerCase()&&x.size.toLowerCase()===v.toLowerCase())){toast(p.name+" · "+v+" is already in the list.");return false}
+  if(P.some(x=>x.id!==p.id&&sameNS(x,p.name,v,p.loose))){toast(p.name+" · "+v+" is already in the list.");return false}
   return true};
 const saveMeta=async el=>{
   const a=["pc","pt","pb","pz"].find(x=>x in el.dataset),id=+el.dataset[a],p=byId(id);if(!p||ptbBusy)return;

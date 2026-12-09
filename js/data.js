@@ -90,7 +90,11 @@ let cartDemo=false;
 if(!Object.keys(cart).length&&ldj("authMode","")!=="server"){cart={6:1,13:2};cartDemo=true} // demo only: a sample pack
 const st={cat:"all",type:"",offers:false,sort:"pop",q:""};
 // the sizes of one product: same category, kind and brand (no brand: same name). gsel: the size each card shows
-const gkey=p=>p.cat+"|"+(p.type||"")+"|"+(p.brand||p.name).toLowerCase();
+const gkey=p=>p.cat+"|"+(p.type||"")+"|"+(p.brand||p.name).toLowerCase()+(!p.brand&&p.loose?"|loose":"");
+// the same product: same name and size, and both loose or both not (a loose one and a packed one can share a name)
+const sameNS=(x,n,s,lo)=>x.name.toLowerCase()===n.toLowerCase()&&x.size.toLowerCase()===s.toLowerCase()&&!!x.loose===!!lo;
+// a product with a kind and no brand that is not loose: a "No brand" tag on its photo
+const nbTag=p=>!p.brand&&p.type&&!p.loose?`<span class="nbtag">No brand</span>`:"";
 const sizesOf=(p,L=P)=>{const k=gkey(p);return L.filter(x=>gkey(x)===k).sort((a,b)=>a.price-b.price||a.id-b.id)};
 let gsel={};
 

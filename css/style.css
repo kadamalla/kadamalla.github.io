@@ -114,6 +114,13 @@ h2{font-size:20px;margin:24px 0 10px;letter-spacing:-.01em}
 /* a loose card: both tags sit on the photo, the Loose tag at the top, the other tag at the bottom */
 .card .pic:has(.ltag){position:relative}
 .card .pic>.ltag{top:6px;right:6px}
+/* No brand: a small dark tag at the bottom right of the photo */
+.nbtag{position:absolute;right:6px;bottom:6px;background:rgba(18,24,20,.78);color:#fff;font-size:11px;font-weight:800;letter-spacing:.02em;line-height:1.2;padding:4px 8px;border-radius:8px;pointer-events:none}
+.card .pic:has(.nbtag){position:relative}
+.dh .nbtag{font-size:10px;padding:3px 6px}
+/* Loose next to the name in the pack and at checkout */
+.lmini{display:inline-block;vertical-align:middle;font-size:10px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;line-height:1.2;padding:2px 6px;border-radius:6px}
+.lmini.c1{background:#ffc928;color:#2a2100}.lmini.c2{background:#d62828;color:#fff}.lmini.c3{background:#1f6fd6;color:#fff}
 .card .pic>.tag{top:auto;bottom:6px;left:6px}
 .locol{display:inline-flex;gap:6px;align-items:center;margin-right:14px}
 .lc{min-height:32px;padding:0 10px;border-radius:8px;font-size:12px;font-weight:800;border:2px solid transparent;opacity:.5}
