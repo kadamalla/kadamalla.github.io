@@ -69,6 +69,8 @@ P.forEach(p=>{const t=ptb[p.id];if(t){p.cat=t[0];p.type=t[1];p.brand=t[2];if(t[3
 P.forEach(p=>{p.old0=p.id in pold?+pold[p.id]||0:p.old;const c=pchg[p.id];if(c&&c[0]>0)p.price=c[0];const s=pshw[p.id];p.shown=s?+s[0]||0:0;p.nooff=!!(s&&s[1]);p.old=wasOf(p)});
 // demo: ploo = {id: colour of the "Loose" tag on the photo} (1 = yellow, 2 = red, 3 = blue)
 let ploo=ldj("ploo",{});if(Array.isArray(ploo))ploo={};P.forEach(p=>{p.loose=+ploo[p.id]||0});
+// demo: ppkt = {id: colour of the "Packet" tag on the photo}. One tag at a time: Loose or Packet.
+let ppkt=ldj("ppkt",{});if(Array.isArray(ppkt))ppkt={};P.forEach(p=>{p.pkt=p.loose?0:+ppkt[p.id]||0});
 
 const MAXQ=99; // max quantity per item
 // the minimum order (the admin sets it on the "Home page" admin tab; 0 = no minimum)
@@ -94,6 +96,8 @@ const gkey=p=>p.cat+"|"+(p.type||"")+"|"+(p.brand||p.name).toLowerCase()+(!p.bra
 // the same product: same name and size, and both loose or both not (a loose one and a packed one can share a name)
 const sameNS=(x,n,s,lo)=>x.name.toLowerCase()===n.toLowerCase()&&x.size.toLowerCase()===s.toLowerCase()&&!!x.loose===!!lo;
 // a product with a kind and no brand that is not loose: a "No brand" tag on its photo
+// the hang tag on the photo, top right: Loose or Packet
+const ltagH=p=>p.loose?`<span class="ltag c${p.loose}">Loose</span>`:p.pkt?`<span class="ltag c${p.pkt}">Packet</span>`:"";
 const nbTag=p=>!p.brand&&p.type&&!p.loose?`<span class="nbtag">No brand</span>`:"";
 const sizesOf=(p,L=P)=>{const k=gkey(p);return L.filter(x=>gkey(x)===k).sort((a,b)=>a.price-b.price||a.id-b.id)};
 let gsel={};

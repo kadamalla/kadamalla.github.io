@@ -104,7 +104,7 @@ h2{font-size:20px;margin:24px 0 10px;letter-spacing:-.01em}
 .size{color:var(--mute);font-size:13px}
 /* on the product cards the size is red and bold, so it is easy to see */
 .card .size{color:var(--red);font-size:15px;font-weight:800}
-/* the Loose tag on the product photo, top right (the other tags are top left): a hang tag, pointed on the left,
+/* the Loose or Packet tag on the product photo, top right (the other tags are top left): a hang tag, pointed on the left,
    a punched hole on the right (the mask cuts the hole, so the photo shows through). c1 yellow, c2 red, c3 blue */
 .ltag{--h:calc(100% - 11px) 50%;position:absolute;top:16px;right:16px;font-size:12px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;line-height:1.2;padding:6px 24px 6px 17px;border-radius:0 7px 7px 0;clip-path:polygon(12px 0,100% 0,100% 100%,12px 100%,0 50%);background-image:radial-gradient(circle at var(--h),#0000 3.5px,rgb(0 0 0/.28) 4px 5.5px,#0000 6px);-webkit-mask:radial-gradient(circle at var(--h),#0000 3.5px,#000 4px);mask:radial-gradient(circle at var(--h),#0000 3.5px,#000 4px)}
 .ltag.c1,.lc.c1{background-color:#ffc928;color:#2a2100}
@@ -125,6 +125,9 @@ h2{font-size:20px;margin:24px 0 10px;letter-spacing:-.01em}
 .locol{display:inline-flex;gap:6px;align-items:center;margin-right:14px}
 .lc{min-height:32px;padding:0 10px;border-radius:8px;font-size:12px;font-weight:800;border:2px solid transparent;opacity:.5}
 .lc[aria-pressed=true]{opacity:1;border-color:var(--ink)}
+/* Loose | Packet: which tag */
+.lk{min-height:32px;padding:0 10px;border-radius:8px;font-size:12px;font-weight:800;border:2px solid var(--line);background:#fff;color:var(--mute)}
+.lk[aria-pressed=true]{border-color:var(--ink);background:var(--ink);color:#fff}
 .price{font-weight:800;font-size:17px;white-space:nowrap;margin-top:auto}
 .price s{color:var(--mute);font-weight:500;font-size:13px;margin-left:6px}
 .add{height:44px;border-radius:12px;background:var(--pill);color:var(--green);font-weight:700;width:100%;margin-top:6px}

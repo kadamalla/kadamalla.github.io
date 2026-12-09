@@ -118,17 +118,24 @@ const saveSP=(inp,id,sync)=>{const p=byId(id),raw=inp.value.trim(),v=raw===""?0:
   if(v===(+p.shown||0)){inp.value=p.shown||"";return}
   if(!Number.isInteger(v)||v<0||v>1e6){inp.value=p.shown||"";toast("Please type a whole number up to 1,000,000, or leave it empty.");return}
   saveShow(id,{shown:v},inp.closest(".prf"),sync)};
-// the Loose tag on the product photo (sold loose, no packet): v = 0 none, 1 yellow, 2 red, 3 blue. el = the switch or colour button tapped.
+// the tag on the product photo, one at a time: Loose (sold loose) or Packet. lo / pk = 0 none, 1 yellow, 2 red, 3 blue.
 const LCOL=["","Yellow","Red","Blue"];
-const setLoose=(id,v,el)=>{const p=byId(id);if(!p)return;
-  if(P.some(x=>x.id!==id&&sameNS(x,p.name,p.size,v))){drawAP();toast(p.name+" · "+p.size+(v?" is already in the list as loose.":" is already in the list as not loose."));return}const fs=el.matches("[data-lo]")?`[data-lo="${id}"]`:`[data-lc="${id}"][data-c="${v}"]`;
-  const done=q=>{drawAP();($("apList").querySelector(fs)||$("apQ")).focus();if(!q)return;drawGrid();drawHP();drawCart();toast(q.name+" "+q.size+(q.loose?": "+LCOL[q.loose]+" Loose tag on the photo ✓":": no Loose tag"))};
-  if(LIVE){el.disabled=true;apSave({id,loose:v}).then(j=>done(j.ok&&j.p));return}
-  p.loose=v;if(v)ploo[id]=v;else delete ploo[id];svj("ploo",ploo);done(p)};
+const tagTxt=(lo,pk)=>lo?": "+LCOL[lo]+" Loose tag on the photo ✓":pk?": "+LCOL[pk]+" Packet tag on the photo ✓":": no tag";
+const tagDemo=(p,lo,pk)=>{p.loose=lo;p.pkt=lo?0:pk;if(lo)ploo[p.id]=lo;else delete ploo[p.id];if(p.pkt)ppkt[p.id]=p.pkt;else delete ppkt[p.id];svj("ploo",ploo);svj("ppkt",ppkt)};
+const twinTxt=(p,lo)=>p.name+" · "+p.size+(lo?" is already in the list as loose.":" is already in the list as not loose.");
+// the Loose | Packet buttons and the colour buttons. ka / ca = the data attributes of the two kinds of button
+const tagBtns=(lo,pk,ka,ca)=>{const c=lo||pk;return`<span class="locol" role="group" aria-label="Tag">${[["lo","Loose",lo],["pk","Packet",pk]].map(([k,t,v])=>`<button type="button" class="lk" ${ka} data-k="${k}" aria-pressed="${!!v}">${t}</button>`).join("")}</span><span class="locol" role="group" aria-label="Tag colour">${[1,2,3].map(i=>`<button type="button" class="lc c${i}" ${ca} data-c="${i}" aria-pressed="${c===i}">${LCOL[i]}</button>`).join("")}</span>`};
+// el = the switch or button tapped
+const setTag=(id,lo,pk,el)=>{const p=byId(id);if(!p)return;pk=lo?0:pk;
+  if(!!lo!==!!p.loose&&P.some(x=>x.id!==id&&sameNS(x,p.name,p.size,lo))){drawAP();toast(twinTxt(p,lo));return}
+  const fs=el.matches("[data-lo]")?`[data-lo="${id}"]`:el.matches("[data-lk]")?`[data-lk="${id}"][data-k="${el.dataset.k}"]`:`[data-lc="${id}"][data-c="${el.dataset.c}"]`;
+  const done=q=>{drawAP();($("apList").querySelector(fs)||$("apQ")).focus();if(!q)return;drawGrid();drawHP();drawCart();toast(q.name+" "+q.size+tagTxt(q.loose,q.pkt))};
+  if(LIVE){el.disabled=true;apSave({id,loose:lo,pkt:pk}).then(j=>done(j.ok&&j.p));return}
+  tagDemo(p,lo,pk);done(p)};
 // the No brand switch on each product (on = no brand; off = the brand box shows to type one)
 let apBrOpen=null;
 const nobUI=p=>`<label class="stk"><input type="checkbox" role="switch" data-nob="${p.id}"${!p.brand&&apBrOpen!==p.id?" checked":""} aria-label="No brand: ${p.name} ${p.size}"><span>No brand</span></label>`;
-const looseUI=p=>`<label class="stk"><input type="checkbox" role="switch" data-lo="${p.id}"${p.loose?" checked":""} aria-label="Loose tag on the photo: ${p.name} ${p.size}"><span>Loose tag</span></label>${p.loose?`<span class="locol" role="group" aria-label="Loose tag colour">${[1,2,3].map(i=>`<button type="button" class="lc c${i}" data-lc="${p.id}" data-c="${i}" aria-pressed="${p.loose===i}">${LCOL[i]}</button>`).join("")}</span>`:""}`;
+const looseUI=p=>`<label class="stk"><input type="checkbox" role="switch" data-lo="${p.id}"${p.loose||p.pkt?" checked":""} aria-label="Tag on the photo: ${p.name} ${p.size}"><span>Tag</span></label>${p.loose||p.pkt?tagBtns(p.loose,p.pkt,`data-lk="${p.id}"`,`data-lc="${p.id}"`):""}`;
 const nfLab=p=>p.nooff?"% OFF hidden":"Show % OFF";
 const offSpan=p=>{const [t,c]=offInfo(p);return`<span class="apoff${c}" data-off="${p.id}">${t}</span>`};
 // profit on one, from the cost price (only the admin sees the cost)
@@ -194,7 +201,9 @@ const apSave=async body=>{
 };
 const afterPimg=(id,m,fb)=>{drawAP();drawHP();drawGrid();toast(m);($("apList").querySelector(`[data-up="${id}"]`)||$("apQ")).focus()};
 $("apQ").addEventListener("input",drawAP);
-$("apList").addEventListener("click",e=>{const b=e.target.closest("[data-lc]");if(b&&b.getAttribute("aria-pressed")!=="true")setLoose(+b.dataset.lc,+b.dataset.c,b)});
+$("apList").addEventListener("click",e=>{const b=e.target.closest("[data-lc],[data-lk]");if(!b||b.getAttribute("aria-pressed")==="true")return;
+  const id=+("lc" in b.dataset?b.dataset.lc:b.dataset.lk),p=byId(id);if(!p)return;const c=p.loose||p.pkt||1;
+  if("lc" in b.dataset){const v=+b.dataset.c;setTag(id,p.loose?v:0,p.loose?0:v,b)}else setTag(id,b.dataset.k==="lo"?c:0,b.dataset.k==="pk"?c:0,b)});
 const apSP=inp=>{const id=+inp.dataset.sp;saveSP(inp,id,()=>setOff(id))};
 // price save
 const savePrice=inp=>{
@@ -286,7 +295,7 @@ $("apList").addEventListener("change",e=>{
   const pr=e.target.closest("[data-pr]");if(pr){savePrice(pr);return}
   const op=e.target.closest("[data-op]");if(op){saveOld(op);return}
   const sp=e.target.closest("[data-sp]");if(sp){apSP(sp);return}
-  const lo=e.target.closest("[data-lo]");if(lo){setLoose(+lo.dataset.lo,lo.checked?1:0,lo);return}
+  const lo=e.target.closest("[data-lo]");if(lo){const id=+lo.dataset.lo,p=byId(id);if(!p)return;const on=lo.checked?1:0;setTag(id,p.brand?0:on,p.brand?on:0,lo);return}
   const nob=e.target.closest("[data-nob]");if(nob){const id=+nob.dataset.nob,p=byId(id);if(!p)return;
     if(nob.checked){if(p.brand||brName(p,"")!==p.name)setBrand(id,"",nob);else{apBrOpen=null;drawAP();$("apList").querySelector(`[data-nob="${id}"]`)?.focus()}}
     else{apBrOpen=id;drawAP();$("apList").querySelector(`[data-pb="${id}"]`)?.focus()}   // the brand box opens; typing a brand saves it
@@ -438,7 +447,7 @@ $("npForm").addEventListener("submit",async e=>{
 // demo: take a product you added out of the shop (and out of everything saved with it)
 const demoGone=id=>{const p=byId(id);if(p)P.splice(P.indexOf(p),1);pnew=pnew.filter(x=>x.id!==id);svj("pnew",pnew);pout=pout.filter(x=>x!==id);svj("pout",pout);
   pfav=pfav.filter(x=>x!==id);svj("pfav",pfav);delete pchg[id];svj("pchg",pchg);delete pold[id];svj("pold",pold);delete pshw[id];svj("pshw",pshw);delete pstk[id];svj("pstk",pstk);delete pcost[id];svj("pcost",pcost);if(pimg[id]){delete pimg[id];savePimg()}delete cart[id];
-  delete ptb[id];svj("ptb",ptb)};
+  delete ptb[id];svj("ptb",ptb);delete ploo[id];svj("ploo",ploo);delete ppkt[id];svj("ppkt",ppkt)};
 $("apList").addEventListener("click",async e=>{const b=e.target.closest("[data-pdel]");if(!b)return;const id=+b.dataset.pdel,p=byId(id);if(!p)return;
   if(pDel!==id){pDel=id;drawAP();$("apList").querySelector(`[data-pdel="${id}"]`).focus();return}
   if(LIVE){if(b.disabled)return;b.disabled=true;

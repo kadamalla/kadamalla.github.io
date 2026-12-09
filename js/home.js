@@ -87,7 +87,7 @@ const openP=(id,k)=>{
   const G=sizesOf(p),B=dk?brandsOf(dk.c,dk.t):[],bk=gkey(p);
   // a brand button opens the same size of that brand when it has it, else its own best size
   const brTo=g=>g.L.find(x=>x.size===p.size&&!isOut(x.id))||g.L.find(x=>x.id===gsel[g.k]&&!isOut(x.id))||g.d;
-  $("dlgB").innerHTML=`<div class="dh"><div class="pic" style="${tint(c)}">${ppic(p)}${p.loose?`<span class="ltag c${p.loose}">Loose</span>`:""}${nbTag(p)}</div>
+  $("dlgB").innerHTML=`<div class="dh"><div class="pic" style="${tint(c)}">${ppic(p)}${ltagH(p)}${nbTag(p)}</div>
     <div><span class="dcat">${p.type?esc(p.type):CATS[p.cat][0]}</span><h2 id="dlgT">${esc(p.name)}</h2>
     <span class="price">${wasHTML(p,1)}${rs(p.price)}<small> each</small></span>${walTag(p,1)}</div></div>
     ${B.length?`<div class="dopt" role="group" aria-label="Brand"><p class="opth">Brand <b>${esc(brLab(p))}</b></p><div class="ochips">${B.map(g=>`<button type="button" class="och${g.L.every(x=>isOut(x.id))?" oos":""}" data-dbr="${brTo(g).id}" aria-pressed="${g.k===bk}">${esc(brLab(g.d))}</button>`).join("")}</div></div>`:""}
