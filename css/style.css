@@ -123,11 +123,12 @@ h2{font-size:20px;margin:24px 0 10px;letter-spacing:-.01em}
 .lmini.c1{background:#ffc928;color:#2a2100}.lmini.c2{background:#d62828;color:#fff}.lmini.c3{background:#1f6fd6;color:#fff}
 .card .pic>.tag{top:auto;bottom:6px;left:6px}
 .locol{display:inline-flex;gap:6px;align-items:center;margin-right:14px}
-.lc{min-height:32px;padding:0 10px;border-radius:8px;font-size:12px;font-weight:800;border:2px solid transparent;opacity:.5}
-.lc[aria-pressed=true]{opacity:1;border-color:var(--ink)}
+.lc{min-height:32px;padding:0 10px;border-radius:8px;font-size:12px;font-weight:800;border:2px solid transparent}
+.lc[aria-pressed=true]{box-shadow:0 0 0 2px var(--bg),0 0 0 4px var(--ink)}
+.lc[aria-pressed=true]::before{content:"\2713\a0"}
 /* Loose | Packet: which tag */
-.lk{min-height:32px;padding:0 10px;border-radius:8px;font-size:12px;font-weight:800;border:2px solid var(--line);background:#fff;color:var(--mute)}
-.lk[aria-pressed=true]{border-color:var(--ink);background:var(--ink);color:#fff}
+.lk{min-height:32px;padding:0 10px;border-radius:8px;font-size:12px;font-weight:800;border:2px solid var(--line);background:var(--bg);color:var(--ink)}
+.lk[aria-pressed=true]{border-color:var(--green);background:var(--green);color:var(--onGreen)}
 .price{font-weight:800;font-size:17px;white-space:nowrap;margin-top:auto}
 .price s{color:var(--mute);font-weight:500;font-size:13px;margin-left:6px}
 .add{height:44px;border-radius:12px;background:var(--pill);color:var(--green);font-weight:700;width:100%;margin-top:6px}
