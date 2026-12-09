@@ -1108,7 +1108,7 @@ div.dal .order{justify-self:start}
 .bskf{display:flex;flex-wrap:wrap;align-items:end;gap:10px;margin:0 0 8px}
 .bskf .f{flex:1 1 220px;max-width:360px}
 .bslist{display:grid;gap:12px}
-.bscard{border:1px solid var(--line);border-radius:16px;padding:12px;display:grid;gap:10px;min-width:0}
+.bscard{border:1px solid var(--line);border-radius:16px;padding:12px;display:grid;gap:10px;min-width:0;container-type:inline-size}
 .bshead{display:grid;grid-template-columns:56px minmax(0,1fr) auto;gap:12px;align-items:center}
 .bshead .pic{margin:0;width:56px}
 .bsbn{min-width:0;display:grid;gap:4px}
@@ -1137,7 +1137,9 @@ div.dal .order{justify-self:start}
 .bspic:focus-within{outline:2px solid var(--green);outline-offset:2px}
 .bsra{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:0 4px}
 .bsrow .rm{min-height:40px;padding:0 6px}
-.bsrow.out b{color:var(--mute)}
+.bsrow.out b,.bsrow.out .bsz{color:var(--mute)}
+.bsz{height:40px;width:100%;max-width:200px;min-width:0;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);font:inherit;font-size:16px;font-weight:700;padding:0 10px}
+.bsz:focus{outline:none;border-color:var(--green)}
 .bsadd{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .bsadd>input{flex:1 1 100%;min-width:0;height:44px;border-radius:12px;border:1px solid var(--line);background:var(--bg);padding:0 12px;font:inherit;font-size:16px;color:var(--ink)}
 .bsadd>input:focus{outline:none;border-color:var(--green)}
@@ -1148,7 +1150,8 @@ div.dal .order{justify-self:start}
 .bsnew{margin:16px 0 4px}
 .bsnewg{display:grid;gap:12px}
 #vAdmB.busy .bslist,#vAdmB.busy .bsnew,#vAdmB.busy .bskf{opacity:.7;pointer-events:none}
-@media(min-width:600px){
+/* a size row on one line when its card is wide (the card, not the window: two cards side by side are narrow) */
+@container (min-width:520px){
   .bsrow{grid-template-columns:64px minmax(0,1fr) auto auto}
   .bsrow .stk{grid-row:1;grid-column:3;min-width:150px}
   .bsrow .bsra{grid-column:4}
@@ -1156,6 +1159,8 @@ div.dal .order{justify-self:start}
   .bsrow .bsprs{flex-wrap:nowrap}
   .bsrow .bsprs .prw{flex:1 1 0;max-width:150px}
   .bsrow .bsnf{grid-row:auto;grid-column:2/-1;min-width:0}
+}
+@media(min-width:600px){
   .bsadd .bsprs{flex:1 1 300px}
   .bsadd .ghost{align-self:end}
   .bsnewg{grid-template-columns:repeat(auto-fit,minmax(170px,1fr))}

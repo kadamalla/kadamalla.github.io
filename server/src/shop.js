@@ -457,6 +457,7 @@ async function saveProduct(env, b) {
     if (!p) return fail("This product is not in the list any more.", 404, { reload: true });
   }
   const bad = f => fail("Please check: " + f, 400, { field: f });
+  const nm0 = p.name, sz0 = p.size;
   if (isNew || "name" in b) { const v = clean(b.name, 60); if (!v || v.length < 2) return bad("name"); p.name = v; }
   if (isNew || "size" in b) { const v = clean(b.size, 30); if (!v) return bad("size"); p.size = v; }
   const cats = await getCats(db);
@@ -503,6 +504,10 @@ async function saveProduct(env, b) {
     p.changed = 0;
     const same = await db.prepare("SELECT id FROM products WHERE lower(name) = lower(?) AND lower(size) = lower(?)").bind(p.name, p.size).first();
     if (same) return fail("This product is already in the list.", 409, { field: "name" });
+  } else if (p.name.toLowerCase() !== nm0.toLowerCase() || p.size.toLowerCase() !== sz0.toLowerCase()) {
+    // a new name or size: not the same as another product
+    const same = await db.prepare("SELECT id FROM products WHERE lower(name) = lower(?) AND lower(size) = lower(?) AND id != ?").bind(p.name, p.size, p.id).first();
+    if (same) return fail(p.name + " · " + p.size + " is already in the list.", 409, { field: "size" });
   }
   let pic = null;
   if ("img" in b) {

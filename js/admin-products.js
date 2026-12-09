@@ -169,7 +169,7 @@ const drawAP=()=>{
     <button type="button" class="fav" data-fav="${p.id}" aria-pressed="${fv}" aria-label="Favorite: ${p.name}" title="${fv?"Remove from favorites":"Add to favorites"}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1 6.2L12 17.3 6.5 20.2l1-6.2L3 9.6l6.2-.9z"/></svg></button>
     <div class="prs"><label class="prw"><small>Buying price <i>(only you see it)</i></small><span class="prf">Rs<input type="number" inputmode="numeric" min="0" max="1000000" step="1" value="${pcost[p.id]||""}" placeholder="None" data-cs="${p.id}" aria-label="Buying price of ${p.name}: what you pay for one (Rs). Only you see it."></span></label><label class="prw"><small>Shop price</small><span class="prf">Rs<input type="number" inputmode="numeric" min="1" max="1000000" step="1" value="${p.old0||""}" placeholder="None" data-op="${p.id}" aria-label="Shop price of ${p.name} (Rs)"></span></label><label class="prw"><small>Our price</small><span class="prf">Rs<input type="number" inputmode="numeric" min="1" max="1000000" step="1" value="${p.price}" data-pr="${p.id}" aria-label="Our price of ${p.name} (Rs)"></span></label><label class="prw"><small>Crossed price</small><span class="prf">Rs<input type="number" inputmode="numeric" min="0" max="1000000" step="1" value="${p.shown||""}" placeholder="${p.old0||"None"}" data-sp="${p.id}" aria-label="Crossed price customers see for ${p.name} (Rs). Empty = the shop price."></span></label><label class="prw"><small>Stock left</small><span class="prf"><input type="number" inputmode="numeric" min="0" max="1000000" step="1" value="${stkOf(p.id)??""}" placeholder="Not counted" data-sq="${p.id}" aria-label="How many ${p.name} are left (empty = not counted)"></span></label><label class="stk"><input type="checkbox" role="switch" data-nf="${p.id}"${p.nooff?"":" checked"} aria-label="Show % OFF and the crossed price to customers: ${p.name}"><span>${nfLab(p)}</span></label>
       ${offSpan(p)}${pfSpan(p)}${wlSpan(p)}</div>
-    <div class="pmeta"><label class="prw"><small>Category</small><select data-pc="${p.id}" aria-label="Category of ${p.name}">${Object.entries(CATS).map(([k,[n]])=>`<option value="${k}"${k===p.cat?" selected":""}>${esc(n)}</option>`).join("")}</select></label><label class="prw"><small>Kind</small><select data-pt="${p.id}" aria-label="Kind of ${p.name}"><option value="">None</option>${CATS[p.cat][2].map(t=>`<option${t===p.type?" selected":""}>${esc(t)}</option>`).join("")}</select></label><label class="prw"><small>Brand</small><input data-pb="${p.id}" value="${esc(p.brand)}" maxlength="30" list="apBrandL" autocomplete="off" placeholder="None" aria-label="Brand of ${p.name}"></label></div>
+    <div class="pmeta"><label class="prw"><small>Size</small><input data-pz="${p.id}" value="${esc(p.size)}" maxlength="20" autocomplete="off" placeholder="e.g. 1 kg" aria-label="Size of ${p.name}"></label><label class="prw"><small>Category</small><select data-pc="${p.id}" aria-label="Category of ${p.name}">${Object.entries(CATS).map(([k,[n]])=>`<option value="${k}"${k===p.cat?" selected":""}>${esc(n)}</option>`).join("")}</select></label><label class="prw"><small>Kind</small><select data-pt="${p.id}" aria-label="Kind of ${p.name}"><option value="">None</option>${CATS[p.cat][2].map(t=>`<option${t===p.type?" selected":""}>${esc(t)}</option>`).join("")}</select></label><label class="prw"><small>Brand</small><input data-pb="${p.id}" value="${esc(p.brand)}" maxlength="30" list="apBrandL" autocomplete="off" placeholder="None" aria-label="Brand of ${p.name}"></label></div>
     <div class="apbtn"><button type="button" class="ghost" data-psz="${p.id}" aria-label="Add another size of ${p.name}">+ Add size</button><label class="ghost upl"><input type="file" accept="image/*" class="sr" data-up="${p.id}" aria-label="${has?"Change":"Upload"} photo for ${p.name}">${has?"Change photo":"Add photo"}</label>${has?`<button type="button" class="rm" data-uprm="${p.id}" aria-label="Remove photo from ${p.name}">Remove</button>`:""}</div>
   </div>`}).join("")||`<p class="hint">${apF==="fav"&&!q?"No favorites yet. Tap the ☆ star on a product to add it here.":"No products found."}</p>`;
   selBar();
@@ -446,22 +446,27 @@ $("apSelD").addEventListener("click",async()=>{const b=$("apSelD"),ids=[...psel]
   psel.clear();bDel=false;pDel=null;
   drawAP();drawGrid();drawHP();drawCart();toast(m);$("npOpen").focus();if(LIVE)liveLoad()});
 
-// ---------- category, kind and brand of a product (the selects on each product) ----------
+// ---------- size, category, kind and brand of a product (the fields on each product) ----------
 let ptbBusy=false;
+// a size typed again: not empty and not the same as another size of this product. Says why in a toast.
+const sizeOk=(p,v)=>{if(!v){toast("Please type a size, e.g. 1 kg.");return false}
+  if(P.some(x=>x.id!==p.id&&x.name.toLowerCase()===p.name.toLowerCase()&&x.size.toLowerCase()===v.toLowerCase())){toast(p.name+" · "+v+" is already in the list.");return false}
+  return true};
 const saveMeta=async el=>{
-  const a=["pc","pt","pb"].find(x=>x in el.dataset),id=+el.dataset[a],p=byId(id);if(!p||ptbBusy)return;
+  const a=["pc","pt","pb","pz"].find(x=>x in el.dataset),id=+el.dataset[a],p=byId(id);if(!p||ptbBusy)return;
   const b={id};
   if(a==="pc"){if(el.value===p.cat||!CATS[el.value])return;b.cat=el.value;b.type=CATS[el.value][2].includes(p.type)?p.type:""}
   else if(a==="pt"){if(el.value===p.type)return;b.type=el.value}
+  else if(a==="pz"){const v=npClean(el.value);if(v===p.size||!sizeOk(p,v)){el.value=p.size;return}b.size=v}
   else{const v=npClean(el.value);if(v===p.brand){el.value=p.brand;return}b.brand=v}
   if(LIVE){ptbBusy=true;el.disabled=true;const j=await apSave(b);ptbBusy=false;if(!j.ok){drawAP();return}}
-  else{Object.assign(p,b);ptb[id]=[p.cat,p.type,p.brand];svj("ptb",ptb);svj("pnew",pnew)}
+  else{Object.assign(p,b);ptb[id]=[p.cat,p.type,p.brand,p.size];svj("ptb",ptb);svj("pnew",pnew)}
   drawAP();drawChips();drawGrid();drawCats();
-  toast(a==="pc"?p.name+" moved to "+CATS[p.cat][0]+" ✓":a==="pt"?p.name+": kind "+(p.type||"none")+" ✓":p.name+": brand "+(p.brand||"none")+" ✓");
+  toast(a==="pz"?p.name+": size "+p.size+" ✓":a==="pc"?p.name+" moved to "+CATS[p.cat][0]+" ✓":a==="pt"?p.name+": kind "+(p.type||"none")+" ✓":p.name+": brand "+(p.brand||"none")+" ✓");
   $("apList").querySelector(`[data-${a}="${id}"]`)?.focus();
 };
-$("apList").addEventListener("change",e=>{const el=e.target.closest("[data-pc],[data-pt],[data-pb]");if(el)saveMeta(el)});
-$("apList").addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.matches("[data-pb]")){e.preventDefault();e.target.blur()}});
+$("apList").addEventListener("change",e=>{const el=e.target.closest("[data-pc],[data-pt],[data-pb],[data-pz]");if(el)saveMeta(el)});
+$("apList").addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.matches("[data-pb],[data-pz]")){e.preventDefault();e.target.blur()}});
 
 // ---------- categories and kinds (the admin changes the list) ----------
 // ceD: [{k, n, c, t:[{n, was}], i}]; was = the kind's saved name, so its products follow a new name; i = the tile photo ("" = none)
@@ -528,7 +533,7 @@ $("ceSave").addEventListener("click",async()=>{
     // demo: a key for a new category, and the products follow renamed kinds
     const used=new Set(Object.keys(CATS));
     cats.forEach(c=>{if(c.k)return;const b=c.n.toLowerCase().replace(/[^a-z0-9]+/g,"").slice(0,16)||"cat";let k=b;for(let j=2;used.has(k);j++)k=b+j;used.add(k);c.k=k});
-    ren.forEach(([k,a,b])=>P.forEach(p=>{if(p.cat===k&&p.type===a){p.type=b;ptb[p.id]=[p.cat,p.type,p.brand]}}));
+    ren.forEach(([k,a,b])=>P.forEach(p=>{if(p.cat===k&&p.type===a){p.type=b;ptb[p.id]=[p.cat,p.type,p.brand,p.size]}}));
     setCats(cats);svj("cats",catList());svj("ptb",ptb);svj("pnew",pnew);
   }
   ceD=null;$("ceBox").hidden=true;$("ceOpen").hidden=false;catsDrawn();ceMsg("");toast("Categories saved ✓");$("ceOpen").focus();

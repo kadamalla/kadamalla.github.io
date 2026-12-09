@@ -64,7 +64,7 @@ const wasHTML=(p,long)=>p.old?`<span class="was"><span class="sr">Shop price </s
 setCats(ldj("cats",null));
 let ptb=ldj("ptb",{});
 pnew.forEach(p=>{if(OLD_CATS[p.cat])p.cat=OLD_CATS[p.cat];if(!P.some(x=>x.id===p.id))P.push(p)}); // products added by the admin
-P.forEach(p=>{const t=ptb[p.id];if(t){p.cat=t[0];p.type=t[1];p.brand=t[2]}p.type=p.type||"";p.brand=p.brand||"";if(!CATS[p.cat])p.cat=Object.keys(CATS)[0]});
+P.forEach(p=>{const t=ptb[p.id];if(t){p.cat=t[0];p.type=t[1];p.brand=t[2];if(t[3])p.size=t[3]}p.type=p.type||"";p.brand=p.brand||"";if(!CATS[p.cat])p.cat=Object.keys(CATS)[0]});
 // demo: pshw = {id: [crossed price, 1 = % OFF hidden]}
 P.forEach(p=>{p.old0=p.id in pold?+pold[p.id]||0:p.old;const c=pchg[p.id];if(c&&c[0]>0)p.price=c[0];const s=pshw[p.id];p.shown=s?+s[0]||0:0;p.nooff=!!(s&&s[1]);p.old=wasOf(p)});
 

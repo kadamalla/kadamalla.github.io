@@ -59,7 +59,7 @@ const drawBS=()=>{
   const row=(g,p)=>{const off=pout.includes(p.id),nm=esc((g.brand||g.name)+" "+p.size),im=pimg[p.id],[wt,wc]=bsInfo(p),
       fld=(l,a,v,ph)=>`<label class="prw"><small>${l}</small><span class="prf">Rs<input type="number" inputmode="numeric" min="${a==="bp"?1:0}" max="1000000" step="1" value="${v}" placeholder="${ph}" data-${a}="${p.id}" aria-label="${l} of ${nm} (Rs)"></span></label>`;return`<div class="bsrow${isOut(p.id)?" out":""}">
       <label class="bspic${im?" has":""}" style="${tint(CATS[bsC][1])}"><input type="file" accept="image/*" class="sr" data-szph="${p.id}" aria-label="${im?"Change":"Add"} the photo of ${nm}">${im?`<img src="${im}" alt="">`:`<span aria-hidden="true">+ Photo</span>`}</label>
-      <b>${esc(p.size)}</b>
+      <input class="bsz" data-bz="${p.id}" value="${esc(p.size)}" maxlength="20" autocomplete="off" placeholder="Size" aria-label="Size of ${esc(g.brand||g.name)}" title="Type a new size to change it">
       <label class="stk"><input type="checkbox" role="switch" data-bo="${p.id}"${off?"":" checked"} aria-label="In stock: ${nm}"><span>${stkLab(p.id)}</span></label>
       <span class="bsra">${im?`<button type="button" class="rm" data-szphrm="${p.id}" aria-label="Remove the photo of ${nm}">Remove photo</button>`:""}${bsCanDel(p)?`<button type="button" class="rm del" data-bsd="${p.id}" aria-label="Delete ${nm}">${bsDel===p.id?"Tap again to delete":"Delete"}</button>`:""}</span>
       <div class="bsprs">${fld("Buying price","bcs",pcost[p.id]||"","None")}${fld("Shop price","bop",p.old0||"","None")}${fld("Our price","bp",p.price,"")}${fld("Crossed price","bsp",p.shown||"",p.old0||"None")}</div>
@@ -96,7 +96,7 @@ const bsNew=async(o,x)=>{
 const bsSet=async(p,b)=>{
   if(LIVE){const j=await apSave({id:p.id,...b});return j.ok}
   if(b.name&&p.id<1000)delete b.name;                          // demo: built-in names stay
-  Object.assign(p,b);ptb[p.id]=[p.cat,p.type,p.brand];svj("ptb",ptb);svj("pnew",pnew);return true};
+  Object.assign(p,b);ptb[p.id]=[p.cat,p.type,p.brand,p.size];svj("ptb",ptb);svj("pnew",pnew);return true};
 const bsGone=async id=>{
   if(LIVE){const j=await sapi("/admin/product/delete",{id});if(!j.ok){if(!admFail(j))toast(j.err);return false}liveGone(id);return true}
   demoGone(id);return true};
@@ -143,10 +143,11 @@ $("bsList").addEventListener("change",e=>{
   const nf=e.target.closest("[data-bnf]");if(nf){const id=+nf.dataset.bnf;nf.disabled=LIVE;saveShow(id,{nooff:!nf.checked},null,()=>bsSync(id));return}
   const sk=e.target.closest("[data-bo]");if(sk){bsStock(sk);return}
   const bn=e.target.closest("[data-bn]");if(bn){bsRename(bn);return}
+  const bz=e.target.closest("[data-bz]");if(bz){bsSize(bz);return}
   const mv=e.target.closest("[data-bmv]");if(mv&&mv.value)bsMove(mv)});
 $("bsList").addEventListener("keydown",e=>{
-  const inp=e.target.closest("[data-bcs],[data-bop],[data-bp],[data-bsp],[data-bn]");if(!inp||e.key!=="Enter")return;e.preventDefault();
-  if(inp.dataset.bn!==undefined){inp.blur();return}            // the change event saves
+  const inp=e.target.closest("[data-bcs],[data-bop],[data-bp],[data-bsp],[data-bn],[data-bz]");if(!inp||e.key!=="Enter")return;e.preventDefault();
+  if(inp.dataset.bn!==undefined||inp.dataset.bz!==undefined){inp.blur();return}            // the change event saves
   const all=[...$("bsList").querySelectorAll("[data-bcs],[data-bop],[data-bp],[data-bsp]")],nx=all[all.indexOf(inp)+1];
   if(nx){nx.focus();nx.select()}else inp.blur()});
 $("bsList").addEventListener("focusin",e=>{const inp=e.target.closest("[data-bcs],[data-bop],[data-bp],[data-bsp]");if(inp)setTimeout(()=>inp.select(),0)});
@@ -194,6 +195,13 @@ const bsStock=sk=>bsRun(async()=>{
   drawBS();bsShop();bsFocus(`[data-bo="${id}"]`);
   toast(!inS?nm+" is now out of stock":isOut(id)?nm+": none left. Add stock in Products & prices.":nm+" is in stock again ✓")});
 
+// a size typed again (the box on each size)
+const bsSize=inp=>bsRun(async()=>{
+  const p=byId(+inp.dataset.bz);if(!p)return;const v=npClean(inp.value);
+  if(v===p.size||!sizeOk(p,v)){inp.value=p.size;return}
+  if(!(await bsSet(p,{size:v}))){inp.value=p.size;return}
+  bsDel=null;drawBS();bsShop();toast((p.brand||p.name)+": size "+p.size+" ✓");
+  $("bsList").querySelector(`[data-bz="${p.id}"]`)?.focus()});
 const bsRename=inp=>bsRun(async()=>{
   const g=bsGs[+inp.dataset.bn];if(!g)return;const v=npClean(inp.value);
   if(v===g.brand){inp.value=g.brand;return}
