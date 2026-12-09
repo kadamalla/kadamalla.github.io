@@ -1169,7 +1169,9 @@ div.dal .order{justify-self:start}
 .bsnlo{display:flex;flex-wrap:wrap;align-items:center;gap:4px 18px;margin-top:10px}
 .bsnlo>span{display:inline-flex;flex-wrap:wrap;align-items:center;gap:6px 10px}
 .bsnlo .stk:has(#bsNo:not(:checked)),.bsnlo .stk:has(#bsLo:not(:checked)),.bslo .stk:has(input:not(:checked)){color:var(--mute)}
-.bslo{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px}
+.bslo{display:flex;flex-wrap:wrap;align-items:center;gap:6px 18px}
+.bslo>span{display:inline-flex;flex-wrap:wrap;align-items:center;gap:6px 10px}
+.bsbn .f input:disabled{opacity:.55}
 #bsBr:disabled{opacity:.55}
 .bsnewg{display:grid;gap:12px}
 #vAdmB.busy .bslist,#vAdmB.busy .bsnew,#vAdmB.busy .bskf{opacity:.7;pointer-events:none}

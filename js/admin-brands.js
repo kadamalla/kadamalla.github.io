@@ -4,7 +4,7 @@
    One product in the shop = one size of one brand. Customers see the same steps:
    category → kind → brand → size. Each size can have its own photo, or a brand can have one photo for all its sizes.
    Cost, shop price and our price can be typed on each size (only the admin sees the cost). Stock count stays in "Products & prices". */
-let bsC="",bsK=null,bsDel=null,bsBusy=false,bsGs=[],bsKOpen=false;
+let bsC="",bsK=null,bsDel=null,bsBusy=false,bsGs=[],bsKOpen=false,bsBrOpen=null;   // bsBrOpen: the no-brand card whose No brand switch was just turned off, to type a brand
 const BS_SH={hal:"sack",biscuits:"box",drinks:"bottle",choc:"box",sauce:"bottle",home:"box"};
 const bsKinds=c=>CATS[c]?CATS[c][2]:[];
 const bsKindOf=p=>bsKinds(p.cat).includes(p.type)?p.type:"";
@@ -72,12 +72,12 @@ const drawBS=()=>{
       <div class="bsprs">${fld("Buying price","bcs",pcost[p.id]||"","None")}${fld("Shop price","bop",p.old0||"","None")}${fld("Our price","bp",p.price,"")}${fld("Crossed price","bsp",p.shown||"",p.old0||"None")}</div>
       <span class="apoff bsinfo${wc}" data-bwl="${p.id}">${wt}</span><label class="stk bsnf"><input type="checkbox" role="switch" data-bnf="${p.id}"${p.nooff?"":" checked"} aria-label="Show % OFF and the crossed price to customers: ${nm}"><span>${nfLab(p)}</span></label></div>`};
   const nf=(n,l,ph,m)=>`<label class="prw"><small>${l}</small><span class="prf">Rs<input name="${n}" type="number" inputmode="numeric" min="${m}" max="1000000" step="1" placeholder="${ph}" aria-label="${l} of the new size (Rs)"></span></label>`;
-  $("bsList").innerHTML=bsGs.map((g,i)=>{const auto=bsAutoN(g),all=g.sizes.every(bsCanDel),dk="b:"+g.key;return`<div class="bscard">
+  $("bsList").innerHTML=bsGs.map((g,i)=>{const auto=bsAutoN(g),all=g.sizes.every(bsCanDel),dk="b:"+g.key,noB=!!bsK&&!g.brand&&bsBrOpen!==g.key;return`<div class="bscard">
     <div class="bshead"><div class="pic" style="${tint(CATS[bsC][1])}">${ppic(g.sizes[0])}</div>
-      <div class="bsbn"><label class="f">${bsK?"Brand":"Brand (optional)"}<input data-bn="${i}" value="${esc(g.brand)}" maxlength="30" autocomplete="off" list="bsBrL" placeholder="${bsK?"No brand":"None"}"></label>
+      <div class="bsbn"><label class="f">${bsK?"Brand":"Brand (optional)"}<input data-bn="${i}" value="${esc(g.brand)}" maxlength="30" autocomplete="off" list="bsBrL" placeholder="${noB?"No brand":bsK?"e.g. Araliya":"None"}"${noB?" disabled":""}></label>
       ${auto?"":`<small>Name: ${esc(g.name)}</small>`}</div>
       <span class="bsn">${bsS(g.sizes.length,"size")}</span></div>
-    ${(()=>{const lo=(g.sizes.find(p=>p.loose)||{}).loose||0,nm=esc(g.brand||g.name);return`<div class="bslo"><label class="stk"><input type="checkbox" role="switch" data-blo="${i}"${lo?" checked":""} aria-label="Loose tag on the photo of all sizes of ${nm}"><span>Loose tag</span></label>${lo?bsLcol(lo,`data-blc="${i}"`):""}</div>`})()}
+    ${(()=>{const lo=(g.sizes.find(p=>p.loose)||{}).loose||0,nm=esc(g.brand||g.name);return`<div class="bslo">${bsK?`<label class="stk"><input type="checkbox" role="switch" data-bnb="${i}"${noB?" checked":""} aria-label="No brand: ${nm}"><span>No brand</span></label>`:""}<span><label class="stk"><input type="checkbox" role="switch" data-blo="${i}"${lo?" checked":""} aria-label="Loose tag on the photo of all sizes of ${nm}"><span>Loose tag</span></label>${lo?bsLcol(lo,`data-blc="${i}"`):""}</span></div>`})()}
     ${(()=>{const has=g.sizes.some(p=>pimg[p.id]),nm=esc(g.brand||g.name);return`<div class="bsph"><label class="ghost upl"><input type="file" accept="image/*" class="sr" data-bph="${i}" aria-label="One photo for all sizes of ${nm}">One photo for all sizes</label>${has?`<button type="button" class="rm" data-bphrm="${i}">${bsDel==="ph:"+g.key?"Tap again to remove all photos":"Remove all photos"}</button>`:""}<small>${has?"Customers see the photo of the size they pick. A size with no photo shows another size's photo.":"No photos yet. Customers see a drawing. Add one photo for all sizes here, or tap + Photo next to a size."}</small></div>`})()}
     <div class="bssz">${g.sizes.map(p=>row(g,p)).join("")}</div>
     <form class="bsadd" data-bsa="${i}" novalidate><input name="size" maxlength="20" autocomplete="off" placeholder="New size, e.g. 10 kg" aria-label="New size of ${esc(g.brand||g.name)}"><div class="bsprs">${nf("cost","Buying price","None",0)}${nf("old","Shop price","None",0)}${nf("price","Our price",LIVE&&shr.on?"Auto":"Price",1)}</div><button class="ghost" type="submit">+ Add size</button></form>
@@ -154,6 +154,10 @@ $("bsList").addEventListener("change",e=>{
   const bn=e.target.closest("[data-bn]");if(bn){bsRename(bn);return}
   const bz=e.target.closest("[data-bz]");if(bz){bsSize(bz);return}
   const lo=e.target.closest("[data-blo]");if(lo){bsLoSet(+lo.dataset.blo,lo.checked?1:0,k=>`[data-blo="${k}"]`);return}
+  const nb=e.target.closest("[data-bnb]");if(nb){const i=+nb.dataset.bnb,g=bsGs[i];if(!g)return;
+    if(nb.checked){bsBrOpen=null;if(g.brand)bsBrSet(i,"",null);else{drawBS();bsFocus(`[data-bnb="${i}"]`)}}
+    else{bsBrOpen=g.key;drawBS();bsFocus(`[data-bn="${i}"]`)}                     // the brand box opens; typing a brand saves it
+    return}
   const mv=e.target.closest("[data-bmv]");if(mv&&mv.value)bsMove(mv)});
 $("bsList").addEventListener("keydown",e=>{
   const inp=e.target.closest("[data-bcs],[data-bop],[data-bp],[data-bsp],[data-bn],[data-bz]");if(!inp||e.key!=="Enter")return;e.preventDefault();
@@ -212,15 +216,17 @@ const bsSize=inp=>bsRun(async()=>{
   if(!(await bsSet(p,{size:v}))){inp.value=p.size;return}
   bsDel=null;drawBS();bsShop();toast((p.brand||p.name)+": size "+p.size+" ✓");
   $("bsList").querySelector(`[data-bz="${p.id}"]`)?.focus()});
-const bsRename=inp=>bsRun(async()=>{
-  const g=bsGs[+inp.dataset.bn];if(!g)return;const v=npClean(inp.value);
-  if(v===g.brand){inp.value=g.brand;return}
+const bsRename=inp=>bsBrSet(+inp.dataset.bn,npClean(inp.value),inp);
+// a card's brand. inp: the brand box (null when the No brand switch turned it off)
+const bsBrSet=(gi,v,inp)=>bsRun(async()=>{
+  const g=bsGs[gi];if(!g)return;const back=()=>{if(inp)inp.value=g.brand;else{drawBS();bsFocus(`[data-bnb="${gi}"]`)}};
+  if(v===g.brand){back();return}
   // the name follows the brand when it was made from it ("Araliya Keeri samba"; no brand: "Keeri samba")
   const auto=bsAutoN(g),nn=auto?(v?v+" "+bsK:bsK):g.name;
-  if(auto&&g.sizes.some(p=>P.some(x=>!g.sizes.includes(x)&&x.name.toLowerCase()===nn.toLowerCase()&&x.size.toLowerCase()===p.size.toLowerCase()))){inp.value=g.brand;toast(nn+" is already in the list with the same size.");return}
+  if(auto&&g.sizes.some(p=>P.some(x=>!g.sizes.includes(x)&&x.name.toLowerCase()===nn.toLowerCase()&&x.size.toLowerCase()===p.size.toLowerCase()))){back();toast(nn+" is already in the list with the same size.");return}
   let n=0;for(const p of g.sizes){if(!(await bsSet(p,auto?{brand:v,name:nn}:{brand:v})))break;n++}
-  bsDel=null;drawBS();bsShop();
-  const i=bsGs.findIndex(x=>x.key===(v||nn).toLowerCase());if(i>=0)bsFocus(`[data-bn="${i}"]`);
+  bsDel=null;bsBrOpen=null;drawBS();bsShop();
+  const i=bsGs.findIndex(x=>x.key===(v||nn).toLowerCase());if(i>=0)bsFocus(inp?`[data-bn="${i}"]`:`[data-bnb="${i}"]`);
   if(n===g.sizes.length)toast(v?(g.brand||"No brand")+" → "+v+" ✓":nn+": no brand ✓")});
 
 const bsMove=sel=>bsRun(async()=>{
