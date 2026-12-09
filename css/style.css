@@ -111,7 +111,10 @@ h2{font-size:20px;margin:24px 0 10px;letter-spacing:-.01em}
 .ltag.c2,.lc.c2{background-color:#d62828;color:#fff}
 .ltag.c3,.lc.c3{background-color:#1f6fd6;color:#fff}
 .dh .ltag{top:6px;right:6px;font-size:10px;padding:4px 21px 4px 15px}
-.card .tag~.ltag{top:50px}
+/* a loose card: both tags sit on the photo, the Loose tag at the top, the other tag at the bottom */
+.card .pic:has(.ltag){position:relative}
+.card .pic>.ltag{top:6px;right:6px}
+.card .pic>.tag{top:auto;bottom:6px;left:6px}
 .locol{display:inline-flex;gap:6px;align-items:center;margin-right:14px}
 .lc{min-height:32px;padding:0 10px;border-radius:8px;font-size:12px;font-weight:800;border:2px solid transparent;opacity:.5}
 .lc[aria-pressed=true]{opacity:1;border-color:var(--ink)}
@@ -394,7 +397,7 @@ body.is-admin .toast{bottom:24px}
 
 /* stock */
 .add:disabled,.add:disabled:hover{background:var(--soft);color:var(--mute);cursor:not-allowed}
-.card.oos .pic{opacity:.45}
+.card.oos .pic:not(:has(.ltag)),.card.oos .pic:has(.ltag)>:not(.tag,.ltag){opacity:.45}
 .tag.oos{background:var(--ink);color:var(--bg)}
 .oosT{display:block;color:var(--red);font-weight:700;font-size:13px}
 .few{display:block;color:#b45309;font-weight:700;font-size:12px}
