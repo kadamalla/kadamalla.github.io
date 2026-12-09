@@ -40,7 +40,7 @@ const Lang=(()=>{
     "Placed":"ඇණවුම ලැබුණා","Packing":"බඩු අසුරමින්","On the way":"ගෙන එමින්","Delivered":"භාර දුන්නා","Cancelled":"අවලංගුයි",
 
     // ----- product cards, product popup, ready pack popup -----
-    "Add":"දමන්න","Added":"දැම්මා","New":"අලුත්","Loose":"ලූස්","Best seller":"වැඩියෙන්ම විකිණෙන","Out of stock":"තොග නැත",
+    "Add":"දමන්න","Added":"දැම්මා","New":"අලුත්","Loose":"ලූස්","No brand":"බ්‍රෑන්ඩ් නැති","Best seller":"වැඩියෙන්ම විකිණෙන","Out of stock":"තොග නැත",
     "{0}% OFF":"{0}% අඩුවෙන්","{0} in pack":"මල්ලේ {0}","Choose size":"ප්‍රමාණය තෝරන්න","Choose brand":"වෙළඳ නාමය තෝරන්න",
     "{0} brand · from {1}":"වෙළඳ නාම {0} · {1} සිට","{0} brands · from {1}":"වෙළඳ නාම {0} · {1} සිට","from {0}":"{0} සිට",
     "One more":"තව එකක්","One less":"එකක් අඩුවෙන්","Add one":"එකක් දමන්න","Remove one":"එකක් අඩු කරන්න",

@@ -80,6 +80,7 @@ const updDq=(sv=true)=>{
 // kind popup (Rice > Keeri samba): one card. Brand buttons on top, size buttons under them, then how many.
 // Starts on the first brand that is in stock. k: opened from a kind ({c,t})
 let dk=null;
+const brLab=p=>p.brand||(p.type&&p.name.toLowerCase()===p.type.toLowerCase()?"No brand":p.name);   // no brand: named after its kind
 const openK=(c,t)=>{const B=brandsOf(c,t);if(B.length)openP((B.find(g=>!isOut(g.d.id))||B[0]).d.id,{c,t})};
 const openP=(id,k)=>{
   const p=byId(id);if(!p)return;const c=CATS[p.cat][1],have=cart[p.id]||0;dq={id:p.id,q:1};dk=k||null;
@@ -89,7 +90,7 @@ const openP=(id,k)=>{
   $("dlgB").innerHTML=`<div class="dh"><div class="pic" style="${tint(c)}">${ppic(p)}${p.loose?`<span class="ltag c${p.loose}">Loose</span>`:""}</div>
     <div><span class="dcat">${p.type?esc(p.type):CATS[p.cat][0]}</span><h2 id="dlgT">${esc(p.name)}</h2>
     <span class="price">${wasHTML(p,1)}${rs(p.price)}<small> each</small></span>${walTag(p,1)}</div></div>
-    ${B.length?`<div class="dopt" role="group" aria-label="Brand"><p class="opth">Brand <b>${esc(p.brand||p.name)}</b></p><div class="ochips">${B.map(g=>`<button type="button" class="och${g.L.every(x=>isOut(x.id))?" oos":""}" data-dbr="${brTo(g).id}" aria-pressed="${g.k===bk}">${esc(g.d.brand||g.d.name)}</button>`).join("")}</div></div>`:""}
+    ${B.length?`<div class="dopt" role="group" aria-label="Brand"><p class="opth">Brand <b>${esc(brLab(p))}</b></p><div class="ochips">${B.map(g=>`<button type="button" class="och${g.L.every(x=>isOut(x.id))?" oos":""}" data-dbr="${brTo(g).id}" aria-pressed="${g.k===bk}">${esc(brLab(g.d))}</button>`).join("")}</div></div>`:""}
     ${p.size||G.length>1?`<div class="dopt" role="group" aria-label="Size"><p class="opth">Size <b class="dsz">${esc(p.size)}</b></p><div class="ochips">${G.map(x=>`<button type="button" class="och${isOut(x.id)?" oos":""}" data-dsz="${x.id}" aria-pressed="${x.id===p.id}">${esc(x.size)}${G.length>1?`<small>${rs(x.price)}</small>`:""}</button>`).join("")}</div></div>`:""}
     <p class="ddesc">${DESC[p.id]||esc(p.desc||"")}</p>
     ${have?`<p class="dhave">You already have <b>${have}</b> in your pack.</p>`:""}

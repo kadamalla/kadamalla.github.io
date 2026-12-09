@@ -1163,6 +1163,11 @@ div.dal .order{justify-self:start}
 .bsfoot{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:end;justify-content:space-between;border-top:1px solid var(--line);padding-top:8px}
 .bsfoot select{height:40px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:inherit;font-size:15px;padding:0 10px;max-width:100%}
 .bsnew{margin:16px 0 4px}
+.bsnlo{display:flex;flex-wrap:wrap;align-items:center;gap:4px 18px;margin-top:10px}
+.bsnlo>span{display:inline-flex;flex-wrap:wrap;align-items:center;gap:6px 10px}
+.bsnlo .stk:has(#bsNo:not(:checked)),.bsnlo .stk:has(#bsLo:not(:checked)),.bslo .stk:has(input:not(:checked)){color:var(--mute)}
+.bslo{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px}
+#bsBr:disabled{opacity:.55}
 .bsnewg{display:grid;gap:12px}
 #vAdmB.busy .bslist,#vAdmB.busy .bsnew,#vAdmB.busy .bskf{opacity:.7;pointer-events:none}
 /* a size row on one line when its card is wide (the card, not the window: two cards side by side are narrow) */
