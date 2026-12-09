@@ -67,8 +67,8 @@ pnew.forEach(p=>{if(OLD_CATS[p.cat])p.cat=OLD_CATS[p.cat];if(!P.some(x=>x.id===p
 P.forEach(p=>{const t=ptb[p.id];if(t){p.cat=t[0];p.type=t[1];p.brand=t[2];if(t[3])p.size=t[3]}p.type=p.type||"";p.brand=p.brand||"";if(!CATS[p.cat])p.cat=Object.keys(CATS)[0]});
 // demo: pshw = {id: [crossed price, 1 = % OFF hidden]}
 P.forEach(p=>{p.old0=p.id in pold?+pold[p.id]||0:p.old;const c=pchg[p.id];if(c&&c[0]>0)p.price=c[0];const s=pshw[p.id];p.shown=s?+s[0]||0:0;p.nooff=!!(s&&s[1]);p.old=wasOf(p)});
-// demo: ploo = ids of products sold loose (a "Loose" tag on the card)
-let ploo=ldj("ploo",[]);P.forEach(p=>{p.loose=ploo.includes(p.id)});
+// demo: ploo = {id: colour of the "Loose" tag on the photo} (1 = yellow, 2 = red, 3 = blue)
+let ploo=ldj("ploo",{});if(Array.isArray(ploo))ploo={};P.forEach(p=>{p.loose=+ploo[p.id]||0});
 
 const MAXQ=99; // max quantity per item
 // the minimum order (the admin sets it on the "Home page" admin tab; 0 = no minimum)

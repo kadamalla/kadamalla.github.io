@@ -103,9 +103,17 @@ h2{font-size:20px;margin:24px 0 10px;letter-spacing:-.01em}
 .card h3{margin:0;font-size:15px;line-height:1.3;font-weight:600}
 .size{color:var(--mute);font-size:13px}
 /* on the product cards the size is red and bold, so it is easy to see */
-.szl{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
 .card .size{color:var(--red);font-size:15px;font-weight:800}
-.loose{display:inline-block;border:1.5px solid currentColor;color:var(--ink);font-size:11px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;padding:2px 7px;border-radius:6px;line-height:1.3}
+/* the Loose tag on the product photo, top right (the other tags are top left). c1 yellow, c2 red, c3 blue */
+.ltag{position:absolute;top:16px;right:16px;font-size:11px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;padding:4px 8px;border-radius:8px;line-height:1.2;box-shadow:0 1px 3px rgb(0 0 0/.25)}
+.ltag.c1,.lc.c1{background:#ffc928;color:#2a2100}
+.ltag.c2,.lc.c2{background:#d62828;color:#fff}
+.ltag.c3,.lc.c3{background:#1f6fd6;color:#fff}
+.dh .ltag{top:6px;right:6px}
+.card .tag~.ltag{top:48px}
+.locol{display:inline-flex;gap:6px;align-items:center;margin-right:14px}
+.lc{min-height:32px;padding:0 10px;border-radius:8px;font-size:12px;font-weight:800;border:2px solid transparent;opacity:.5}
+.lc[aria-pressed=true]{opacity:1;border-color:var(--ink)}
 .price{font-weight:800;font-size:17px;white-space:nowrap;margin-top:auto}
 .price s{color:var(--mute);font-weight:500;font-size:13px;margin-left:6px}
 .add{height:44px;border-radius:12px;background:var(--pill);color:var(--green);font-weight:700;width:100%;margin-top:6px}
@@ -267,7 +275,7 @@ body:has(dialog[open]){overflow:hidden}
 #dlgB{padding:18px 16px calc(16px + env(safe-area-inset-bottom,0px));display:grid;gap:12px}
 .dx{position:absolute;top:10px;right:10px;width:40px;height:40px;border-radius:50%;background:var(--soft);display:grid;place-items:center;z-index:1}
 .dh{display:grid;grid-template-columns:104px minmax(0,1fr);gap:14px;align-items:center;padding-right:40px}
-.dh .pic{margin:0}
+.dh .pic{margin:0;position:relative}
 .dtop{padding-right:44px}
 .dcat{display:block;font-size:12px;font-weight:700;color:var(--green);text-transform:uppercase;letter-spacing:.04em}
 #dlgB h2{margin:0;font-size:20px;line-height:1.25}
@@ -1061,7 +1069,6 @@ div.dal .order{justify-self:start}
 .opth{margin:0;font-size:15px;color:var(--mute)}
 .opth b{color:var(--ink);font-weight:700;margin-left:6px}
 .opth .dsz{color:var(--red);font-weight:800}
-.opth .loose{margin-left:6px;vertical-align:2px}
 .ochips{display:flex;flex-wrap:wrap;gap:8px}
 .och{min-height:46px;min-width:56px;padding:6px 16px;border-radius:999px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);font-weight:700;font-size:15px;line-height:1.2;display:inline-flex;flex-direction:column;align-items:center;justify-content:center}
 .och small{font-size:12px;font-weight:600;color:var(--mute)}

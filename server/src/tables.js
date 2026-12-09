@@ -50,7 +50,7 @@ const SQL = [
 //   products.auto:  1 = the price follows the shop price and cost (customer share), 0 = a price typed by hand (special offer, no wallet)
 //   products.shown: the crossed price customers see (0 = the shop price). Only for show: the auto price and wallet use the shop price.
 //   products.nooff: 1 = show no crossed price and no % OFF for this product
-//   products.loose: 1 = sold loose (weighed out, no packet): customers see a "Loose" tag
+//   products.loose: the "Loose" tag on the photo (sold loose, no packet): 0 = none, 1 = yellow, 2 = red, 3 = blue
 //   users.lang:     the site language the customer chose ("en", "si", "" = not chosen yet)
 const NEW_COLS = [
   ["products", "stock", "ALTER TABLE products ADD COLUMN stock INTEGER CHECK (stock IS NULL OR stock >= 0)"],

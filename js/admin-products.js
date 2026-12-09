@@ -118,11 +118,13 @@ const saveSP=(inp,id,sync)=>{const p=byId(id),raw=inp.value.trim(),v=raw===""?0:
   if(v===(+p.shown||0)){inp.value=p.shown||"";return}
   if(!Number.isInteger(v)||v<0||v>1e6){inp.value=p.shown||"";toast("Please type a whole number up to 1,000,000, or leave it empty.");return}
   saveShow(id,{shown:v},inp.closest(".prf"),sync)};
-// the Loose switch: customers see a "Loose" tag on this product (sold loose, no packet)
-const saveLoose=el=>{const id=+el.dataset.lo,p=byId(id),on=el.checked;if(!p)return;
-  const done=q=>{el.disabled=false;if(!q){el.checked=!!p.loose;return}drawGrid();drawHP();drawCart();toast(q.name+" "+q.size+(q.loose?": Loose tag shown to customers ✓":": no Loose tag"))};
-  if(LIVE){el.disabled=true;apSave({id,loose:on}).then(j=>done(j.ok&&j.p));return}
-  p.loose=on;ploo=ploo.filter(x=>x!==id);if(on)ploo.push(id);svj("ploo",ploo);done(p)};
+// the Loose tag on the product photo (sold loose, no packet): v = 0 none, 1 yellow, 2 red, 3 blue. el = the switch or colour button tapped.
+const LCOL=["","Yellow","Red","Blue"];
+const setLoose=(id,v,el)=>{const p=byId(id);if(!p)return;const fs=el.matches("[data-lo]")?`[data-lo="${id}"]`:`[data-lc="${id}"][data-c="${v}"]`;
+  const done=q=>{drawAP();($("apList").querySelector(fs)||$("apQ")).focus();if(!q)return;drawGrid();drawHP();drawCart();toast(q.name+" "+q.size+(q.loose?": "+LCOL[q.loose]+" Loose tag on the photo ✓":": no Loose tag"))};
+  if(LIVE){el.disabled=true;apSave({id,loose:v}).then(j=>done(j.ok&&j.p));return}
+  p.loose=v;if(v)ploo[id]=v;else delete ploo[id];svj("ploo",ploo);done(p)};
+const looseUI=p=>`<label class="stk"><input type="checkbox" role="switch" data-lo="${p.id}"${p.loose?" checked":""} aria-label="Loose tag on the photo: ${p.name} ${p.size}"><span>Loose tag</span></label>${p.loose?`<span class="locol" role="group" aria-label="Loose tag colour">${[1,2,3].map(i=>`<button type="button" class="lc c${i}" data-lc="${p.id}" data-c="${i}" aria-pressed="${p.loose===i}">${LCOL[i]}</button>`).join("")}</span>`:""}`;
 const nfLab=p=>p.nooff?"% OFF hidden":"Show % OFF";
 const offSpan=p=>{const [t,c]=offInfo(p);return`<span class="apoff${c}" data-off="${p.id}">${t}</span>`};
 // profit on one, from the cost price (only the admin sees the cost)
@@ -170,7 +172,7 @@ const drawAP=()=>{
   $("apCount").textContent=list.length+(list.length===1?" product":" products");
   $("apList").innerHTML=list.map(p=>{const has=!!pimg[p.id],fv=isFav(p.id),out=isOut(p.id),sl=canDel(p)&&psel.has(p.id);return`<div class="aprow${fv?" isfav":""}${out?" out":""}${sl?" sel":""}">
     ${canDel(p)?`<label class="psel" title="Select"><input type="checkbox" data-psel="${p.id}"${sl?" checked":""} aria-label="Select ${esc(p.name)} ${esc(p.size)}"></label>`:""}<div class="pic" style="${tint(CATS[p.cat][1])}">${ppic(p)}</div>
-    <div><b>${p.name}</b><small>${p.size} · ${CATS[p.cat][0]}${p.type?" · "+esc(p.type):""}${p.brand?" · "+esc(p.brand):""}${!LIVE&&p.id>=1000?" · Added by you":""}</small><span class="apst${has?" ok":""}">${has?"✓ Photo added":"No photo yet"}</span><span class="apst chg" data-chg="${p.id}">${chgTxt(p.id)}</span><label class="stk"><input type="checkbox" role="switch" data-stk="${p.id}"${pout.includes(p.id)?"":" checked"} aria-label="In stock: ${p.name}"><span>${stkLab(p.id)}</span></label><label class="stk"><input type="checkbox" role="switch" data-lo="${p.id}"${p.loose?" checked":""} aria-label="Loose item, customers see a Loose tag: ${p.name} ${p.size}"><span>Loose item</span></label>${LIVE||p.id>=1000?`<button type="button" class="rm del" data-pdel="${p.id}">${pDel===p.id?"Tap again to delete":"Delete product"}</button>`:""}</div>
+    <div><b>${p.name}</b><small>${p.size} · ${CATS[p.cat][0]}${p.type?" · "+esc(p.type):""}${p.brand?" · "+esc(p.brand):""}${!LIVE&&p.id>=1000?" · Added by you":""}</small><span class="apst${has?" ok":""}">${has?"✓ Photo added":"No photo yet"}</span><span class="apst chg" data-chg="${p.id}">${chgTxt(p.id)}</span><label class="stk"><input type="checkbox" role="switch" data-stk="${p.id}"${pout.includes(p.id)?"":" checked"} aria-label="In stock: ${p.name}"><span>${stkLab(p.id)}</span></label>${looseUI(p)}${LIVE||p.id>=1000?`<button type="button" class="rm del" data-pdel="${p.id}">${pDel===p.id?"Tap again to delete":"Delete product"}</button>`:""}</div>
     <button type="button" class="fav" data-fav="${p.id}" aria-pressed="${fv}" aria-label="Favorite: ${p.name}" title="${fv?"Remove from favorites":"Add to favorites"}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1 6.2L12 17.3 6.5 20.2l1-6.2L3 9.6l6.2-.9z"/></svg></button>
     <div class="prs"><label class="prw"><small>Buying price <i>(only you see it)</i></small><span class="prf">Rs<input type="number" inputmode="numeric" min="0" max="1000000" step="1" value="${pcost[p.id]||""}" placeholder="None" data-cs="${p.id}" aria-label="Buying price of ${p.name}: what you pay for one (Rs). Only you see it."></span></label><label class="prw"><small>Shop price</small><span class="prf">Rs<input type="number" inputmode="numeric" min="1" max="1000000" step="1" value="${p.old0||""}" placeholder="None" data-op="${p.id}" aria-label="Shop price of ${p.name} (Rs)"></span></label><label class="prw"><small>Our price</small><span class="prf">Rs<input type="number" inputmode="numeric" min="1" max="1000000" step="1" value="${p.price}" data-pr="${p.id}" aria-label="Our price of ${p.name} (Rs)"></span></label><label class="prw"><small>Crossed price</small><span class="prf">Rs<input type="number" inputmode="numeric" min="0" max="1000000" step="1" value="${p.shown||""}" placeholder="${p.old0||"None"}" data-sp="${p.id}" aria-label="Crossed price customers see for ${p.name} (Rs). Empty = the shop price."></span></label><label class="prw"><small>Stock left</small><span class="prf"><input type="number" inputmode="numeric" min="0" max="1000000" step="1" value="${stkOf(p.id)??""}" placeholder="Not counted" data-sq="${p.id}" aria-label="How many ${p.name} are left (empty = not counted)"></span></label><label class="stk"><input type="checkbox" role="switch" data-nf="${p.id}"${p.nooff?"":" checked"} aria-label="Show % OFF and the crossed price to customers: ${p.name}"><span>${nfLab(p)}</span></label>
       ${offSpan(p)}${pfSpan(p)}${wlSpan(p)}</div>
@@ -188,6 +190,7 @@ const apSave=async body=>{
 };
 const afterPimg=(id,m,fb)=>{drawAP();drawHP();drawGrid();toast(m);($("apList").querySelector(`[data-up="${id}"]`)||$("apQ")).focus()};
 $("apQ").addEventListener("input",drawAP);
+$("apList").addEventListener("click",e=>{const b=e.target.closest("[data-lc]");if(b&&b.getAttribute("aria-pressed")!=="true")setLoose(+b.dataset.lc,+b.dataset.c,b)});
 const apSP=inp=>{const id=+inp.dataset.sp;saveSP(inp,id,()=>setOff(id))};
 // price save
 const savePrice=inp=>{
@@ -279,7 +282,7 @@ $("apList").addEventListener("change",e=>{
   const pr=e.target.closest("[data-pr]");if(pr){savePrice(pr);return}
   const op=e.target.closest("[data-op]");if(op){saveOld(op);return}
   const sp=e.target.closest("[data-sp]");if(sp){apSP(sp);return}
-  const lo=e.target.closest("[data-lo]");if(lo){saveLoose(lo);return}
+  const lo=e.target.closest("[data-lo]");if(lo){setLoose(+lo.dataset.lo,lo.checked?1:0,lo);return}
   const nf=e.target.closest("[data-nf]");if(nf){const id=+nf.dataset.nf;nf.disabled=LIVE;saveShow(id,{nooff:!nf.checked},null,()=>setOff(id));return}
   const cq=e.target.closest("[data-cs],[data-sq]");if(cq){saveCS(cq);return}
   const inp=e.target.closest("[data-up]");if(!inp)return;
