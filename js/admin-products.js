@@ -105,7 +105,20 @@ const isFav=id=>pfav.includes(id);
 const chgTxt=id=>{const c=pchg[id];if(!c)return"";const d=new Date(c[1]),t=new Date();
   return"Price changed "+(d.toDateString()===t.toDateString()?"today":"on "+d.toLocaleDateString("en-GB",{day:"numeric",month:"short"}))};
 // the line next to the two prices: how much less we are than the shop price
-const offInfo=p=>!p.old0?["",""]:p.old0>p.price?[offP(p)+"% less than the shop price ✓"," ok"]:["Not shown to customers: the shop price must be more than our price"," warn"];
+const offInfo=p=>{if(p.nooff)return["% OFF is hidden from customers",""];const w=+p.shown||+p.old0||0;if(!w)return["",""];const k=p.shown?"crossed":"shop";
+  return w>p.price?[offP(p)+"% OFF from the "+k+" price "+rs(w)+" ✓"," ok"]:["% OFF not shown: the "+k+" price must be more than our price"," warn"]};
+// the crossed price (empty = the shop price) and the % OFF switch. sync: puts the saved values back on the screen.
+const showMsg=p=>p.name+": "+(p.nooff?"% OFF hidden from customers":p.old?rs(p.old)+" crossed · "+offP(p)+"% OFF ✓":(+p.shown||+p.old0)?"no % OFF (the crossed price is not more than our price)":"no crossed price");
+const saveShow=(id,b,box,sync)=>{const p=byId(id);if(!p)return;
+  const done=q=>{sync();if(!q)return;if(box){box.classList.add("saved");setTimeout(()=>box.classList.remove("saved"),1500)}drawGrid();drawHP();drawCart();toast(showMsg(q))};
+  if(LIVE){box?.classList.add("busy");apSave({id,...b}).then(j=>{box?.classList.remove("busy");done(j.ok&&j.p)});return}
+  Object.assign(p,b);p.old=wasOf(p);if(p.shown||p.nooff)pshw[id]=[p.shown||0,p.nooff?1:0];else delete pshw[id];svj("pshw",pshw);done(p)};
+// a typed crossed price (data-sp on Products & prices, data-bsp on Brands & sizes)
+const saveSP=(inp,id,sync)=>{const p=byId(id),raw=inp.value.trim(),v=raw===""?0:Number(raw);if(!p)return;
+  if(v===(+p.shown||0)){inp.value=p.shown||"";return}
+  if(!Number.isInteger(v)||v<0||v>1e6){inp.value=p.shown||"";toast("Please type a whole number up to 1,000,000, or leave it empty.");return}
+  saveShow(id,{shown:v},inp.closest(".prf"),sync)};
+const nfLab=p=>p.nooff?"% OFF hidden":"Show % OFF";
 const offSpan=p=>{const [t,c]=offInfo(p);return`<span class="apoff${c}" data-off="${p.id}">${t}</span>`};
 // profit on one, from the cost price (only the admin sees the cost)
 const pfInfo=p=>{const c=+pcost[p.id]||0;if(!c)return["",""];const d=p.price-c;
@@ -123,6 +136,8 @@ const wlInfo=p=>{if(!LIVE)return["",""];const a=apAuto(p),c=+pcost[p.id]||0;
   const w=apWal(p);return[w?"Auto price · customer gets "+rsC(w)+" to wallet":"Auto price ✓"," ok"]};
 const wlSpan=p=>{const [t,c]=wlInfo(p);return`<span class="apoff${c}" data-wl="${p.id}">${t}</span>`};
 const setOff=id=>{const p=byId(id);if(!p)return;
+  const sp=$("apList").querySelector(`[data-sp="${id}"]`);if(sp){sp.placeholder=p.old0||"None";if(document.activeElement!==sp)sp.value=p.shown||""}
+  const nf=$("apList").querySelector(`[data-nf="${id}"]`);if(nf){nf.disabled=false;nf.checked=!p.nooff;nf.nextElementSibling.textContent=nfLab(p)}
   const e=$("apList").querySelector(`[data-off="${id}"]`);if(e){const [t,c]=offInfo(p);e.textContent=t;e.className="apoff"+c}
   const f=$("apList").querySelector(`[data-pf="${id}"]`);if(f){const [t,c]=pfInfo(p);f.textContent=t;f.className="apoff"+c}
   const w=$("apList").querySelector(`[data-wl="${id}"]`);if(w){const [t,c]=wlInfo(p);w.innerHTML=t;w.className="apoff"+c}};
@@ -152,7 +167,7 @@ const drawAP=()=>{
     ${canDel(p)?`<label class="psel" title="Select"><input type="checkbox" data-psel="${p.id}"${sl?" checked":""} aria-label="Select ${esc(p.name)} ${esc(p.size)}"></label>`:""}<div class="pic" style="${tint(CATS[p.cat][1])}">${ppic(p)}</div>
     <div><b>${p.name}</b><small>${p.size} · ${CATS[p.cat][0]}${p.type?" · "+esc(p.type):""}${p.brand?" · "+esc(p.brand):""}${!LIVE&&p.id>=1000?" · Added by you":""}</small><span class="apst${has?" ok":""}">${has?"✓ Photo added":"No photo yet"}</span><span class="apst chg" data-chg="${p.id}">${chgTxt(p.id)}</span><label class="stk"><input type="checkbox" role="switch" data-stk="${p.id}"${pout.includes(p.id)?"":" checked"} aria-label="In stock: ${p.name}"><span>${stkLab(p.id)}</span></label>${LIVE||p.id>=1000?`<button type="button" class="rm del" data-pdel="${p.id}">${pDel===p.id?"Tap again to delete":"Delete product"}</button>`:""}</div>
     <button type="button" class="fav" data-fav="${p.id}" aria-pressed="${fv}" aria-label="Favorite: ${p.name}" title="${fv?"Remove from favorites":"Add to favorites"}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1 6.2L12 17.3 6.5 20.2l1-6.2L3 9.6l6.2-.9z"/></svg></button>
-    <div class="prs"><label class="prw"><small>Buying price <i>(only you see it)</i></small><span class="prf">Rs<input type="number" inputmode="numeric" min="0" max="1000000" step="1" value="${pcost[p.id]||""}" placeholder="None" data-cs="${p.id}" aria-label="Buying price of ${p.name}: what you pay for one (Rs). Only you see it."></span></label><label class="prw"><small>Shop price</small><span class="prf">Rs<input type="number" inputmode="numeric" min="1" max="1000000" step="1" value="${p.old0||""}" placeholder="None" data-op="${p.id}" aria-label="Shop price of ${p.name} (Rs)"></span></label><label class="prw"><small>Our price</small><span class="prf">Rs<input type="number" inputmode="numeric" min="1" max="1000000" step="1" value="${p.price}" data-pr="${p.id}" aria-label="Our price of ${p.name} (Rs)"></span></label><label class="prw"><small>Stock left</small><span class="prf"><input type="number" inputmode="numeric" min="0" max="1000000" step="1" value="${stkOf(p.id)??""}" placeholder="Not counted" data-sq="${p.id}" aria-label="How many ${p.name} are left (empty = not counted)"></span></label>
+    <div class="prs"><label class="prw"><small>Buying price <i>(only you see it)</i></small><span class="prf">Rs<input type="number" inputmode="numeric" min="0" max="1000000" step="1" value="${pcost[p.id]||""}" placeholder="None" data-cs="${p.id}" aria-label="Buying price of ${p.name}: what you pay for one (Rs). Only you see it."></span></label><label class="prw"><small>Shop price</small><span class="prf">Rs<input type="number" inputmode="numeric" min="1" max="1000000" step="1" value="${p.old0||""}" placeholder="None" data-op="${p.id}" aria-label="Shop price of ${p.name} (Rs)"></span></label><label class="prw"><small>Our price</small><span class="prf">Rs<input type="number" inputmode="numeric" min="1" max="1000000" step="1" value="${p.price}" data-pr="${p.id}" aria-label="Our price of ${p.name} (Rs)"></span></label><label class="prw"><small>Crossed price</small><span class="prf">Rs<input type="number" inputmode="numeric" min="0" max="1000000" step="1" value="${p.shown||""}" placeholder="${p.old0||"None"}" data-sp="${p.id}" aria-label="Crossed price customers see for ${p.name} (Rs). Empty = the shop price."></span></label><label class="prw"><small>Stock left</small><span class="prf"><input type="number" inputmode="numeric" min="0" max="1000000" step="1" value="${stkOf(p.id)??""}" placeholder="Not counted" data-sq="${p.id}" aria-label="How many ${p.name} are left (empty = not counted)"></span></label><label class="stk"><input type="checkbox" role="switch" data-nf="${p.id}"${p.nooff?"":" checked"} aria-label="Show % OFF and the crossed price to customers: ${p.name}"><span>${nfLab(p)}</span></label>
       ${offSpan(p)}${pfSpan(p)}${wlSpan(p)}</div>
     <div class="pmeta"><label class="prw"><small>Category</small><select data-pc="${p.id}" aria-label="Category of ${p.name}">${Object.entries(CATS).map(([k,[n]])=>`<option value="${k}"${k===p.cat?" selected":""}>${esc(n)}</option>`).join("")}</select></label><label class="prw"><small>Kind</small><select data-pt="${p.id}" aria-label="Kind of ${p.name}"><option value="">None</option>${CATS[p.cat][2].map(t=>`<option${t===p.type?" selected":""}>${esc(t)}</option>`).join("")}</select></label><label class="prw"><small>Brand</small><input data-pb="${p.id}" value="${esc(p.brand)}" maxlength="30" list="apBrandL" autocomplete="off" placeholder="None" aria-label="Brand of ${p.name}"></label></div>
     <div class="apbtn"><button type="button" class="ghost" data-psz="${p.id}" aria-label="Add another size of ${p.name}">+ Add size</button><label class="ghost upl"><input type="file" accept="image/*" class="sr" data-up="${p.id}" aria-label="${has?"Change":"Upload"} photo for ${p.name}">${has?"Change photo":"Add photo"}</label>${has?`<button type="button" class="rm" data-uprm="${p.id}" aria-label="Remove photo from ${p.name}">Remove</button>`:""}</div>
@@ -168,6 +183,7 @@ const apSave=async body=>{
 };
 const afterPimg=(id,m,fb)=>{drawAP();drawHP();drawGrid();toast(m);($("apList").querySelector(`[data-up="${id}"]`)||$("apQ")).focus()};
 $("apQ").addEventListener("input",drawAP);
+const apSP=inp=>{const id=+inp.dataset.sp;saveSP(inp,id,()=>setOff(id))};
 // price save
 const savePrice=inp=>{
   const id=+inp.dataset.pr,p=byId(id),raw=inp.value.trim(),v=Number(raw),box=inp.closest(".prf");
@@ -186,7 +202,7 @@ const savePrice=inp=>{
     });
     return;
   }
-  p.price=v;p.old=p.old0>v?p.old0:0;pchg[id]=[v,Date.now()];svj("pchg",pchg);
+  p.price=v;p.old=wasOf(p);pchg[id]=[v,Date.now()];svj("pchg",pchg);
   box.classList.add("saved");setTimeout(()=>box.classList.remove("saved"),1500);
   const c=$("apList").querySelector(`[data-chg="${id}"]`);if(c)c.textContent=chgTxt(id);setOff(id);
   drawGrid();drawHP();drawCart();
@@ -213,7 +229,7 @@ const saveOld=inp=>{
     });
     return;
   }
-  p.old0=v;p.old=v>p.price?v:0;if(v)pold[id]=v;else delete pold[id];svj("pold",pold);
+  p.old0=v;p.old=wasOf(p);if(v)pold[id]=v;else delete pold[id];svj("pold",pold);
   flash(box);setOff(id);drawGrid();drawHP();drawCart();toast(oldMsg(p));
 };
 // cost price (empty = none) and stock count (empty = not counted)
@@ -241,12 +257,12 @@ const saveCS=inp=>{
   flash(box);after();
 };
 $("apList").addEventListener("keydown",e=>{
-  const inp=e.target.closest("[data-pr],[data-op],[data-cs],[data-sq]");if(!inp||e.key!=="Enter")return;e.preventDefault();
-  const k=["pr","op","cs","sq"].map(x=>"[data-"+x+"]").find(s=>inp.matches(s));if(inp.dataset.pr)savePrice(inp);else if(inp.dataset.op)saveOld(inp);else saveCS(inp);
+  const inp=e.target.closest("[data-pr],[data-op],[data-cs],[data-sq],[data-sp]");if(!inp||e.key!=="Enter")return;e.preventDefault();
+  const k=["pr","op","cs","sq","sp"].map(x=>"[data-"+x+"]").find(s=>inp.matches(s));if(inp.dataset.pr)savePrice(inp);else if(inp.dataset.op)saveOld(inp);else if(inp.dataset.sp)apSP(inp);else saveCS(inp);
   const all=[...$("apList").querySelectorAll(k)],nx=all[all.indexOf(inp)+1];
   if(nx){nx.focus();nx.select()}else inp.blur();
 });
-$("apList").addEventListener("focusin",e=>{const inp=e.target.closest("[data-pr],[data-op],[data-cs],[data-sq]");if(inp)setTimeout(()=>inp.select(),0)});
+$("apList").addEventListener("focusin",e=>{const inp=e.target.closest("[data-pr],[data-op],[data-cs],[data-sq],[data-sp]");if(inp)setTimeout(()=>inp.select(),0)});
 $("apF").addEventListener("click",e=>{const b=e.target.closest("[data-apf]");if(!b)return;apF=b.dataset.apf;drawAP();$("apF").querySelector(`[data-apf="${apF}"]`).focus()});
 $("apList").addEventListener("change",e=>{
   const sk=e.target.closest("[data-stk]");
@@ -257,6 +273,8 @@ $("apList").addEventListener("change",e=>{
     toast(!inS?p.name+" is now out of stock":isOut(id)?p.name+": none left. Type how many you have in Stock left.":p.name+" is in stock again ✓");($("apList").querySelector(`[data-stk="${id}"]`)||$("apF").querySelector('[aria-pressed="true"]')).focus();return}
   const pr=e.target.closest("[data-pr]");if(pr){savePrice(pr);return}
   const op=e.target.closest("[data-op]");if(op){saveOld(op);return}
+  const sp=e.target.closest("[data-sp]");if(sp){apSP(sp);return}
+  const nf=e.target.closest("[data-nf]");if(nf){const id=+nf.dataset.nf;nf.disabled=LIVE;saveShow(id,{nooff:!nf.checked},null,()=>setOff(id));return}
   const cq=e.target.closest("[data-cs],[data-sq]");if(cq){saveCS(cq);return}
   const inp=e.target.closest("[data-up]");if(!inp)return;
   const id=+inp.dataset.up,p=byId(id),f=inp.files[0];inp.value="";if(!f)return;
@@ -402,7 +420,7 @@ $("npForm").addEventListener("submit",async e=>{
 });
 // demo: take a product you added out of the shop (and out of everything saved with it)
 const demoGone=id=>{const p=byId(id);if(p)P.splice(P.indexOf(p),1);pnew=pnew.filter(x=>x.id!==id);svj("pnew",pnew);pout=pout.filter(x=>x!==id);svj("pout",pout);
-  pfav=pfav.filter(x=>x!==id);svj("pfav",pfav);delete pchg[id];svj("pchg",pchg);delete pold[id];svj("pold",pold);delete pstk[id];svj("pstk",pstk);delete pcost[id];svj("pcost",pcost);if(pimg[id]){delete pimg[id];savePimg()}delete cart[id];
+  pfav=pfav.filter(x=>x!==id);svj("pfav",pfav);delete pchg[id];svj("pchg",pchg);delete pold[id];svj("pold",pold);delete pshw[id];svj("pshw",pshw);delete pstk[id];svj("pstk",pstk);delete pcost[id];svj("pcost",pcost);if(pimg[id]){delete pimg[id];savePimg()}delete cart[id];
   delete ptb[id];svj("ptb",ptb)};
 $("apList").addEventListener("click",async e=>{const b=e.target.closest("[data-pdel]");if(!b)return;const id=+b.dataset.pdel,p=byId(id);if(!p)return;
   if(pDel!==id){pDel=id;drawAP();$("apList").querySelector(`[data-pdel="${id}"]`).focus();return}

@@ -26,12 +26,13 @@ const bsInfo=p=>{const c=+pcost[p.id]||0,o=+p.old0||0,a=apAuto(p);
   if(LIVE&&shr.on&&a){if(pman.has(p.id))return[`Special offer · no wallet <button type="button" class="lnk" data-bwauto="${p.id}">Use auto price (${rs(a)})</button>`,""];
     const w=apWal(p);return["Auto price ✓"+(w?" · customer gets "+rsC(w)+" to wallet":"")," ok"]}
   if(LIVE&&shr.on&&c&&o&&c>=o)return["No customer share: the buying price is not less than the shop price"," warn"];
-  if(o&&o<=p.price)return["Shop price not shown: it must be more than our price"," warn"];
+  if(!p.nooff&&(+p.shown||o)&&(+p.shown||o)<=p.price)return["% OFF not shown: the "+(p.shown?"crossed":"shop")+" price must be more than our price"," warn"];
   if(c)return c<p.price?["Profit "+rs(p.price-c)+" each"," ok"]:["No profit: the buying price is the same as our price"," warn"];
   return["",""]};
 // the prices of one size on the screen, after a save (our price can move with the cost and shop price)
 const bsSync=id=>{const p=byId(id),q=s=>$("bsList").querySelector(`[data-${s}="${id}"]`),put=(i,v)=>{if(i&&document.activeElement!==i)i.value=v};if(!p)return;
-  put(q("bp"),p.price);put(q("bop"),p.old0||"");put(q("bcs"),pcost[id]||"");
+  put(q("bp"),p.price);put(q("bop"),p.old0||"");put(q("bcs"),pcost[id]||"");put(q("bsp"),p.shown||"");const s=q("bsp");if(s)s.placeholder=p.old0||"None";
+  const n=q("bnf");if(n){n.disabled=false;n.checked=!p.nooff;n.nextElementSibling.textContent=nfLab(p)}
   const w=q("bwl");if(w){const [t,c]=bsInfo(p);w.innerHTML=t;w.className="apoff bsinfo"+c}};
 // the auto price for a new size (real shop, customer share on)
 const bsAuto=(c,o)=>LIVE&&shr.on&&Number.isInteger(c)&&Number.isInteger(o)&&c>0&&o>c&&o<=1e6?Math.max(1,o-Math.round((o-c)*shr.off/100)):0;
@@ -61,8 +62,8 @@ const drawBS=()=>{
       <b>${esc(p.size)}</b>
       <label class="stk"><input type="checkbox" role="switch" data-bo="${p.id}"${off?"":" checked"} aria-label="In stock: ${nm}"><span>${stkLab(p.id)}</span></label>
       <span class="bsra">${im?`<button type="button" class="rm" data-szphrm="${p.id}" aria-label="Remove the photo of ${nm}">Remove photo</button>`:""}${bsCanDel(p)?`<button type="button" class="rm del" data-bsd="${p.id}" aria-label="Delete ${nm}">${bsDel===p.id?"Tap again to delete":"Delete"}</button>`:""}</span>
-      <div class="bsprs">${fld("Buying price","bcs",pcost[p.id]||"","None")}${fld("Shop price","bop",p.old0||"","None")}${fld("Our price","bp",p.price,"")}</div>
-      <span class="apoff bsinfo${wc}" data-bwl="${p.id}">${wt}</span></div>`};
+      <div class="bsprs">${fld("Buying price","bcs",pcost[p.id]||"","None")}${fld("Shop price","bop",p.old0||"","None")}${fld("Our price","bp",p.price,"")}${fld("Crossed price","bsp",p.shown||"",p.old0||"None")}</div>
+      <span class="apoff bsinfo${wc}" data-bwl="${p.id}">${wt}</span><label class="stk bsnf"><input type="checkbox" role="switch" data-bnf="${p.id}"${p.nooff?"":" checked"} aria-label="Show % OFF and the crossed price to customers: ${nm}"><span>${nfLab(p)}</span></label></div>`};
   const nf=(n,l,ph,m)=>`<label class="prw"><small>${l}</small><span class="prf">Rs<input name="${n}" type="number" inputmode="numeric" min="${m}" max="1000000" step="1" placeholder="${ph}" aria-label="${l} of the new size (Rs)"></span></label>`;
   $("bsList").innerHTML=bsGs.map((g,i)=>{const auto=g.brand&&g.name.toLowerCase()===(g.brand+" "+bsK).toLowerCase(),all=g.sizes.every(bsCanDel),dk="b:"+g.key;return`<div class="bscard">
     <div class="bshead"><div class="pic" style="${tint(CATS[bsC][1])}">${ppic(g.sizes[0])}</div>
@@ -138,15 +139,17 @@ $("bsList").addEventListener("change",e=>{
   const sp=e.target.closest("[data-szph]");if(sp){bsSzPhoto(sp);return}
   const pr=e.target.closest("[data-bp]");if(pr){bsPrice(pr);return}
   const mo=e.target.closest("[data-bcs],[data-bop]");if(mo){bsMoney(mo);return}
+  const bs=e.target.closest("[data-bsp]");if(bs){const id=+bs.dataset.bsp;saveSP(bs,id,()=>bsSync(id));return}
+  const nf=e.target.closest("[data-bnf]");if(nf){const id=+nf.dataset.bnf;nf.disabled=LIVE;saveShow(id,{nooff:!nf.checked},null,()=>bsSync(id));return}
   const sk=e.target.closest("[data-bo]");if(sk){bsStock(sk);return}
   const bn=e.target.closest("[data-bn]");if(bn){bsRename(bn);return}
   const mv=e.target.closest("[data-bmv]");if(mv&&mv.value)bsMove(mv)});
 $("bsList").addEventListener("keydown",e=>{
-  const inp=e.target.closest("[data-bcs],[data-bop],[data-bp],[data-bn]");if(!inp||e.key!=="Enter")return;e.preventDefault();
+  const inp=e.target.closest("[data-bcs],[data-bop],[data-bp],[data-bsp],[data-bn]");if(!inp||e.key!=="Enter")return;e.preventDefault();
   if(inp.dataset.bn!==undefined){inp.blur();return}            // the change event saves
-  const all=[...$("bsList").querySelectorAll("[data-bcs],[data-bop],[data-bp]")],nx=all[all.indexOf(inp)+1];
+  const all=[...$("bsList").querySelectorAll("[data-bcs],[data-bop],[data-bp],[data-bsp]")],nx=all[all.indexOf(inp)+1];
   if(nx){nx.focus();nx.select()}else inp.blur()});
-$("bsList").addEventListener("focusin",e=>{const inp=e.target.closest("[data-bcs],[data-bop],[data-bp]");if(inp)setTimeout(()=>inp.select(),0)});
+$("bsList").addEventListener("focusin",e=>{const inp=e.target.closest("[data-bcs],[data-bop],[data-bp],[data-bsp]");if(inp)setTimeout(()=>inp.select(),0)});
 // + Add size: the auto price shows in "Our price" as you type the cost and shop price
 $("bsList").addEventListener("input",e=>{const f=e.target.closest("[data-bsa]");if(f&&(e.target.name==="cost"||e.target.name==="old"))bsPh(f.cost,f.old,f.price,"Price")});
 
@@ -160,7 +163,7 @@ const bsPrice=inp=>{
   if(LIVE){box.classList.add("busy");
     apSave({id,price:v}).then(j=>{box.classList.remove("busy");const now=$("bsList").querySelector(`[data-bp="${id}"]`);
       if(now&&document.activeElement!==now)now.value=byId(id)?.price??"";if(j.ok)done()});return}
-  p.price=v;p.old=p.old0>v?p.old0:0;pchg[id]=[v,Date.now()];svj("pchg",pchg);done()};
+  p.price=v;p.old=wasOf(p);pchg[id]=[v,Date.now()];svj("pchg",pchg);done()};
 
 // cost (only the admin sees it) and shop price (the price in other shops). Empty = none.
 // Real shop with the customer share on: our price follows them (the auto price), unless it is a special offer.
@@ -181,7 +184,7 @@ const bsMoney=inp=>{
       if(!j.ok)return;bsFlash(now?.closest(".prf"));bsSync(id);bsShop();toast(msg())});
     return}
   if(cs){if(v)pcost[id]=v;else delete pcost[id];svj("pcost",pcost)}
-  else{p.old0=v;p.old=v>p.price?v:0;if(v)pold[id]=v;else delete pold[id];svj("pold",pold)}
+  else{p.old0=v;p.old=wasOf(p);if(v)pold[id]=v;else delete pold[id];svj("pold",pold)}
   bsFlash(box);bsSync(id);bsShop();toast(msg())};
 
 const bsStock=sk=>bsRun(async()=>{

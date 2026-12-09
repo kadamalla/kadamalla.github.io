@@ -21,7 +21,7 @@ const sapi=async(path,body)=>{
 // one product from the server -> the shop's product list (null if its category is unknown)
 const liveProd=x=>{
   if(!x||!CATS[x.cat])return null;
-  const id=+x.id,np={id,name:x.name,size:x.size,cat:x.cat,type:x.type||"",brand:x.brand||"",price:+x.price,old:+x.old||0,old0:+x.old0||0,shape:x.shape,pop:+x.pop||0,desc:x.desc||"",wal:+x.wal||0};
+  const id=+x.id,np={id,name:x.name,size:x.size,cat:x.cat,type:x.type||"",brand:x.brand||"",price:+x.price,old:+x.old||0,old0:+x.old0||0,shown:+x.shown||0,nooff:!!x.nooff,shape:x.shape,pop:+x.pop||0,desc:x.desc||"",wal:+x.wal||0};
   let p=byId(id);if(p)Object.assign(p,np);else{p=np;P.push(p)}
   pout=pout.filter(i=>i!==id);if(x.off??x.out)pout.push(id);
   if(x.stock===null||x.stock===undefined)delete pstk[id];else pstk[id]=+x.stock;
@@ -43,7 +43,7 @@ const liveApply=j=>{
   LIVE=true;
   setCats(j.cats);
   P.length=0;for(const k in DESC)delete DESC[k];   // the server's text goes in p.desc
-  pout=[];pfav=[];pnew=[];pimg={};pchg={};pold={};pstk={};
+  pout=[];pfav=[];pnew=[];pimg={};pchg={};pold={};pshw={};pstk={};
   (Array.isArray(j.products)?j.products:[]).forEach(liveProd);
   packs=Array.isArray(j.packs)?j.packs:[];
   site=Object.assign({},SITE_DEF,j.site||{});

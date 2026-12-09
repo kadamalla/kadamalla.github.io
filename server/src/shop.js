@@ -182,9 +182,11 @@ async function servePic(env, url) {
 // off: only what the admin set. The cost is never sent here (customers see this).
 const counted = p => p.stock !== null && p.stock !== undefined;
 // sh = the customer share settings: wal = wallet cents for one (the percents and the cost are not sent)
+// the crossed price customers see (0 = none): the one the admin typed, else the shop price; none when Off is hidden
+const wasOf = p => { if (p.nooff) return 0; const w = p.shown || p.old; return w > p.price ? w : 0; };
 const prodOut = (p, sh) => ({
   id: p.id, name: p.name, size: p.size, cat: p.cat, type: p.type || "", brand: p.brand || "", price: p.price,
-  old: p.old > p.price ? p.old : 0, old0: p.old, shape: p.shape, pop: p.pop, desc: p.descr,
+  old: wasOf(p), old0: p.old, shown: p.shown || 0, nooff: !!p.nooff, shape: p.shape, pop: p.pop, desc: p.descr,
   out: !!p.out || (counted(p) && p.stock <= 0), off: !!p.out, stock: counted(p) ? p.stock : null,
   fav: !!p.fav, isnew: !!p.isnew, img: picUrl("p-" + p.id, p.pic), changed: p.changed || 0,
   wal: sh ? walOf(p, sh) : 0
@@ -308,7 +310,7 @@ async function placeOrder(env, me, body) {
     if (!p) return fail("A product in your pack is no longer sold. Please check your pack.", 409, { reload: true });
     if (p.out || (counted(p) && p.stock <= 0)) return fail(`Sorry, ${p.name} is out of stock. Please remove it from your pack.`, 409, { reload: true });
     if (counted(p) && q > p.stock) return fail(`Sorry, only ${p.stock} left of ${p.name}. Please change the quantity.`, 409, { reload: true });
-    const old = p.old > p.price ? p.old : 0;
+    const old = wasOf(p);
     const w = walOf(p, sh);
     items.push([p.id, p.name, p.size, q, p.price, old, w]);
     sub += q * p.price; wal += q * w;
@@ -447,7 +449,7 @@ async function adminLogout(req, env) {
 async function saveProduct(env, b) {
   const db = env.DB, isNew = b.id === undefined || b.id === null;
   let p;
-  if (isNew) p = { name: "", size: "", cat: "", type: "", brand: "", price: 0, old: 0, shape: "", pop: 5, descr: "", out: 0, fav: 0, isnew: 1, pic: 0, changed: 0, stock: null, cost: 0, auto: 1 };
+  if (isNew) p = { name: "", size: "", cat: "", type: "", brand: "", price: 0, old: 0, shape: "", pop: 5, descr: "", out: 0, fav: 0, isnew: 1, pic: 0, changed: 0, stock: null, cost: 0, auto: 1, shown: 0, nooff: 0 };
   else {
     const id = int(b.id, 1, 1e15);
     p = id && await db.prepare("SELECT * FROM products WHERE id = ?").bind(id).first();
@@ -475,6 +477,8 @@ async function saveProduct(env, b) {
     if (v !== p.price) { p.price = v; p.changed = Date.now(); }
   }
   if ("old" in b) { const v = int(b.old, 0, 1e6); if (v === null) return bad("old"); p.old = v; }
+  if ("shown" in b) { const v = int(b.shown === "" || b.shown === null ? 0 : b.shown, 0, 1e6); if (v === null) return bad("shown"); p.shown = v; }
+  if ("nooff" in b) p.nooff = b.nooff ? 1 : 0;
   if ("desc" in b) { const v = clean(b.desc, 300); if (v === null) return bad("desc"); p.descr = v; }
   if ("shape" in b) { if (!SHAPES.includes(b.shape)) return bad("shape"); p.shape = b.shape; }
   if ("out" in b) p.out = b.out ? 1 : 0;
@@ -517,8 +521,8 @@ async function saveProduct(env, b) {
   if (pic === "") { p.pic = 0; steps.push(env.DB.prepare("DELETE FROM pics WHERE k = ?").bind("p-" + p.id)); }
   else if (pic) { p.pic = Date.now(); steps.push(putPic(db, "p-" + p.id, pic, p.pic)); }
   steps.push(db.prepare(
-    "UPDATE products SET name = ?, size = ?, cat = ?, type = ?, brand = ?, price = ?, old = ?, shape = ?, descr = ?, out = ?, fav = ?, pic = ?, changed = ?, cost = ?, auto = ? WHERE id = ?"
-  ).bind(p.name, p.size, p.cat, p.type || "", p.brand || "", p.price, p.old, p.shape, p.descr, p.out, p.fav, p.pic, p.changed, p.cost || 0, p.auto === 0 ? 0 : 1, p.id));
+    "UPDATE products SET name = ?, size = ?, cat = ?, type = ?, brand = ?, price = ?, old = ?, shape = ?, descr = ?, out = ?, fav = ?, pic = ?, changed = ?, cost = ?, auto = ?, shown = ?, nooff = ? WHERE id = ?"
+  ).bind(p.name, p.size, p.cat, p.type || "", p.brand || "", p.price, p.old, p.shape, p.descr, p.out, p.fav, p.pic, p.changed, p.cost || 0, p.auto === 0 ? 0 : 1, p.shown || 0, p.nooff ? 1 : 0, p.id));
   if (setStock) steps.push(db.prepare("UPDATE products SET stock = ? WHERE id = ?").bind(p.stock, p.id));
   await db.batch(steps);
   if (!setStock && !isNew) {   // the newest count (an order may have taken some meanwhile)
@@ -839,7 +843,7 @@ async function editItems(env, b) {
       const p = prods.get(id);
       if (!p) return fail("A product you added is no longer sold.", 409, { reload: true });
       if (p.out) return fail(`${p.name} is out of stock.`, 400);
-      it = [p.id, p.name, p.size, q, p.price, p.old > p.price ? p.old : 0, walOf(p, sh)];
+      it = [p.id, p.name, p.size, q, p.price, wasOf(p), walOf(p, sh)];
       if (p.cost > 0) { if (!o.ic || typeof o.ic !== "object") o.ic = {}; o.ic[p.id] = p.cost; }
     }
     items.push(it);

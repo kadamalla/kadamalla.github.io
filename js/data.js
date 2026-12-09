@@ -45,7 +45,7 @@ const svj=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
 const SITE_DEF={heroH:"Groceries delivered to your door.",heroP:"Spices, rice, sugar, noodles and more. You order, we deliver.",heroImg:"",freeOver:15000,minOrder:5000,ad:{on:false,img:"",h:"",p:"",go:"products",col:"lime",from:"",to:""},
   evs:[]};
 let site=Object.assign({},SITE_DEF,ldj("site",{}));delete site.ann;
-let pchg=ldj("pchg",{}),pold=ldj("pold",{}),pfav=ldj("pfav",[]),pout=ldj("pout",[]),pnew=ldj("pnew",[]);
+let pchg=ldj("pchg",{}),pold=ldj("pold",{}),pshw=ldj("pshw",{}),pfav=ldj("pfav",[]),pout=ldj("pout",[]),pnew=ldj("pnew",[]);
 // stock count: pstk = {id: how many are left} (a product not in the list is not counted)
 // cost: pcost = {id: what the shop paid for one} (the admin only sees it)
 let pstk=ldj("pstk",{}),pcost=ldj("pcost",{});
@@ -56,6 +56,8 @@ const isOut=id=>pout.includes(+id)||(stkOf(id)!==null&&stkOf(id)<=0);
 const maxQ=id=>{const s=stkOf(id);return s===null?MAXQ:Math.max(0,Math.min(MAXQ,s))};
 // how much less than the shop price, in % (0 = no shop price shown)
 const offP=p=>p.old>p.price?Math.max(1,Math.round((1-p.price/p.old)*100)):0;
+// the crossed price customers see (0 = none): the one the admin typed, else the shop price. None when the admin hid the % OFF.
+const wasOf=p=>{if(p.nooff)return 0;const w=+p.shown||+p.old0||0;return w>p.price?w:0};
 // the shop price crossed out, and how much less we are
 const wasHTML=(p,long)=>p.old?`<span class="was"><span class="sr">Shop price </span>${long?"Shop price ":""}<s>${rs(p.old)}</s> <b>${long?"You save "+offP(p)+"%":"-"+offP(p)+"%"}</b></span>`:"";
 // demo: categories, and the category, kind and brand of products, changed by the admin (saved in this browser)
@@ -63,7 +65,8 @@ setCats(ldj("cats",null));
 let ptb=ldj("ptb",{});
 pnew.forEach(p=>{if(OLD_CATS[p.cat])p.cat=OLD_CATS[p.cat];if(!P.some(x=>x.id===p.id))P.push(p)}); // products added by the admin
 P.forEach(p=>{const t=ptb[p.id];if(t){p.cat=t[0];p.type=t[1];p.brand=t[2]}p.type=p.type||"";p.brand=p.brand||"";if(!CATS[p.cat])p.cat=Object.keys(CATS)[0]});
-P.forEach(p=>{p.old0=p.id in pold?+pold[p.id]||0:p.old;const c=pchg[p.id];if(c&&c[0]>0)p.price=c[0];p.old=p.old0>p.price?p.old0:0});
+// demo: pshw = {id: [crossed price, 1 = % OFF hidden]}
+P.forEach(p=>{p.old0=p.id in pold?+pold[p.id]||0:p.old;const c=pchg[p.id];if(c&&c[0]>0)p.price=c[0];const s=pshw[p.id];p.shown=s?+s[0]||0:0;p.nooff=!!(s&&s[1]);p.old=wasOf(p)});
 
 const MAXQ=99; // max quantity per item
 // the minimum order (the admin sets it on the "Home page" admin tab; 0 = no minimum)
