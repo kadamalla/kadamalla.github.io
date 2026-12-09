@@ -102,6 +102,10 @@ h2{font-size:20px;margin:24px 0 10px;letter-spacing:-.01em}
 .tag{position:absolute;top:16px;left:16px;background:var(--red);color:#fff;font-size:12px;font-weight:800;padding:3px 8px;border-radius:8px}
 .card h3{margin:0;font-size:15px;line-height:1.3;font-weight:600}
 .size{color:var(--mute);font-size:13px}
+/* on the product cards the size is red and bold, so it is easy to see */
+.szl{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.card .size{color:var(--red);font-size:15px;font-weight:800}
+.loose{display:inline-block;border:1.5px solid currentColor;color:var(--ink);font-size:11px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;padding:2px 7px;border-radius:6px;line-height:1.3}
 .price{font-weight:800;font-size:17px;white-space:nowrap;margin-top:auto}
 .price s{color:var(--mute);font-weight:500;font-size:13px;margin-left:6px}
 .add{height:44px;border-radius:12px;background:var(--pill);color:var(--green);font-weight:700;width:100%;margin-top:6px}
@@ -401,6 +405,7 @@ body.is-admin .toast{bottom:24px}
 .stk input:checked{background:var(--green)}
 .stk input:checked::after{transform:translateX(18px)}
 .stk:has(input:not(:checked)){color:var(--red)}
+.stk:has([data-lo]:not(:checked)){color:var(--mute)}   /* Loose off is normal, not a warning */
 .rm.del{color:var(--red)}
 .aprow .stk{margin-right:14px}
 .opt.off{opacity:.45;cursor:not-allowed}
@@ -1033,7 +1038,7 @@ div.dal .order{justify-self:start}
 
 /* the size buttons of a product */
 .sizes{display:flex;flex-wrap:wrap;gap:6px;margin:2px 0 4px}
-.sz{min-height:34px;min-width:44px;padding:0 10px;border-radius:10px;border:1px solid var(--line);font-size:13px;font-weight:700;color:var(--ink);background:var(--bg)}
+.sz{min-height:34px;min-width:44px;padding:0 10px;border-radius:10px;border:1px solid var(--line);font-size:14px;font-weight:800;color:var(--red);background:var(--bg)}
 .sz b{color:var(--green);font-weight:800}
 .sz[aria-pressed=true]{border-color:var(--green);background:var(--green);color:var(--onGreen)}
 .sz[aria-pressed=true] b{color:inherit}
@@ -1055,6 +1060,8 @@ div.dal .order{justify-self:start}
 .dopt{display:grid;gap:10px;border-top:1px solid var(--line);padding-top:12px}
 .opth{margin:0;font-size:15px;color:var(--mute)}
 .opth b{color:var(--ink);font-weight:700;margin-left:6px}
+.opth .dsz{color:var(--red);font-weight:800}
+.opth .loose{margin-left:6px;vertical-align:2px}
 .ochips{display:flex;flex-wrap:wrap;gap:8px}
 .och{min-height:46px;min-width:56px;padding:6px 16px;border-radius:999px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);font-weight:700;font-size:15px;line-height:1.2;display:inline-flex;flex-direction:column;align-items:center;justify-content:center}
 .och small{font-size:12px;font-weight:600;color:var(--mute)}
