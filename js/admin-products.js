@@ -125,6 +125,9 @@ const setLoose=(id,v,el)=>{const p=byId(id);if(!p)return;
   const done=q=>{drawAP();($("apList").querySelector(fs)||$("apQ")).focus();if(!q)return;drawGrid();drawHP();drawCart();toast(q.name+" "+q.size+(q.loose?": "+LCOL[q.loose]+" Loose tag on the photo ✓":": no Loose tag"))};
   if(LIVE){el.disabled=true;apSave({id,loose:v}).then(j=>done(j.ok&&j.p));return}
   p.loose=v;if(v)ploo[id]=v;else delete ploo[id];svj("ploo",ploo);done(p)};
+// the No brand switch on each product (on = no brand; off = the brand box shows to type one)
+let apBrOpen=null;
+const nobUI=p=>`<label class="stk"><input type="checkbox" role="switch" data-nob="${p.id}"${!p.brand&&apBrOpen!==p.id?" checked":""} aria-label="No brand: ${p.name} ${p.size}"><span>No brand</span></label>`;
 const looseUI=p=>`<label class="stk"><input type="checkbox" role="switch" data-lo="${p.id}"${p.loose?" checked":""} aria-label="Loose tag on the photo: ${p.name} ${p.size}"><span>Loose tag</span></label>${p.loose?`<span class="locol" role="group" aria-label="Loose tag colour">${[1,2,3].map(i=>`<button type="button" class="lc c${i}" data-lc="${p.id}" data-c="${i}" aria-pressed="${p.loose===i}">${LCOL[i]}</button>`).join("")}</span>`:""}`;
 const nfLab=p=>p.nooff?"% OFF hidden":"Show % OFF";
 const offSpan=p=>{const [t,c]=offInfo(p);return`<span class="apoff${c}" data-off="${p.id}">${t}</span>`};
@@ -173,11 +176,11 @@ const drawAP=()=>{
   $("apCount").textContent=list.length+(list.length===1?" product":" products");
   $("apList").innerHTML=list.map(p=>{const has=!!pimg[p.id],fv=isFav(p.id),out=isOut(p.id),sl=canDel(p)&&psel.has(p.id);return`<div class="aprow${fv?" isfav":""}${out?" out":""}${sl?" sel":""}">
     ${canDel(p)?`<label class="psel" title="Select"><input type="checkbox" data-psel="${p.id}"${sl?" checked":""} aria-label="Select ${esc(p.name)} ${esc(p.size)}"></label>`:""}<div class="pic" style="${tint(CATS[p.cat][1])}">${ppic(p)}</div>
-    <div><b>${p.name}</b><small>${p.size} · ${CATS[p.cat][0]}${p.type?" · "+esc(p.type):""}${p.brand?" · "+esc(p.brand):""}${!LIVE&&p.id>=1000?" · Added by you":""}</small><span class="apst${has?" ok":""}">${has?"✓ Photo added":"No photo yet"}</span><span class="apst chg" data-chg="${p.id}">${chgTxt(p.id)}</span><label class="stk"><input type="checkbox" role="switch" data-stk="${p.id}"${pout.includes(p.id)?"":" checked"} aria-label="In stock: ${p.name}"><span>${stkLab(p.id)}</span></label>${looseUI(p)}${LIVE||p.id>=1000?`<button type="button" class="rm del" data-pdel="${p.id}">${pDel===p.id?"Tap again to delete":"Delete product"}</button>`:""}</div>
+    <div><b>${p.name}</b><small>${p.size} · ${CATS[p.cat][0]}${p.type?" · "+esc(p.type):""}${p.brand?" · "+esc(p.brand):""}${!LIVE&&p.id>=1000?" · Added by you":""}</small><span class="apst${has?" ok":""}">${has?"✓ Photo added":"No photo yet"}</span><span class="apst chg" data-chg="${p.id}">${chgTxt(p.id)}</span><label class="stk"><input type="checkbox" role="switch" data-stk="${p.id}"${pout.includes(p.id)?"":" checked"} aria-label="In stock: ${p.name}"><span>${stkLab(p.id)}</span></label>${nobUI(p)}${looseUI(p)}${LIVE||p.id>=1000?`<button type="button" class="rm del" data-pdel="${p.id}">${pDel===p.id?"Tap again to delete":"Delete product"}</button>`:""}</div>
     <button type="button" class="fav" data-fav="${p.id}" aria-pressed="${fv}" aria-label="Favorite: ${p.name}" title="${fv?"Remove from favorites":"Add to favorites"}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1 6.2L12 17.3 6.5 20.2l1-6.2L3 9.6l6.2-.9z"/></svg></button>
     <div class="prs"><label class="prw"><small>Buying price <i>(only you see it)</i></small><span class="prf">Rs<input type="number" inputmode="numeric" min="0" max="1000000" step="1" value="${pcost[p.id]||""}" placeholder="None" data-cs="${p.id}" aria-label="Buying price of ${p.name}: what you pay for one (Rs). Only you see it."></span></label><label class="prw"><small>Shop price</small><span class="prf">Rs<input type="number" inputmode="numeric" min="1" max="1000000" step="1" value="${p.old0||""}" placeholder="None" data-op="${p.id}" aria-label="Shop price of ${p.name} (Rs)"></span></label><label class="prw"><small>Our price</small><span class="prf">Rs<input type="number" inputmode="numeric" min="1" max="1000000" step="1" value="${p.price}" data-pr="${p.id}" aria-label="Our price of ${p.name} (Rs)"></span></label><label class="prw"><small>Crossed price</small><span class="prf">Rs<input type="number" inputmode="numeric" min="0" max="1000000" step="1" value="${p.shown||""}" placeholder="${p.old0||"None"}" data-sp="${p.id}" aria-label="Crossed price customers see for ${p.name} (Rs). Empty = the shop price."></span></label><label class="prw"><small>Stock left</small><span class="prf"><input type="number" inputmode="numeric" min="0" max="1000000" step="1" value="${stkOf(p.id)??""}" placeholder="Not counted" data-sq="${p.id}" aria-label="How many ${p.name} are left (empty = not counted)"></span></label><label class="stk"><input type="checkbox" role="switch" data-nf="${p.id}"${p.nooff?"":" checked"} aria-label="Show % OFF and the crossed price to customers: ${p.name}"><span>${nfLab(p)}</span></label>
       ${offSpan(p)}${pfSpan(p)}${wlSpan(p)}</div>
-    <div class="pmeta"><label class="prw"><small>Size</small><input data-pz="${p.id}" value="${esc(p.size)}" maxlength="20" autocomplete="off" placeholder="e.g. 1 kg" aria-label="Size of ${p.name}"></label><label class="prw"><small>Category</small><select data-pc="${p.id}" aria-label="Category of ${p.name}">${Object.entries(CATS).map(([k,[n]])=>`<option value="${k}"${k===p.cat?" selected":""}>${esc(n)}</option>`).join("")}</select></label><label class="prw"><small>Kind</small><select data-pt="${p.id}" aria-label="Kind of ${p.name}"><option value="">None</option>${CATS[p.cat][2].map(t=>`<option${t===p.type?" selected":""}>${esc(t)}</option>`).join("")}</select></label><label class="prw"><small>Brand</small><input data-pb="${p.id}" value="${esc(p.brand)}" maxlength="30" list="apBrandL" autocomplete="off" placeholder="None" aria-label="Brand of ${p.name}"></label></div>
+    <div class="pmeta"><label class="prw"><small>Size</small><input data-pz="${p.id}" value="${esc(p.size)}" maxlength="20" autocomplete="off" placeholder="e.g. 1 kg" aria-label="Size of ${p.name}"></label><label class="prw"><small>Category</small><select data-pc="${p.id}" aria-label="Category of ${p.name}">${Object.entries(CATS).map(([k,[n]])=>`<option value="${k}"${k===p.cat?" selected":""}>${esc(n)}</option>`).join("")}</select></label><label class="prw"><small>Kind</small><select data-pt="${p.id}" aria-label="Kind of ${p.name}"><option value="">None</option>${CATS[p.cat][2].map(t=>`<option${t===p.type?" selected":""}>${esc(t)}</option>`).join("")}</select></label>${p.brand||apBrOpen===p.id?`<label class="prw"><small>Brand</small><input data-pb="${p.id}" value="${esc(p.brand)}" maxlength="30" list="apBrandL" autocomplete="off" placeholder="Type the brand" aria-label="Brand of ${p.name}"></label>`:""}</div>
     <div class="apbtn"><button type="button" class="ghost" data-psz="${p.id}" aria-label="Add another size of ${p.name}">+ Add size</button><label class="ghost upl"><input type="file" accept="image/*" class="sr" data-up="${p.id}" aria-label="${has?"Change":"Upload"} photo for ${p.name}">${has?"Change photo":"Add photo"}</label>${has?`<button type="button" class="rm" data-uprm="${p.id}" aria-label="Remove photo from ${p.name}">Remove</button>`:""}</div>
   </div>`}).join("")||`<p class="hint">${apF==="fav"&&!q?"No favorites yet. Tap the ☆ star on a product to add it here.":"No products found."}</p>`;
   selBar();
@@ -284,6 +287,10 @@ $("apList").addEventListener("change",e=>{
   const op=e.target.closest("[data-op]");if(op){saveOld(op);return}
   const sp=e.target.closest("[data-sp]");if(sp){apSP(sp);return}
   const lo=e.target.closest("[data-lo]");if(lo){setLoose(+lo.dataset.lo,lo.checked?1:0,lo);return}
+  const nob=e.target.closest("[data-nob]");if(nob){const id=+nob.dataset.nob,p=byId(id);if(!p)return;
+    if(nob.checked){if(p.brand||brName(p,"")!==p.name)setBrand(id,"",nob);else{apBrOpen=null;drawAP();$("apList").querySelector(`[data-nob="${id}"]`)?.focus()}}
+    else{apBrOpen=id;drawAP();$("apList").querySelector(`[data-pb="${id}"]`)?.focus()}   // the brand box opens; typing a brand saves it
+    return}
   const nf=e.target.closest("[data-nf]");if(nf){const id=+nf.dataset.nf;nf.disabled=LIVE;saveShow(id,{nooff:!nf.checked},null,()=>setOff(id));return}
   const cq=e.target.closest("[data-cs],[data-sq]");if(cq){saveCS(cq);return}
   const inp=e.target.closest("[data-up]");if(!inp)return;
@@ -462,7 +469,25 @@ let ptbBusy=false;
 const sizeOk=(p,v)=>{if(!v){toast("Please type a size, e.g. 1 kg.");return false}
   if(P.some(x=>x.id!==p.id&&sameNS(x,p.name,v,p.loose))){toast(p.name+" · "+v+" is already in the list.");return false}
   return true};
+// the name follows the brand: no brand = the kind ("Green gram"), a brand typed on a no-brand kind name = brand + kind.
+// A leading old brand or "No brand" is taken off. Other typed names stay.
+const brName=(p,v)=>{const nm=p.name,t=p.type;let base=nm;
+  for(const x of[p.brand,"No brand"])if(x&&nm.toLowerCase().startsWith(x.toLowerCase()+" ")){base=nm.slice(x.length+1);break}
+  if(!v)return t||base;
+  return t&&base.toLowerCase()===t.toLowerCase()?v+" "+t:nm};
+// a product's brand (v = "" for no brand). el = the switch or the brand box.
+const setBrand=async(id,v,el)=>{const p=byId(id);if(!p||ptbBusy)return;
+  const nn=brName(p,v),fs=el.matches("[data-nob]")?`[data-nob="${id}"]`:`[data-pb="${id}"]`;
+  const done=m=>{drawAP();($("apList").querySelector(fs)||$("apList").querySelector(`[data-nob="${id}"]`)||$("apQ")).focus();if(m)toast(m)};
+  if(v===p.brand&&nn===p.name){if(!v)apBrOpen=null;done();return}
+  if(nn!==p.name&&P.some(x=>x.id!==id&&sameNS(x,nn,p.size,p.loose))){if(p.brand)el.value=p.brand;done(nn+" · "+p.size+" is already in the list.");return}
+  const b={id,brand:v};if(nn!==p.name)b.name=nn;
+  if(LIVE){ptbBusy=true;el.disabled=true;const j=await apSave(b);ptbBusy=false;if(!j.ok){drawAP();return}}
+  else{if(b.name&&id<1000)delete b.name;Object.assign(p,b);ptb[id]=[p.cat,p.type,p.brand,p.size];svj("ptb",ptb);svj("pnew",pnew)}
+  apBrOpen=null;const q=byId(id)||p;drawChips();drawGrid();drawCats();drawHP();drawCart();
+  done(v?q.name+": brand "+v+" ✓":q.name+": no brand ✓")};
 const saveMeta=async el=>{
+  if("pb" in el.dataset){setBrand(+el.dataset.pb,npClean(el.value),el);return}
   const a=["pc","pt","pb","pz"].find(x=>x in el.dataset),id=+el.dataset[a],p=byId(id);if(!p||ptbBusy)return;
   const b={id};
   if(a==="pc"){if(el.value===p.cat||!CATS[el.value])return;b.cat=el.value;b.type=CATS[el.value][2].includes(p.type)?p.type:""}
