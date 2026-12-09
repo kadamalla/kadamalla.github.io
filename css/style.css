@@ -104,13 +104,14 @@ h2{font-size:20px;margin:24px 0 10px;letter-spacing:-.01em}
 .size{color:var(--mute);font-size:13px}
 /* on the product cards the size is red and bold, so it is easy to see */
 .card .size{color:var(--red);font-size:15px;font-weight:800}
-/* the Loose tag on the product photo, top right (the other tags are top left). c1 yellow, c2 red, c3 blue */
-.ltag{position:absolute;top:16px;right:16px;font-size:11px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;padding:4px 8px;border-radius:8px;line-height:1.2;box-shadow:0 1px 3px rgb(0 0 0/.25)}
-.ltag.c1,.lc.c1{background:#ffc928;color:#2a2100}
-.ltag.c2,.lc.c2{background:#d62828;color:#fff}
-.ltag.c3,.lc.c3{background:#1f6fd6;color:#fff}
-.dh .ltag{top:6px;right:6px}
-.card .tag~.ltag{top:48px}
+/* the Loose tag on the product photo, top right (the other tags are top left): a hang tag, pointed on the left,
+   a punched hole on the right (the mask cuts the hole, so the photo shows through). c1 yellow, c2 red, c3 blue */
+.ltag{--h:calc(100% - 11px) 50%;position:absolute;top:16px;right:16px;font-size:12px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;line-height:1.2;padding:6px 24px 6px 17px;border-radius:0 7px 7px 0;clip-path:polygon(12px 0,100% 0,100% 100%,12px 100%,0 50%);background-image:radial-gradient(circle at var(--h),#0000 3.5px,rgb(0 0 0/.28) 4px 5.5px,#0000 6px);-webkit-mask:radial-gradient(circle at var(--h),#0000 3.5px,#000 4px);mask:radial-gradient(circle at var(--h),#0000 3.5px,#000 4px)}
+.ltag.c1,.lc.c1{background-color:#ffc928;color:#2a2100}
+.ltag.c2,.lc.c2{background-color:#d62828;color:#fff}
+.ltag.c3,.lc.c3{background-color:#1f6fd6;color:#fff}
+.dh .ltag{top:6px;right:6px;font-size:10px;padding:4px 21px 4px 15px}
+.card .tag~.ltag{top:50px}
 .locol{display:inline-flex;gap:6px;align-items:center;margin-right:14px}
 .lc{min-height:32px;padding:0 10px;border-radius:8px;font-size:12px;font-weight:800;border:2px solid transparent;opacity:.5}
 .lc[aria-pressed=true]{opacity:1;border-color:var(--ink)}
