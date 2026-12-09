@@ -19,9 +19,9 @@ const CATS={
 };
 // old category keys (saved in some browsers) -> the new ones
 const OLD_CATS={oil:"seeni",noodles:"biscuits",tea:"drinks"};
-// put a new list of categories [{k, n, c, t}] in CATS (same object, new order)
-const setCats=L=>{if(!Array.isArray(L)||!L.length)return;for(const k in CATS)delete CATS[k];L.forEach(c=>{CATS[c.k]=[c.n,c.c,Array.isArray(c.t)?c.t:[]]})};
-const catList=()=>Object.entries(CATS).map(([k,[n,c,t]])=>({k,n,c,t:[...t]}));
+// put a new list of categories [{k, n, c, t, i}] in CATS (same object, new order). i = the tile photo ("" = none)
+const setCats=L=>{if(!Array.isArray(L)||!L.length)return;for(const k in CATS)delete CATS[k];L.forEach(c=>{CATS[c.k]=[c.n,c.c,Array.isArray(c.t)?c.t:[],typeof c.i==="string"?c.i:""]})};
+const catList=()=>Object.entries(CATS).map(([k,[n,c,t,i]])=>({k,n,c,t:[...t],i:i||""}));
 // One product = one size. Products of the same category, kind and brand (or name) are shown as one card with size buttons.
 // [id, name, size, category, price, oldPrice, shape, popularity, kind]
 const P=[
@@ -106,8 +106,8 @@ let pimg={};try{pimg=JSON.parse(localStorage.getItem("pimg")||"{}")||{}}catch(e)
 // no photo: the photo of another size of the same product, else a drawing
 const ppic=p=>{const im=pimg[p.id]||pimg[(sizesOf(p).find(x=>pimg[x.id])||{}).id];return im?`<img src="${im}" alt="">`:pack(p.shape,CATS[p.cat][1])};
 
-// category tiles on the home page: the drawing (or photo) of the most popular item in each category
+// category tiles on the home page: the photo the admin chose, else the drawing (or photo) of the most popular item in each category
 // customers only see categories that have products (a new, empty category stays hidden until it has one)
-const drawCats=()=>{$("cats").innerHTML=Object.entries(CATS).filter(([k])=>P.some(p=>p.cat===k)).map(([k,[n,c]])=>{const top=P.filter(p=>p.cat===k).sort((a,b)=>b.pop-a.pop)[0];
-  return`<a class="cat" href="#products" data-cat="${k}"><i style="${tint(c)}">${top?ppic(top):""}</i><span>${n}</span></a>`}).join("")};
+const drawCats=()=>{$("cats").innerHTML=Object.entries(CATS).filter(([k])=>P.some(p=>p.cat===k)).map(([k,[n,c,,im]])=>{const top=P.filter(p=>p.cat===k).sort((a,b)=>b.pop-a.pop)[0];
+  return`<a class="cat" href="#products" data-cat="${k}"><i style="${tint(c)}">${im?`<img src="${im}" alt="">`:top?ppic(top):""}</i><span>${n}</span></a>`}).join("")};
 drawCats();

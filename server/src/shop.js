@@ -4,9 +4,9 @@
 
    Customer and shop page:
      GET  /api/shop              products and settings      -> {ok, products, packs, site, areas, slots, cats, share}
-                                 cats: [{k, n, c, t}] key, name, colour, kinds (in this order)
+                                 cats: [{k, n, c, t, i}] key, name, colour, kinds (in this order), tile photo ("" = the top product's photo)
                                  share: {on}. product.wal: wallet cents for one (0 = none)
-     GET  /api/pic/<key>?v=..    a photo (product, pack, home page)
+     GET  /api/pic/<key>?v=..    a photo (product, pack, category, home page)
      POST /api/order             {items:[[id,qty]], area, addr, note, day, slot, name, pay, lat?, lng?, packs?:[{id, items:[[id,qty]]}], total?, wuse?}
                                  -> {ok, order}   (logged in only; prices come from the database.
                                     total = what the customer saw; if prices changed meanwhile -> 409 + reload.
@@ -25,7 +25,8 @@
                                  auto: true = the price follows the shop price and cost again (see Customer share)
                                  A new product may leave out the price when the customer share is on and it has a shop price
                                  and a cost: it gets the auto price.
-     POST /api/admin/cats        {cats:[{k?, n, c, t:[kinds]}], ren?:[[k, old kind, new kind]]} -> {ok, cats, products?}
+     POST /api/admin/cats        {cats:[{k?, n, c, t:[kinds], i?}], ren?:[[k, old kind, new kind]]} -> {ok, cats, products?}
+                                 i: the tile photo (its /api/pic url, a new photo, or "" for none)
                                  a new category has no k. A category or kind that still has products can not be removed.
      GET  /api/admin/costs       -> {ok, costs: {id: cost}, manual: [ids of prices typed by hand], share: {on, off, wal}}
      POST /api/admin/share       {on, off, wal} -> {ok, share, n, products}   (n = prices changed)
@@ -69,7 +70,7 @@ const PAY = "Cash on delivery";
 const ADM_COOKIE = "kd_adm", ADM_LIFE = 7 * 86400;
 const PIC_MAX = 1500000;                  // characters of one photo (about 1.1 MB)
 const PIC_RE = /^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/]+=*)$/;
-const PIC_KEY = /^(p-\d{1,15}|k-\d{1,15}|hero|ad|ev[0-2])$/;
+const PIC_KEY = /^(p-\d{1,15}|k-\d{1,15}|c-[a-z0-9]{1,24}|hero|ad|ev[0-2])$/;
 const SH = { hal: "sack", biscuits: "box", drinks: "bottle", choc: "box", sauce: "bottle", home: "box" };
 const MAX_CATS = 20, MAX_TYPES = 40;
 
@@ -558,7 +559,7 @@ async function saveShare(env, b) {
 async function saveCats(env, b) {
   const db = env.DB, L = b.cats, old = await getCats(db), oldK = new Set(old.map(c => c.k));
   if (!Array.isArray(L) || !L.length || L.length > MAX_CATS) return fail(`You can have 1 to ${MAX_CATS} categories.`);
-  const out = [];
+  const out = [], steps = [];
   for (const [i, c] of L.entries()) {
     const n = clean(c && c.n, 30), col = typeof (c && c.c) === "string" && /^#[0-9a-f]{6}$/i.test(c.c) ? c.c.toLowerCase() : null;
     if (!n || n.length < 2) return fail("Each category needs a name.", 400, { cat: i, field: "n" });
@@ -581,8 +582,13 @@ async function saveCats(env, b) {
       const base = n.toLowerCase().replace(/[^a-z0-9]+/g, "").slice(0, 16) || "cat";
       k = base; for (let j = 2; oldK.has(k) || out.some(x => x.k === k); j++) k = base + j;
     }
-    out.push({ k, n, c: col, t });
+    // the tile photo; with none, the tile shows the photo of the most popular product
+    const img = await picField(db, "c-" + k, c.i, steps);
+    if (img === false) return fail("This photo could not be saved. Please try another photo.", 400, { cat: i, field: "i" });
+    out.push({ k, n, c: col, t, i: img });
   }
+  // photos of categories that were removed
+  for (const c of old) if (!out.some(x => x.k === c.k)) steps.push(db.prepare("DELETE FROM pics WHERE k = ?").bind("c-" + c.k));
   // renamed kinds: [category key, old name, new name]
   const R = Array.isArray(b.ren) ? b.ren.slice(0, 200) : [], ren = [];
   for (const r of R) {
@@ -601,7 +607,7 @@ async function saveCats(env, b) {
     const ty = ren.find(x => x[0] === r.cat && x[1] === r.type)?.[2] ?? r.type;
     if (ty && !c.t.includes(ty)) return fail(`${c.n}: "${r.type}" still has ${r.n} product${s}. Move them to another kind first.`, 400, { field: "cats" });
   }
-  const steps = ren.map(([k, from, to]) => db.prepare("UPDATE products SET type = ? WHERE cat = ? AND type = ?").bind(to, k, from));
+  for (const [k, from, to] of ren) steps.push(db.prepare("UPDATE products SET type = ? WHERE cat = ? AND type = ?").bind(to, k, from));
   steps.push(putKv(db, "cats", out));
   await db.batch(steps);
   let products;

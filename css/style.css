@@ -1093,6 +1093,12 @@ div.dal .order{justify-self:start}
 .cek button{width:36px;height:40px;font-size:18px;color:var(--mute)}
 .cen:focus,.cek input:focus{outline:none;box-shadow:inset 0 0 0 2px var(--green);border-radius:10px}
 .cerow .rm.del{justify-self:start;padding-left:0}
+.cepic{display:flex;gap:12px;align-items:center}
+.cepic .bspic{grid-row:auto;flex:none}
+.cepic small{display:block;color:var(--mute);font-size:13px}
+.cepb{display:flex;gap:14px}
+.cepb .lnk{padding:0}
+.cepb .lnk.del{color:var(--red)}
 .ce .addbtn{margin-top:10px}
 /* ---------- Admin: Brands & sizes (js/admin-brands.js) ---------- */
 .bsh{font-size:16px;margin:18px 0 8px}
