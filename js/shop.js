@@ -20,11 +20,11 @@ const ctrl=p=>{
 
 // one product card (used on the products page and in "Popular products" on the home page)
 // G: all sizes of this product (only on the products page): a button for each size
-const szBtns=(p,G)=>`<div class="sizes" role="group" aria-label="Size of ${p.name}">${G.map(x=>`<button type="button" class="sz${isOut(x.id)?" oos":""}" data-sz="${x.id}" aria-pressed="${x.id===p.id}">${x.size}${cart[x.id]?`<b> ×${cart[x.id]}</b>`:""}</button>`).join("")}</div>`;
+const szBtns=(p,G)=>`<div class="sizes" role="group" aria-label="Size of ${esc(fullN(p))}">${G.map(x=>`<button type="button" class="sz${isOut(x.id)?" oos":""}" data-sz="${x.id}" aria-pressed="${x.id===p.id}">${x.size}${cart[x.id]?`<b> ×${cart[x.id]}</b>`:""}</button>`).join("")}</div>`;
 const cardHTML=(p,G)=>{
   const c=CATS[p.cat][1],off=offP(p),out=isOut(p.id);
   const tag=out?`<span class="tag oos">Out of stock</span>`:off?`<span class="tag off">${off}% OFF</span>`:pnew.some(x=>x.id===p.id)?`<span class="tag new">New</span>`:p.pop>=10?`<span class="tag best">Best seller</span>`:"";
-  return`<article class="card${out?" oos":""}"><div class="pic" data-add="${p.id}" style="${tint(c)}">${ppic(p)}${p.loose||p.pkt?ltagH(p)+tag:""}${nbTag(p)}</div>${p.loose||p.pkt?"":tag}<h3><button class="pname" data-add="${p.id}">${p.name}</button></h3>${G&&G.length>1?szBtns(p,G):`<span class="size">${p.size}</span>`}${!out&&stkOf(p.id)!==null&&stkOf(p.id)<=10?`<span class="few">Only ${stkOf(p.id)} left</span>`:""}${!out?walTag(p):""}<div class="cfoot"><span class="price">${wasHTML(p)}${rs(p.price)}</span>${ctrl(p)}</div></article>`;
+  return`<article class="card${out?" oos":""}"><div class="pic" data-add="${p.id}" style="${tint(c)}">${ppic(p)}${p.loose||p.pkt?ltagH(p)+tag:""}${nbTag(p)}</div>${p.loose||p.pkt?"":tag}<h3><button class="pname" data-add="${p.id}">${esc(fullN(p))}</button></h3>${G&&G.length>1?szBtns(p,G):`<span class="size">${p.size}</span>`}${!out&&stkOf(p.id)!==null&&stkOf(p.id)<=10?`<span class="few">Only ${stkOf(p.id)} left</span>`:""}${!out?walTag(p):""}<div class="cfoot"><span class="price">${wasHTML(p)}${rs(p.price)}</span>${ctrl(p)}</div></article>`;
 };
 const drawPop=()=>{$("popGrid").innerHTML=P.filter(p=>!isOut(p.id)).sort((a,b)=>b.pop-a.pop).slice(0,10).map(cardHTML).join("")};
 
@@ -47,8 +47,8 @@ const drawGrid=()=>{
   const T=st.cat!=="all"&&!st.q&&!st.offers?kindsOf(st.cat):[];
   const list=P.filter(p=>(st.cat==="all"||p.cat===st.cat)&&!(T.length&&T.includes(p.type))&&(!st.offers||p.old)&&(!st.q||[p.name,p.brand,p.type,CATS[p.cat][0]].join(" ").toLowerCase().includes(st.q)));
   const s={pop:(a,b)=>b.pop-a.pop,low:(a,b)=>a.price-b.price,high:(a,b)=>b.price-a.price,name:(a,b)=>a.name.localeCompare(b.name)}[st.sort];
-  // one card for each brand: the size the customer chose, else the most popular one in stock
-  const G=new Map();list.forEach(p=>{const k=gkey(p);G.has(k)?G.get(k).push(p):G.set(k,[p])});
+  // one card for each brand and flavour: the size the customer chose, else the most popular one in stock
+  const G=new Map();list.forEach(p=>{const k=fkey(p);G.has(k)?G.get(k).push(p):G.set(k,[p])});
   const cards=[...G].map(([k,L])=>{L.sort((a,b)=>a.price-b.price||a.id-b.id);
     const d=[...L].sort((a,b)=>isOut(a.id)-isOut(b.id)||b.pop-a.pop)[0];return{p:L.find(x=>x.id===gsel[k])||d,d,L}});
   // the order uses the usual size, so a card stays in its place when the customer taps another size
@@ -87,7 +87,7 @@ const drawPack=()=>{
   $("kCount").textContent=k?k+(k===1?" product":" products"):"";
   $("rows").innerHTML=items.length?pkBox()+items.map(({p,q})=>{const c=CATS[p.cat][1],L=lockQ(p.id),mx=maxQ(p.id),ov=!isOut(p.id)&&q>mx;return`<div class="row${isOut(p.id)||ov?" oos":""}">
       <div class="pic" style="${tint(c)}">${ppic(p)}</div>
-      <div><h3>${p.name}${p.loose?` <small class="lmini c${p.loose}">Loose</small>`:""}</h3><span class="size">${p.size} · ${rs(p.price)} each</span>${isOut(p.id)?`<span class="oosT">Out of stock. Please remove it.</span>`:ov?`<span class="oosT">Only ${mx} left. Please change it to ${mx} or less.</span>`:L?`<span class="lockT">${L} in your ready pack · you can add more, not less</span>`:""}</div>
+      <div><h3>${esc(fullN(p))}${p.loose?` <small class="lmini c${p.loose}">Loose</small>`:""}</h3><span class="size">${p.size} · ${rs(p.price)} each</span>${isOut(p.id)?`<span class="oosT">Out of stock. Please remove it.</span>`:ov?`<span class="oosT">Only ${mx} left. Please change it to ${mx} or less.</span>`:L?`<span class="lockT">${L} in your ready pack · you can add more, not less</span>`:""}</div>
       <div class="rowb">
         <div class="qty"><button data-dec="${p.id}" aria-label="Remove one ${p.name}"${q<=L?" disabled":""}>−</button><input type="number" inputmode="numeric" min="${L}" max="${mx}" value="${q}" data-qty="${p.id}" aria-label="${p.name} quantity"><button data-inc="${p.id}" aria-label="Add one ${p.name}"${q>=mx?" disabled":""}>+</button></div>
         <div style="text-align:right"><div class="line">${rs(p.price*q)}</div>${L?"":`<button class="rm" data-rm="${p.id}">Remove</button>`}</div>
@@ -141,7 +141,7 @@ const fee=()=>{const a=areas[$("cArea").value];if($("cArea").value===""||!a)retu
 const coWal=bill=>LIVE&&$("coW").checked&&wBal>=100?Math.min(Math.floor(wBal/100)*100,Math.max(0,bill)*100):0;
 const drawCo=()=>{
   const{t}=totals();const items=Object.entries(cart).map(([id,q])=>({p:P.find(x=>x.id==id),q})).filter(x=>x.p);
-  $("coItems").innerHTML=items.map(({p,q})=>`<div class="mi"><i style="${tint(CATS[p.cat][1])}">${ppic(p)}</i><span>${q} × ${p.name}${p.loose?` <small class="lmini c${p.loose}">Loose</small>`:""}</span><span>${rs(p.price*q)}</span></div>`).join("");
+  $("coItems").innerHTML=items.map(({p,q})=>`<div class="mi"><i style="${tint(CATS[p.cat][1])}">${ppic(p)}</i><span>${q} × ${esc(fullN(p))}${p.loose?` <small class="lmini c${p.loose}">Loose</small>`:""}</span><span>${rs(p.price*q)}</span></div>`).join("");
   // subtotal is at the normal price; the discount row shows what the offers save
   const sub=items.reduce((a,{p,q})=>a+(p.old||p.price)*q,0),disc=sub-t;
   const d=fee();$("coSub").textContent=rs(sub);$("coDiscR").hidden=!disc;$("coDisc").textContent="− "+rs(disc);

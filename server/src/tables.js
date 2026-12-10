@@ -52,6 +52,7 @@ const SQL = [
 //   products.nooff: 1 = show no crossed price and no % OFF for this product
 //   products.loose: the "Loose" tag on the photo (sold loose, no packet): 0 = none, 1 = yellow, 2 = red, 3 = blue
 //   products.pkt:   the "Packet" tag on the photo, the same colours. One tag at a time: loose > 0 means pkt = 0.
+//   products.flav:  the flavour ("" = none), e.g. Chicken. The shop shows a Flavour row when a brand has 2 or more.
 //   users.lang:     the site language the customer chose ("en", "si", "" = not chosen yet)
 const NEW_COLS = [
   ["products", "stock", "ALTER TABLE products ADD COLUMN stock INTEGER CHECK (stock IS NULL OR stock >= 0)"],
@@ -63,6 +64,7 @@ const NEW_COLS = [
   ["products", "nooff", "ALTER TABLE products ADD COLUMN nooff INTEGER NOT NULL DEFAULT 0"],
   ["products", "loose", "ALTER TABLE products ADD COLUMN loose INTEGER NOT NULL DEFAULT 0"],
   ["products", "pkt", "ALTER TABLE products ADD COLUMN pkt INTEGER NOT NULL DEFAULT 0"],
+  ["products", "flav", "ALTER TABLE products ADD COLUMN flav TEXT NOT NULL DEFAULT ''"],
   ["users", "lang", "ALTER TABLE users ADD COLUMN lang TEXT NOT NULL DEFAULT ''"]
 ];
 

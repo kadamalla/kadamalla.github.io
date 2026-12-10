@@ -41,12 +41,12 @@ const Lang=(()=>{
 
     // ----- product cards, product popup, ready pack popup -----
     "Add":"දමන්න","Added":"දැම්මා","New":"අලුත්","Loose":"ලූස්","Packet":"පැකට්","No brand":"බ්‍රෑන්ඩ් නැති","Best seller":"වැඩියෙන්ම විකිණෙන","Out of stock":"තොග නැත",
-    "{0}% OFF":"{0}% අඩුවෙන්","{0} in pack":"මල්ලේ {0}","Choose size":"ප්‍රමාණය තෝරන්න","Choose brand":"වෙළඳ නාමය තෝරන්න",
+    "{0}% OFF":"{0}% අඩුවෙන්","{0} in pack":"මල්ලේ {0}","Choose size":"ප්‍රමාණය තෝරන්න","Brand":"වෙළඳ නාමය","Size":"ප්‍රමාණය","Flavour":"රසය","Regular":"සාමාන්‍ය","Choose brand":"වෙළඳ නාමය තෝරන්න",
     "{0} brand · from {1}":"වෙළඳ නාම {0} · {1} සිට","{0} brands · from {1}":"වෙළඳ නාම {0} · {1} සිට","from {0}":"{0} සිට",
     "One more":"තව එකක්","One less":"එකක් අඩුවෙන්","Add one":"එකක් දමන්න","Remove one":"එකක් අඩු කරන්න",
     "How many to add?":"කීයක් දමන්නද?","Add to pack · {0}":"බඩු මල්ලට දමන්න · {0}","Add to pack":"බඩු මල්ලට දමන්න",
     "You already have {0} in your pack.":"ඔබේ බඩු මල්ලේ දැනටමත් {0}ක් තියෙනවා.",
-    "Pack total after this":"මේකත් එක්ක මල්ලේ මුළු මුදල","Your pack total after this":"මේකත් එක්ක ඔබේ මල්ලේ මුළු මුදල",
+    "Pack total after this":"මේකත් එක්ක මල්ලේ මුළු මුදල","You are adding":"ඔබ දමන්නේ","Your pack total after this":"මේකත් එක්ක ඔබේ මල්ලේ මුළු මුදල",
     "After this, add {0} more to place your order.":"ඇණවුම් කරන්න මේකට පස්සේ තවත් {0}ක බඩු දමන්න.",
     "Your pack will be ready to order.":"ඔබේ බඩු මල්ල ඇණවුම් කරන්න සූදානම් වෙයි.",
     "Sorry, this item is out of stock right now.":"සමාවෙන්න, මේ බඩුව දැනට තොග නැත.","Sorry, this item is out of stock.":"සමාවෙන්න, මේ බඩුව තොග නැත.",

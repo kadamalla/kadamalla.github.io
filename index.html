@@ -418,6 +418,7 @@
         <label class="f">Category<select id="npCat"><option value="">Choose…</option></select><span class="err">Choose a category</span></label>
         <label class="f">Kind (optional)<select id="npType"><option value="">None</option></select></label>
         <label class="f">Brand (optional)<input id="npBrand" maxlength="30" list="npBrandL" autocomplete="off" placeholder="e.g. Nipuna"><datalist id="npBrandL"></datalist></label>
+        <label class="f">Flavour (optional)<input id="npFl" maxlength="30" list="apFlL" autocomplete="off" placeholder="e.g. Chicken"></label>
         <label class="f">Product name<input id="npName" maxlength="40" placeholder="e.g. Nipuna Keeri samba"><span class="err">Enter a product name</span></label>
         <label class="f">Size<input id="npSize" maxlength="20" placeholder="e.g. 100 g, 1 kg, 1 L"><span class="err">Enter the size</span></label>
         <label class="f">Buying price (Rs)<small>What you pay for one. Only you see it.</small><input id="npCost" type="number" inputmode="numeric" min="0" max="1000000" step="1" placeholder="e.g. 200"><span class="err">A whole number up to 1,000,000</span></label>
@@ -440,7 +441,7 @@
       <button class="order del" id="apSelD" type="button"></button>
       <small class="hint" id="apSelW" hidden>Deleted products can't be brought back.</small>
     </div>
-    <datalist id="apBrandL"></datalist>
+    <datalist id="apBrandL"></datalist><datalist id="apFlL"></datalist>
   </section>
   <section id="vAdmB" hidden>
     <div class="phead"><h1>Brands &amp; sizes</h1><span id="bsCount"></span></div>
@@ -457,6 +458,7 @@
       <div class="bsnewg">
         <label class="f" id="bsNmW" hidden>Product name<input id="bsNm" maxlength="40" autocomplete="off" placeholder="e.g. Red lentils"><span class="err">Enter a product name</span></label>
         <label class="f"><span id="bsBrT">Brand</span><input id="bsBr" maxlength="30" list="bsBrL" autocomplete="off" placeholder="e.g. Araliya"><span class="err">Enter the brand</span></label>
+        <label class="f">Flavour (optional)<input id="bsFl" maxlength="30" list="bsFlL" autocomplete="off" placeholder="e.g. Chicken"></label>
         <label class="f">Size<input id="bsSz" maxlength="20" autocomplete="off" placeholder="e.g. 5 kg"><span class="err">Enter the size</span></label>
         <label class="f">Buying price (Rs)<input id="bsCs" type="number" inputmode="numeric" min="0" max="1000000" step="1" placeholder="Only you see it"><span class="err">A whole number up to 1,000,000</span></label>
         <label class="f">Shop price (Rs)<input id="bsOp" type="number" inputmode="numeric" min="0" max="1000000" step="1" placeholder="In other shops"><span class="err">A whole number up to 1,000,000</span></label>
@@ -467,7 +469,7 @@
     </form>
     <h2 class="bsh" id="bsH">3. Brands</h2>
     <div class="bslist" id="bsList"></div>
-    <datalist id="bsBrL"></datalist>
+    <datalist id="bsBrL"></datalist><datalist id="bsFlL"></datalist>
   </section>
 
   <section id="vAdmL" hidden>

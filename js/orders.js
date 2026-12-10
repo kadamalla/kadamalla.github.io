@@ -160,7 +160,7 @@ const edCalc=(o,its)=>{
   const was=new Map(o.items.map(x=>[x[0],x]));let sub=0,disc=0;
   const items=its.map(([id,q])=>{let it=was.get(id);
     if(it)it=[it[0],it[1],it[2],q,it[4],it[5]||0,it[6]||0];
-    else{const p=byId(id);if(!p)return null;it=[p.id,p.name,p.size,q,p.price,p.old>p.price?p.old:0,+p.wal||0]}
+    else{const p=byId(id);if(!p)return null;it=[p.id,fullN(p),p.size,q,p.price,p.old>p.price?p.old:0,+p.wal||0]}
     sub+=q*it[4];if(it[5]>it[4])disc+=q*(it[5]-it[4]);return it}).filter(Boolean);
   const ok=n=>Number.isInteger(n)&&n>=0;
   const base=ok(o.areaFee)?o.areaFee:o.fee||(areas.find(a=>a.name===o.area)||{}).fee||0,free=ok(o.freeOver)?o.freeOver:+site.freeOver||0;
@@ -177,7 +177,7 @@ const edHTML=o=>{
   ${r.items.map(([id,nm,sz,q,pr])=>`<div class="aoer"><span class="aoen"><b>${esc(nm)}</b> <small>${esc(sz)} · ${rs(pr)} each</small></span>
     <div class="qty"><button type="button" data-eq="-1" data-ei="${id}" aria-label="One less ${esc(nm)}"${q<=1||busy?" disabled":""}>−</button><input type="number" inputmode="numeric" min="1" max="${MAXQ}" value="${q}" data-eqi="${id}" aria-label="${esc(nm)} quantity"${dis}><button type="button" data-eq="1" data-ei="${id}" aria-label="One more ${esc(nm)}"${q>=MAXQ||busy?" disabled":""}>+</button></div>
     <b class="aoel" data-el="${id}">${rs(q*pr)}</b><button type="button" class="rm" data-erm data-ei="${id}"${dis}>Remove</button></div>`).join("")}
-  ${add.length?`<label class="f aoeadd">Add a product<select data-esel${dis}><option value="">Choose a product…</option>${add.map(p=>`<option value="${p.id}">${esc(p.name)} ${esc(p.size)} · ${rs(p.price)}</option>`).join("")}</select></label>`:""}
+  ${add.length?`<label class="f aoeadd">Add a product<select data-esel${dis}><option value="">Choose a product…</option>${add.map(p=>`<option value="${p.id}">${esc(fullN(p))} ${esc(p.size)} · ${rs(p.price)}</option>`).join("")}</select></label>`:""}
   <div class="mini aoesum">${edSum(o,r)}</div>
   <div class="btns"><button type="button" class="order" data-esave${dis}>${busy?"Saving…":"Save items"}</button><button type="button" class="ghost" data-ecan${dis}>Cancel</button></div></div>`;
 };

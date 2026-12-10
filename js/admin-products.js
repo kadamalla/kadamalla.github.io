@@ -127,7 +127,7 @@ const twinTxt=(p,lo)=>p.name+" · "+p.size+(lo?" is already in the list as loose
 const tagBtns=(lo,pk,ka,ca)=>{const c=lo||pk;return`<span class="locol" role="group" aria-label="Tag">${[["lo","Loose",lo],["pk","Packet",pk]].map(([k,t,v])=>`<button type="button" class="lk" ${ka} data-k="${k}" aria-pressed="${!!v}">${t}</button>`).join("")}</span><span class="locol" role="group" aria-label="Tag colour">${[1,2,3].map(i=>`<button type="button" class="lc c${i}" ${ca} data-c="${i}" aria-pressed="${c===i}">${LCOL[i]}</button>`).join("")}</span>`};
 // el = the switch or button tapped
 const setTag=(id,lo,pk,el)=>{const p=byId(id);if(!p)return;pk=lo?0:pk;
-  if(!!lo!==!!p.loose&&P.some(x=>x.id!==id&&sameNS(x,p.name,p.size,lo))){drawAP();toast(twinTxt(p,lo));return}
+  if(!!lo!==!!p.loose&&P.some(x=>x.id!==id&&sameNS(x,p.name,p.size,lo,p.flav))){drawAP();toast(twinTxt(p,lo));return}
   const fs=el.matches("[data-lo]")?`[data-lo="${id}"]`:el.matches("[data-lk]")?`[data-lk="${id}"][data-k="${el.dataset.k}"]`:`[data-lc="${id}"][data-c="${el.dataset.c}"]`;
   const done=q=>{drawAP();($("apList").querySelector(fs)||$("apQ")).focus();if(!q)return;drawGrid();drawHP();drawCart();toast(q.name+" "+q.size+tagTxt(q.loose,q.pkt))};
   if(LIVE){el.disabled=true;apSave({id,loose:lo,pkt:pk}).then(j=>done(j.ok&&j.p));return}
@@ -180,6 +180,7 @@ const drawAP=()=>{
   const list=P.filter(p=>(apF!=="fav"||isFav(p.id))&&(apF!=="out"||isOut(p.id))&&(apF!=="low"||low(p))&&(apF!=="nophoto"||!pimg[p.id])&&(!q||[p.name,p.brand,p.type,CATS[p.cat][0]].join(" ").toLowerCase().includes(q)))
     .sort((a,b)=>isFav(b.id)-isFav(a.id)||co.indexOf(a.cat)-co.indexOf(b.cat)||ki(a)-ki(b)||(a.brand||a.name).localeCompare(b.brand||b.name)||a.name.localeCompare(b.name)||a.price-b.price);
   $("apBrandL").innerHTML=[...new Set(P.map(p=>p.brand).filter(Boolean))].sort().map(b=>`<option value="${esc(b)}">`).join("");
+  $("apFlL").innerHTML=[...new Set(P.map(p=>p.flav).filter(Boolean))].sort().map(b=>`<option value="${esc(b)}">`).join("");
   $("apCount").textContent=list.length+(list.length===1?" product":" products");
   $("apList").innerHTML=list.map(p=>{const has=!!pimg[p.id],fv=isFav(p.id),out=isOut(p.id),sl=canDel(p)&&psel.has(p.id);return`<div class="aprow${fv?" isfav":""}${out?" out":""}${sl?" sel":""}">
     ${canDel(p)?`<label class="psel" title="Select"><input type="checkbox" data-psel="${p.id}"${sl?" checked":""} aria-label="Select ${esc(p.name)} ${esc(p.size)}"></label>`:""}<div class="pic" style="${tint(CATS[p.cat][1])}">${ppic(p)}</div>
@@ -187,7 +188,7 @@ const drawAP=()=>{
     <button type="button" class="fav" data-fav="${p.id}" aria-pressed="${fv}" aria-label="Favorite: ${p.name}" title="${fv?"Remove from favorites":"Add to favorites"}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1 6.2L12 17.3 6.5 20.2l1-6.2L3 9.6l6.2-.9z"/></svg></button>
     <div class="prs"><label class="prw"><small>Buying price <i>(only you see it)</i></small><span class="prf">Rs<input type="number" inputmode="numeric" min="0" max="1000000" step="1" value="${pcost[p.id]||""}" placeholder="None" data-cs="${p.id}" aria-label="Buying price of ${p.name}: what you pay for one (Rs). Only you see it."></span></label><label class="prw"><small>Shop price</small><span class="prf">Rs<input type="number" inputmode="numeric" min="1" max="1000000" step="1" value="${p.old0||""}" placeholder="None" data-op="${p.id}" aria-label="Shop price of ${p.name} (Rs)"></span></label><label class="prw"><small>Our price</small><span class="prf">Rs<input type="number" inputmode="numeric" min="1" max="1000000" step="1" value="${p.price}" data-pr="${p.id}" aria-label="Our price of ${p.name} (Rs)"></span></label><label class="prw"><small>Crossed price</small><span class="prf">Rs<input type="number" inputmode="numeric" min="0" max="1000000" step="1" value="${p.shown||""}" placeholder="${p.old0||"None"}" data-sp="${p.id}" aria-label="Crossed price customers see for ${p.name} (Rs). Empty = the shop price."></span></label><label class="prw"><small>Stock left</small><span class="prf"><input type="number" inputmode="numeric" min="0" max="1000000" step="1" value="${stkOf(p.id)??""}" placeholder="Not counted" data-sq="${p.id}" aria-label="How many ${p.name} are left (empty = not counted)"></span></label><label class="stk"><input type="checkbox" role="switch" data-nf="${p.id}"${p.nooff?"":" checked"} aria-label="Show % OFF and the crossed price to customers: ${p.name}"><span>${nfLab(p)}</span></label>
       ${offSpan(p)}${pfSpan(p)}${wlSpan(p)}</div>
-    <div class="pmeta"><label class="prw"><small>Size</small><input data-pz="${p.id}" value="${esc(p.size)}" maxlength="20" autocomplete="off" placeholder="e.g. 1 kg" aria-label="Size of ${p.name}"></label><label class="prw"><small>Category</small><select data-pc="${p.id}" aria-label="Category of ${p.name}">${Object.entries(CATS).map(([k,[n]])=>`<option value="${k}"${k===p.cat?" selected":""}>${esc(n)}</option>`).join("")}</select></label><label class="prw"><small>Kind</small><select data-pt="${p.id}" aria-label="Kind of ${p.name}"><option value="">None</option>${CATS[p.cat][2].map(t=>`<option${t===p.type?" selected":""}>${esc(t)}</option>`).join("")}</select></label>${p.brand||apBrOpen===p.id?`<label class="prw"><small>Brand</small><input data-pb="${p.id}" value="${esc(p.brand)}" maxlength="30" list="apBrandL" autocomplete="off" placeholder="Type the brand" aria-label="Brand of ${p.name}"></label>`:""}</div>
+    <div class="pmeta"><label class="prw"><small>Size</small><input data-pz="${p.id}" value="${esc(p.size)}" maxlength="20" autocomplete="off" placeholder="e.g. 1 kg" aria-label="Size of ${p.name}"></label><label class="prw"><small>Category</small><select data-pc="${p.id}" aria-label="Category of ${p.name}">${Object.entries(CATS).map(([k,[n]])=>`<option value="${k}"${k===p.cat?" selected":""}>${esc(n)}</option>`).join("")}</select></label><label class="prw"><small>Kind</small><select data-pt="${p.id}" aria-label="Kind of ${p.name}"><option value="">None</option>${CATS[p.cat][2].map(t=>`<option${t===p.type?" selected":""}>${esc(t)}</option>`).join("")}</select></label>${p.brand||apBrOpen===p.id?`<label class="prw"><small>Brand</small><input data-pb="${p.id}" value="${esc(p.brand)}" maxlength="30" list="apBrandL" autocomplete="off" placeholder="Type the brand" aria-label="Brand of ${p.name}"></label>`:""}${p.type||p.flav?`<label class="prw"><small>Flavour</small><input data-pfl="${p.id}" value="${esc(p.flav||"")}" maxlength="30" list="apFlL" autocomplete="off" placeholder="None" aria-label="Flavour of ${p.name}"></label>`:""}</div>
     <div class="apbtn"><button type="button" class="ghost" data-psz="${p.id}" aria-label="Add another size of ${p.name}">+ Add size</button><label class="ghost upl"><input type="file" accept="image/*" class="sr" data-up="${p.id}" aria-label="${has?"Change":"Upload"} photo for ${p.name}">${has?"Change photo":"Add photo"}</label>${has?`<button type="button" class="rm" data-uprm="${p.id}" aria-label="Remove photo from ${p.name}">Remove</button>`:""}</div>
   </div>`}).join("")||`<p class="hint">${apF==="fav"&&!q?"No favorites yet. Tap the ☆ star on a product to add it here.":"No products found."}</p>`;
   selBar();
@@ -369,10 +370,11 @@ const npCats=()=>{const v=$("npCat").value;
   $("npCat").value=CATS[v]?v:"";npKinds()};
 npCats();
 // the name is brand + kind (e.g. "Nipuna Keeri samba") until the admin types their own
-const npName=()=>{if(npAuto)$("npName").value=[npClean($("npBrand").value),$("npType").value].filter(Boolean).join(" ")};
+const npName=()=>{if(npAuto)$("npName").value=[npClean($("npBrand").value),$("npType").value,npClean($("npFl").value)].filter(Boolean).join(" ")};
 $("npCat").addEventListener("change",()=>{npKinds();npName()});
 $("npType").addEventListener("change",npName);
 $("npBrand").addEventListener("input",npName);
+$("npFl").addEventListener("input",npName);
 $("npName").addEventListener("input",()=>{npAuto=!$("npName").value.trim()});
 const npThumb=()=>{$("npThumb").innerHTML=npImg?`<img src="${npImg}" alt="Photo of the new product">`:"No photo";$("npThumb").classList.toggle("has",!!npImg);$("npPicRm").hidden=!npImg;$("npPicT").textContent=npImg?"Change photo":"Add photo"};
 const NP_OFF=$("npOff").textContent;
@@ -397,7 +399,7 @@ const npReset=()=>{$("npForm").reset();npImg=null;npAuto=true;$("npH").textConte
 $("npOpen").addEventListener("click",()=>{npReset();$("npForm").hidden=false;$("npOpen").hidden=true;$("npCat").focus()});
 // "+ Add size" on a product: the form with the same category, kind, brand and name. Only the size and prices are new.
 $("apList").addEventListener("click",e=>{const b=e.target.closest("[data-psz]");if(!b)return;const p=byId(+b.dataset.psz);if(!p)return;
-  npReset();$("npCat").value=p.cat;npKinds(p.type);$("npBrand").value=p.brand||"";$("npName").value=p.name;npAuto=false;
+  npReset();$("npCat").value=p.cat;npKinds(p.type);$("npBrand").value=p.brand||"";$("npFl").value=p.flav||"";$("npName").value=p.name;npAuto=false;
   $("npDesc").value=p.desc||DESC[p.id]||"";$("npH").textContent="New size of "+p.name;
   $("npForm").hidden=false;$("npOpen").hidden=true;$("npForm").scrollIntoView({block:"start"});$("npSize").focus()});
 $("npCancel").addEventListener("click",()=>{$("npForm").hidden=true;$("npOpen").hidden=false;$("npOpen").focus()});
@@ -422,24 +424,25 @@ $("npForm").addEventListener("submit",async e=>{
   const cs=$("npCost").value===""?0:Number($("npCost").value),sq=$("npQty").value===""?null:Number($("npQty").value),n6=v=>Number.isInteger(v)&&v>=0&&v<=1e6;
   const ids=["npCat","npName","npSize","npCost","npOld","npPrice","npQty"],ok=[mark("npCat",!!ct),mark("npName",nm.length>1),mark("npSize",!!sz),mark("npCost",n6(cs)),mark("npOld",op===0||(Number.isInteger(op)&&op<=1e6&&(!prOk||op>pr||(!typed&&na>0)))),mark("npPrice",prOk),mark("npQty",sq===null||n6(sq))];
   if(ok.includes(false)){$(ids[ok.indexOf(false)]).focus();return}
-  if(P.some(p=>sameNS(p,nm,sz,0))){mark("npName",false);$("npName").focus();toast("This product is already in the list.");return}
+  const fl=npClean($("npFl").value);
+  if(P.some(p=>sameNS(p,nm,sz,0,fl))){mark("npName",false);$("npName").focus();toast("This product is already in the list.");return}
   if(LIVE){
-    const body={name:nm,size:sz,cat:ct,type:$("npType").value,brand:npClean($("npBrand").value),old:op,desc:clean($("npDesc").value),out:!$("npStock").checked,cost:cs,stock:sq};if(npImg)body.img=npImg;
+    const body={name:nm,size:sz,cat:ct,type:$("npType").value,brand:npClean($("npBrand").value),flav:fl,old:op,desc:clean($("npDesc").value),out:!$("npStock").checked,cost:cs,stock:sq};if(npImg)body.img=npImg;
     if(typed)body.price=pr;if(spec)body.auto=false;
     const sb=$("npForm").querySelector('[type="submit"]');npBusy=true;if(sb)sb.disabled=true;
     const j=await apSave(body);npBusy=false;if(sb)sb.disabled=false;
-    if(!j.ok){const f={name:"npName",size:"npSize",cat:"npCat",type:"npType",brand:"npBrand",price:"npPrice",old:"npOld",desc:"npDesc",cost:"npCost",stock:"npQty"}[j.field];if(f){if(f!=="npDesc")mark(f,false);$(f).focus()}return}
+    if(!j.ok){const f={name:"npName",size:"npSize",cat:"npCat",type:"npType",brand:"npBrand",flav:"npFl",price:"npPrice",old:"npOld",desc:"npDesc",cost:"npCost",stock:"npQty"}[j.field];if(f){if(f!=="npDesc")mark(f,false);$(f).focus()}return}
     if(j.cost)pcost[j.p.id]=+j.cost;
     $("npForm").hidden=true;$("npOpen").hidden=false;apF="all";$("apQ").value="";drawAP();drawChips();drawGrid();drawHP();toast("New product added: "+j.p.name+" · "+j.p.size+" · "+rs(j.p.price)+(spec?" · special offer":"")+" ✓");
     $("apList").querySelector(`[data-pr="${j.p.id}"]`)?.focus();
     return;
   }
   const SH={hal:"sack",biscuits:"box",drinks:"bottle",choc:"box",sauce:"bottle",home:"box"};
-  const id=Math.max(999,...P.map(p=>p.id))+1,p={id,name:nm,size:sz,cat:ct,type:$("npType").value,brand:npClean($("npBrand").value),price:pr,old:op>pr?op:0,old0:op,shape:SH[ct]||"bag",pop:5,desc:clean($("npDesc").value)};
-  P.push(p);pnew.push(p);svj("pnew",pnew);if(op){pold[id]=op;svj("pold",pold)}
+  const id=Math.max(999,...P.map(p=>p.id))+1,p={id,name:nm,size:sz,cat:ct,type:$("npType").value,brand:npClean($("npBrand").value),flav:fl,price:pr,old:op>pr?op:0,old0:op,shape:SH[ct]||"bag",pop:5,desc:clean($("npDesc").value)};
+  P.push(p);pnew.push(p);svj("pnew",pnew);if(op){pold[id]=op;svj("pold",pold)}if(fl){pflv[id]=fl;svj("pflv",pflv)}
   if(!$("npStock").checked){pout.push(id);svj("pout",pout)}
   if(cs){pcost[id]=cs;svj("pcost",pcost)}if(sq!==null){pstk[id]=sq;svj("pstk",pstk)}
-  let m="New product added: "+nm+" · "+sz+" ✓";
+  let m="New product added: "+fullN(p)+" · "+sz+" ✓";
   if(npImg){pimg[id]=npImg;if(!savePimg()){delete pimg[id];m+=" (photo not saved: not enough space)"}}
   $("npForm").hidden=true;$("npOpen").hidden=false;apF="all";$("apQ").value="";drawAP();drawChips();drawGrid();toast(m);
   $("apList").querySelector(`[data-pr="${id}"]`)?.focus();
@@ -447,7 +450,7 @@ $("npForm").addEventListener("submit",async e=>{
 // demo: take a product you added out of the shop (and out of everything saved with it)
 const demoGone=id=>{const p=byId(id);if(p)P.splice(P.indexOf(p),1);pnew=pnew.filter(x=>x.id!==id);svj("pnew",pnew);pout=pout.filter(x=>x!==id);svj("pout",pout);
   pfav=pfav.filter(x=>x!==id);svj("pfav",pfav);delete pchg[id];svj("pchg",pchg);delete pold[id];svj("pold",pold);delete pshw[id];svj("pshw",pshw);delete pstk[id];svj("pstk",pstk);delete pcost[id];svj("pcost",pcost);if(pimg[id]){delete pimg[id];savePimg()}delete cart[id];
-  delete ptb[id];svj("ptb",ptb);delete ploo[id];svj("ploo",ploo);delete ppkt[id];svj("ppkt",ppkt)};
+  delete ptb[id];svj("ptb",ptb);delete ploo[id];svj("ploo",ploo);delete ppkt[id];svj("ppkt",ppkt);delete pflv[id];svj("pflv",pflv)};
 $("apList").addEventListener("click",async e=>{const b=e.target.closest("[data-pdel]");if(!b)return;const id=+b.dataset.pdel,p=byId(id);if(!p)return;
   if(pDel!==id){pDel=id;drawAP();$("apList").querySelector(`[data-pdel="${id}"]`).focus();return}
   if(LIVE){if(b.disabled)return;b.disabled=true;
@@ -476,20 +479,22 @@ $("apSelD").addEventListener("click",async()=>{const b=$("apSelD"),ids=[...psel]
 let ptbBusy=false;
 // a size typed again: not empty and not the same as another size of this product. Says why in a toast.
 const sizeOk=(p,v)=>{if(!v){toast("Please type a size, e.g. 1 kg.");return false}
-  if(P.some(x=>x.id!==p.id&&sameNS(x,p.name,v,p.loose))){toast(p.name+" · "+v+" is already in the list.");return false}
+  if(P.some(x=>x.id!==p.id&&sameNS(x,p.name,v,p.loose,p.flav))){toast(fullN(p)+" · "+v+" is already in the list.");return false}
   return true};
 // the name follows the brand: no brand = the kind ("Green gram"), a brand typed on a no-brand kind name = brand + kind.
 // A leading old brand or "No brand" is taken off. Other typed names stay.
-const brName=(p,v)=>{const nm=p.name,t=p.type;let base=nm;
+const brName=(p,v)=>{const nm=p.name,t=p.type,f=p.flav||"",tf=[t,f].filter(Boolean).join(" ");let base=nm;
   for(const x of[p.brand,"No brand"])if(x&&nm.toLowerCase().startsWith(x.toLowerCase()+" ")){base=nm.slice(x.length+1);break}
-  if(!v)return t||base;
-  return t&&base.toLowerCase()===t.toLowerCase()?v+" "+t:nm};
+  if(!v)return t&&f&&base.toLowerCase()===tf.toLowerCase()?tf:t||base;
+  return t&&(base.toLowerCase()===t.toLowerCase()||base.toLowerCase()===tf.toLowerCase())?v+" "+base:nm};
+// a new flavour: a name that ends with the old flavour gets the new one ("… Chicken" → "… Devilled chicken")
+const flName=(p,v)=>{const f=p.flav||"",n=p.name;return f&&n.toLowerCase().endsWith(" "+f.toLowerCase())?n.slice(0,-f.length-1)+(v?" "+v:""):n};
 // a product's brand (v = "" for no brand). el = the switch or the brand box.
 const setBrand=async(id,v,el)=>{const p=byId(id);if(!p||ptbBusy)return;
   const nn=brName(p,v),fs=el.matches("[data-nob]")?`[data-nob="${id}"]`:`[data-pb="${id}"]`;
   const done=m=>{drawAP();($("apList").querySelector(fs)||$("apList").querySelector(`[data-nob="${id}"]`)||$("apQ")).focus();if(m)toast(m)};
   if(v===p.brand&&nn===p.name){if(!v)apBrOpen=null;done();return}
-  if(nn!==p.name&&P.some(x=>x.id!==id&&sameNS(x,nn,p.size,p.loose))){if(p.brand)el.value=p.brand;done(nn+" · "+p.size+" is already in the list.");return}
+  if(nn!==p.name&&P.some(x=>x.id!==id&&sameNS(x,nn,p.size,p.loose,p.flav))){if(p.brand)el.value=p.brand;done(nn+" · "+p.size+" is already in the list.");return}
   const b={id,brand:v};if(nn!==p.name)b.name=nn;
   if(LIVE){ptbBusy=true;el.disabled=true;const j=await apSave(b);ptbBusy=false;if(!j.ok){drawAP();return}}
   else{if(b.name&&id<1000)delete b.name;Object.assign(p,b);ptb[id]=[p.cat,p.type,p.brand,p.size];svj("ptb",ptb);svj("pnew",pnew)}
@@ -497,20 +502,23 @@ const setBrand=async(id,v,el)=>{const p=byId(id);if(!p||ptbBusy)return;
   done(v?q.name+": brand "+v+" ✓":q.name+": no brand ✓")};
 const saveMeta=async el=>{
   if("pb" in el.dataset){setBrand(+el.dataset.pb,npClean(el.value),el);return}
-  const a=["pc","pt","pb","pz"].find(x=>x in el.dataset),id=+el.dataset[a],p=byId(id);if(!p||ptbBusy)return;
+  const a=["pc","pt","pb","pz","pfl"].find(x=>x in el.dataset),id=+el.dataset[a],p=byId(id);if(!p||ptbBusy)return;
   const b={id};
   if(a==="pc"){if(el.value===p.cat||!CATS[el.value])return;b.cat=el.value;b.type=CATS[el.value][2].includes(p.type)?p.type:""}
   else if(a==="pt"){if(el.value===p.type)return;b.type=el.value}
   else if(a==="pz"){const v=npClean(el.value);if(v===p.size||!sizeOk(p,v)){el.value=p.size;return}b.size=v}
+  else if(a==="pfl"){const v=npClean(el.value);if(v===(p.flav||"")){el.value=p.flav||"";return}const nn=flName(p,v);
+    if(P.some(x=>x.id!==id&&sameNS(x,nn,p.size,p.loose,v))){el.value=p.flav||"";toast(fullN({name:nn,flav:v})+" · "+p.size+" is already in the list.");return}
+    b.flav=v;if(nn!==p.name&&(LIVE||id>=1000))b.name=nn}
   else{const v=npClean(el.value);if(v===p.brand){el.value=p.brand;return}b.brand=v}
   if(LIVE){ptbBusy=true;el.disabled=true;const j=await apSave(b);ptbBusy=false;if(!j.ok){drawAP();return}}
-  else{Object.assign(p,b);ptb[id]=[p.cat,p.type,p.brand,p.size];svj("ptb",ptb);svj("pnew",pnew)}
+  else{Object.assign(p,b);ptb[id]=[p.cat,p.type,p.brand,p.size];svj("ptb",ptb);svj("pnew",pnew);if("flav" in b){pflv[id]=p.flav;svj("pflv",pflv)}}
   drawAP();drawChips();drawGrid();drawCats();
-  toast(a==="pz"?p.name+": size "+p.size+" ✓":a==="pc"?p.name+" moved to "+CATS[p.cat][0]+" ✓":a==="pt"?p.name+": kind "+(p.type||"none")+" ✓":p.name+": brand "+(p.brand||"none")+" ✓");
+  toast(a==="pz"?p.name+": size "+p.size+" ✓":a==="pc"?p.name+" moved to "+CATS[p.cat][0]+" ✓":a==="pt"?p.name+": kind "+(p.type||"none")+" ✓":a==="pfl"?p.name+": flavour "+(p.flav||"none")+" ✓":p.name+": brand "+(p.brand||"none")+" ✓");
   $("apList").querySelector(`[data-${a}="${id}"]`)?.focus();
 };
-$("apList").addEventListener("change",e=>{const el=e.target.closest("[data-pc],[data-pt],[data-pb],[data-pz]");if(el)saveMeta(el)});
-$("apList").addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.matches("[data-pb],[data-pz]")){e.preventDefault();e.target.blur()}});
+$("apList").addEventListener("change",e=>{const el=e.target.closest("[data-pc],[data-pt],[data-pb],[data-pz],[data-pfl]");if(el)saveMeta(el)});
+$("apList").addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.matches("[data-pb],[data-pz],[data-pfl]")){e.preventDefault();e.target.blur()}});
 
 // ---------- categories and kinds (the admin changes the list) ----------
 // ceD: [{k, n, c, t:[{n, was}], i}]; was = the kind's saved name, so its products follow a new name; i = the tile photo ("" = none)

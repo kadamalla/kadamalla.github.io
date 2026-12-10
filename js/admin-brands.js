@@ -10,14 +10,15 @@ const bsKinds=c=>CATS[c]?CATS[c][2]:[];
 const bsKindOf=p=>bsKinds(p.cat).includes(p.type)?p.type:"";
 const bsLoose=c=>P.some(p=>p.cat===c&&!bsKindOf(p));        // products with no kind in this category
 const bsCanDel=p=>LIVE||p.id>=1000;                            // demo: only what you added
-const bsKey=p=>(p.brand||p.name).toLowerCase()+(!p.brand&&p.loose?"|loose":"");
+const bsKey=p=>(p.brand||p.name).toLowerCase()+(!p.brand&&p.loose?"|loose":"")+"|"+(p.flav||"").toLowerCase();
 // the brands of one kind: [{key,brand,name,sizes:[product…]}], sizes from cheap to dear
 const bsGroups=(c,k)=>{const m=new Map();
   P.filter(p=>p.cat===c&&bsKindOf(p)===k).forEach(p=>{const y=bsKey(p);if(!m.has(y))m.set(y,[]);m.get(y).push(p)});
-  return[...m.entries()].map(([key,L])=>{L.sort((a,b)=>a.price-b.price||a.id-b.id);return{key,brand:L[0].brand||"",name:L[0].name,sizes:L}})
-    .sort((a,b)=>(a.brand||a.name).localeCompare(b.brand||b.name))};
+  return[...m.entries()].map(([key,L])=>{L.sort((a,b)=>a.price-b.price||a.id-b.id);return{key,brand:L[0].brand||"",name:L[0].name,flav:L[0].flav||"",sizes:L}})
+    .sort((a,b)=>(a.brand||a.name).localeCompare(b.brand||b.name)||a.flav.localeCompare(b.flav))};
 // the name follows the brand when it was made from it: "Araliya Keeri samba", or just "Keeri samba" with no brand
-const bsAutoN=g=>!!bsK&&g.name.toLowerCase()===(g.brand?g.brand+" "+bsK:bsK).toLowerCase();
+const bsAutoNm=(br,fl)=>[br,bsK,fl].filter(Boolean).join(" ");
+const bsAutoN=g=>!!bsK&&g.name.toLowerCase()===bsAutoNm(g.brand,g.flav).toLowerCase();
 // the tag of a brand card: [loose colour, packet colour] (one of them is 0). tagBtns and LCOL are in admin-products.js
 const bsTag=g=>{const lo=(g.sizes.find(p=>p.loose)||{}).loose||0;return[lo,lo?0:(g.sizes.find(p=>p.pkt)||{}).pkt||0]};
 let bsNL=0,bsNK="lo";                                           // the tag of the next new brand: colour (0 = none), lo = Loose / pk = Packet
@@ -75,6 +76,7 @@ const drawBS=()=>{
   $("bsList").innerHTML=bsGs.map((g,i)=>{const auto=bsAutoN(g),all=g.sizes.every(bsCanDel),dk="b:"+g.key,noB=!!bsK&&!g.brand&&bsBrOpen!==g.key;return`<div class="bscard">
     <div class="bshead"><div class="pic" style="${tint(CATS[bsC][1])}">${ppic(g.sizes[0])}</div>
       <div class="bsbn"><label class="f">${bsK?"Brand":"Brand (optional)"}<input data-bn="${i}" value="${esc(g.brand)}" maxlength="30" autocomplete="off" list="bsBrL" placeholder="${noB?"No brand":bsK?"e.g. Araliya":"None"}"${noB?" disabled":""}></label>
+      <label class="f bsfl">Flavour<input data-bf="${i}" value="${esc(g.flav)}" maxlength="30" autocomplete="off" list="bsFlL" placeholder="None"></label>
       ${auto?"":`<small>Name: ${esc(g.name)}</small>`}</div>
       <span class="bsn">${bsS(g.sizes.length,"size")}</span></div>
     ${(()=>{const[lo,pk]=bsTag(g),nm=esc(g.brand||g.name);return`<div class="bslo">${bsK?`<label class="stk"><input type="checkbox" role="switch" data-bnb="${i}"${noB?" checked":""} aria-label="No brand: ${nm}"><span>No brand</span></label>`:""}<span><label class="stk"><input type="checkbox" role="switch" data-blo="${i}"${lo||pk?" checked":""} aria-label="Tag on the photo of all sizes of ${nm}"><span>Tag</span></label>${lo||pk?tagBtns(lo,pk,`data-blk="${i}"`,`data-blc="${i}"`):""}</span></div>`})()}
@@ -88,6 +90,7 @@ const drawBS=()=>{
   $("bsNmW").hidden=!!bsK;$("bsBrT").textContent=bsK?"Brand":"Brand (optional)";
   $("bsNoW").hidden=!bsK;if(!bsK&&$("bsNo").checked)bsNoB(false);bsNewLo();
   $("bsBrL").innerHTML=[...new Set(P.filter(p=>p.cat===bsC&&p.brand).map(p=>p.brand))].sort().map(b=>`<option value="${esc(b)}">`).join("");
+  $("bsFlL").innerHTML=[...new Set(P.filter(p=>p.cat===bsC&&p.flav).map(p=>p.flav))].sort().map(b=>`<option value="${esc(b)}">`).join("");
   bsPhAll();
   if(LIVE)loadCosts().then(ok=>{if(ok&&!$("vAdmB").hidden)bsCostFill()});
 };
@@ -95,17 +98,17 @@ const drawBS=()=>{
 // ---------- save helpers (real shop: the server; demo: this browser) ----------
 // add one size. o = {name,size,cat,type,brand}, x = the prices from bsNums. Returns the product, or null.
 const bsNew=async(o,x)=>{
-  if(P.some(p=>sameNS(p,o.name,o.size,o.loose))){toast(o.name+" · "+o.size+" is already in the list.");return null}
+  if(P.some(p=>sameNS(p,o.name,o.size,o.loose,o.flav))){toast(fullN(o)+" · "+o.size+" is already in the list.");return null}
   if(LIVE){const b={...o,old:x.o,cost:x.c,desc:""};if(x.typed)b.price=x.v;if(x.spec)b.auto=false;   // no price = the server works out the auto price
     const j=await apSave(b);if(!j.ok)return null;if(j.cost)pcost[j.p.id]=+j.cost;return j.p}
   const id=Math.max(999,...P.map(p=>p.id))+1,p={id,...o,price:x.v,old:x.o>x.v?x.o:0,old0:x.o,shape:BS_SH[o.cat]||"bag",pop:5,desc:""};
   P.push(p);pnew.push(p);svj("pnew",pnew);
-  if(x.o){pold[id]=x.o;svj("pold",pold)}if(x.c){pcost[id]=x.c;svj("pcost",pcost)}if(p.loose){ploo[id]=p.loose;svj("ploo",ploo)}else if(p.pkt){ppkt[id]=p.pkt;svj("ppkt",ppkt)}return p};
+  if(x.o){pold[id]=x.o;svj("pold",pold)}if(x.c){pcost[id]=x.c;svj("pcost",pcost)}if(p.loose){ploo[id]=p.loose;svj("ploo",ploo)}else if(p.pkt){ppkt[id]=p.pkt;svj("ppkt",ppkt)}if(p.flav){pflv[id]=p.flav;svj("pflv",pflv)}return p};
 // change some fields of one product (brand, name, type)
 const bsSet=async(p,b)=>{
   if(LIVE){const j=await apSave({id:p.id,...b});return j.ok}
   if(b.name&&p.id<1000)delete b.name;                          // demo: built-in names stay
-  Object.assign(p,b);ptb[p.id]=[p.cat,p.type,p.brand,p.size];svj("ptb",ptb);svj("pnew",pnew);return true};
+  Object.assign(p,b);ptb[p.id]=[p.cat,p.type,p.brand,p.size];svj("ptb",ptb);svj("pnew",pnew);if("flav" in b){pflv[p.id]=p.flav;svj("pflv",pflv)}return true};
 const bsGone=async id=>{
   if(LIVE){const j=await sapi("/admin/product/delete",{id});if(!j.ok){if(!admFail(j))toast(j.err);return false}liveGone(id);return true}
   demoGone(id);return true};
@@ -152,16 +155,17 @@ $("bsList").addEventListener("change",e=>{
   const nf=e.target.closest("[data-bnf]");if(nf){const id=+nf.dataset.bnf;nf.disabled=LIVE;saveShow(id,{nooff:!nf.checked},null,()=>bsSync(id));return}
   const sk=e.target.closest("[data-bo]");if(sk){bsStock(sk);return}
   const bn=e.target.closest("[data-bn]");if(bn){bsRename(bn);return}
+  const bf=e.target.closest("[data-bf]");if(bf){bsFlSet(+bf.dataset.bf,npClean(bf.value),bf);return}
   const bz=e.target.closest("[data-bz]");if(bz){bsSize(bz);return}
   const lo=e.target.closest("[data-blo]");if(lo){const i=+lo.dataset.blo,g=bsGs[i];if(!g)return;const on=lo.checked?1:0;bsLoSet(i,g.brand?0:on,g.brand?on:0,k=>`[data-blo="${k}"]`);return}
   const nb=e.target.closest("[data-bnb]");if(nb){const i=+nb.dataset.bnb,g=bsGs[i];if(!g)return;
-    if(nb.checked){bsBrOpen=null;if(g.brand||g.name.toLowerCase()!==bsK.toLowerCase())bsBrSet(i,"",null);else{drawBS();bsFocus(`[data-bnb="${i}"]`)}}
+    if(nb.checked){bsBrOpen=null;if(g.brand||g.name.toLowerCase()!==bsAutoNm("",g.flav).toLowerCase())bsBrSet(i,"",null);else{drawBS();bsFocus(`[data-bnb="${i}"]`)}}
     else{bsBrOpen=g.key;drawBS();bsFocus(`[data-bn="${i}"]`)}                     // the brand box opens; typing a brand saves it
     return}
   const mv=e.target.closest("[data-bmv]");if(mv&&mv.value)bsMove(mv)});
 $("bsList").addEventListener("keydown",e=>{
-  const inp=e.target.closest("[data-bcs],[data-bop],[data-bp],[data-bsp],[data-bn],[data-bz]");if(!inp||e.key!=="Enter")return;e.preventDefault();
-  if(inp.dataset.bn!==undefined||inp.dataset.bz!==undefined){inp.blur();return}            // the change event saves
+  const inp=e.target.closest("[data-bcs],[data-bop],[data-bp],[data-bsp],[data-bn],[data-bz],[data-bf]");if(!inp||e.key!=="Enter")return;e.preventDefault();
+  if(inp.dataset.bn!==undefined||inp.dataset.bz!==undefined||inp.dataset.bf!==undefined){inp.blur();return}            // the change event saves
   const all=[...$("bsList").querySelectorAll("[data-bcs],[data-bop],[data-bp],[data-bsp]")],nx=all[all.indexOf(inp)+1];
   if(nx){nx.focus();nx.select()}else inp.blur()});
 $("bsList").addEventListener("focusin",e=>{const inp=e.target.closest("[data-bcs],[data-bop],[data-bp],[data-bsp]");if(inp)setTimeout(()=>inp.select(),0)});
@@ -220,15 +224,24 @@ const bsRename=inp=>bsBrSet(+inp.dataset.bn,npClean(inp.value),inp);
 // a card's brand. inp: the brand box (null when the No brand switch turned it off)
 const bsBrSet=(gi,v,inp)=>bsRun(async()=>{
   const g=bsGs[gi];if(!g)return;const back=()=>{if(inp)inp.value=g.brand;else{drawBS();bsFocus(`[data-bnb="${gi}"]`)}};
-  const fix=!inp&&!v&&g.name.toLowerCase()!==bsK.toLowerCase();             // the No brand switch: the name becomes the kind too
+  const fix=!inp&&!v&&g.name.toLowerCase()!==bsAutoNm("",g.flav).toLowerCase();             // the No brand switch: the name becomes the kind too
   if(v===g.brand&&!fix){back();return}
   // the name follows the brand when it was made from it ("Araliya Keeri samba"; no brand: "Keeri samba")
-  const auto=bsAutoN(g)||fix,nn=auto?(v?v+" "+bsK:bsK):g.name;
-  if(auto&&g.sizes.some(p=>P.some(x=>!g.sizes.includes(x)&&sameNS(x,nn,p.size,p.loose)))){back();toast(nn+" is already in the list with the same size.");return}
+  const auto=bsAutoN(g)||fix,nn=auto?bsAutoNm(v,g.flav):g.name;
+  if(auto&&g.sizes.some(p=>P.some(x=>!g.sizes.includes(x)&&sameNS(x,nn,p.size,p.loose,p.flav)))){back();toast(nn+" is already in the list with the same size.");return}
   let n=0;for(const p of g.sizes){if(!(await bsSet(p,auto?{brand:v,name:nn}:{brand:v})))break;n++}
   bsDel=null;bsBrOpen=null;drawBS();bsShop();
   const id0=g.sizes[0].id,i=bsGs.findIndex(x=>x.sizes.some(s=>s.id===id0));if(i>=0)bsFocus(inp?`[data-bn="${i}"]`:`[data-bnb="${i}"]`);
   if(n===g.sizes.length)toast(v?(g.brand||"No brand")+" → "+v+" ✓":nn+": no brand ✓")});
+// a card's flavour (v = "" for none). The name follows it when it was made from the brand and kind, or ends with the old flavour.
+const bsFlSet=(gi,v,inp)=>bsRun(async()=>{
+  const g=bsGs[gi];if(!g)return;if(v===g.flav){inp.value=g.flav;return}
+  const nn=bsAutoN(g)?bsAutoNm(g.brand,v):flName(g.sizes[0],v);
+  if(g.sizes.some(p=>P.some(x=>!g.sizes.includes(x)&&sameNS(x,nn,p.size,p.loose,v)))){inp.value=g.flav;toast(fullN({name:nn,flav:v})+" is already in the list with the same size.");return}
+  let n=0;for(const p of g.sizes){if(!(await bsSet(p,nn!==p.name?{flav:v,name:nn}:{flav:v})))break;n++}
+  bsDel=null;drawBS();bsShop();
+  const id0=g.sizes[0].id,i=bsGs.findIndex(x=>x.sizes.some(s=>s.id===id0));if(i>=0)bsFocus(`[data-bf="${i}"]`);
+  if(n===g.sizes.length)toast((g.brand||g.name)+": flavour "+(v||"none")+" ✓")});
 
 const bsMove=sel=>bsRun(async()=>{
   const g=bsGs[+sel.dataset.bmv],t=sel.value;if(!g||!bsKinds(bsC).includes(t))return;
@@ -293,26 +306,26 @@ $("bsList").addEventListener("submit",e=>{const f=e.target.closest("[data-bsa]")
   bsRun(async()=>{const i=+f.dataset.bsa,g=bsGs[i];if(!g)return;
     const sz=npClean(f.size.value);if(!sz){toast("Please type the size, for example 5 kg.");f.size.focus();return}
     const x=bsNums(f.cost.value,f.old.value,f.price.value);if(x.bad){toast(x.m);f[x.bad].focus();return}
-    const p0=g.sizes[0],p=await bsNew({name:g.name,size:sz,cat:bsC,type:bsKindOf(p0),brand:g.brand,loose:bsTag(g)[0],pkt:bsTag(g)[1]},x);
+    const p0=g.sizes[0],p=await bsNew({name:g.name,size:sz,cat:bsC,type:bsKindOf(p0),brand:g.brand,flav:g.flav,loose:bsTag(g)[0],pkt:bsTag(g)[1]},x);
     if(!p){f.size.focus();return}
     drawBS();bsShop();toast((g.brand||g.name)+" · "+p.size+" · "+rs(p.price)+(x.spec?" · special offer":"")+" added ✓");
     const j=bsGs.findIndex(x=>x.key===g.key);bsFocus(`[data-bsa="${j}"] [name="size"]`)})});
 
 // + Add brand (or a product, when there is no kind)
 $("bsNew").addEventListener("submit",e=>{e.preventDefault();bsRun(async()=>{
-  let br=npClean($("bsBr").value),nm=npClean($("bsNm").value);const sz=npClean($("bsSz").value),x=bsNums($("bsCs").value,$("bsOp").value,$("bsPr").value),
+  let br=npClean($("bsBr").value),nm=npClean($("bsNm").value);const fl=npClean($("bsFl").value),sz=npClean($("bsSz").value),x=bsNums($("bsCs").value,$("bsOp").value,$("bsPr").value),
     xf={cost:"bsCs",old:"bsOp",price:"bsPr"};
   ["bsCs","bsOp","bsPr"].forEach(i=>mark(i,true));if(x.bad){const e=$(xf[x.bad]);e.closest(".f").querySelector(".err").textContent=x.m;mark(xf[x.bad],false)}
   const nob=!!bsK&&$("bsNo").checked;if(nob)br="";
   const ok=[bsK?mark("bsBr",nob||br.length>0):(mark("bsNm",nm.length>1),mark("bsBr",true)),mark("bsSz",!!sz),!x.bad];
   if(!bsK&&nm.length<2){$("bsNm").focus();return}
   const f=["bsBr","bsSz",xf[x.bad]][ok.indexOf(false)];if(f){$(f).focus();return}
-  if(bsK){const g=nob?bsGs.find(x=>!x.brand&&x.name.toLowerCase()===bsK.toLowerCase()):bsGs.find(x=>x.brand.toLowerCase()===br.toLowerCase());   // a brand that is here already gets one more size
-    if(g){br=g.brand;nm=g.name}else nm=nob?bsK:br+" "+bsK}
-  const p=await bsNew({name:nm,size:sz,cat:bsC,type:bsK,brand:br,loose:bsNK==="lo"?bsNL:0,pkt:bsNK==="pk"?bsNL:0},x);
+  if(bsK){const g=bsGs.find(x=>x.flav.toLowerCase()===fl.toLowerCase()&&(nob?!x.brand&&x.name.toLowerCase()===bsAutoNm("",fl).toLowerCase():x.brand.toLowerCase()===br.toLowerCase()));   // a brand that is here already gets one more size
+    if(g){br=g.brand;nm=g.name}else nm=bsAutoNm(nob?"":br,fl)}
+  const p=await bsNew({name:nm,size:sz,cat:bsC,type:bsK,brand:br,flav:fl,loose:bsNK==="lo"?bsNL:0,pkt:bsNK==="pk"?bsNL:0},x);
   if(!p){mark(bsK?"bsBr":"bsNm",false);$("bsSz").focus();return}
   $("bsNew").reset();bsNoB(false);bsNL=0;bsNK="lo";["bsNm","bsBr","bsSz","bsCs","bsOp","bsPr"].forEach(i=>mark(i,true));
-  drawBS();bsShop();drawCats();toast((br||nm)+(nob?" (no brand)":"")+" · "+p.size+" · "+rs(p.price)+(x.spec?" · special offer":"")+(p.loose?" · Loose tag":p.pkt?" · Packet tag":"")+" added ✓ Add its other sizes on its card.");
+  drawBS();bsShop();drawCats();toast((br||nm)+(nob?" (no brand)":"")+(fl&&br?" "+fl:"")+" · "+p.size+" · "+rs(p.price)+(x.spec?" · special offer":"")+(p.loose?" · Loose tag":p.pkt?" · Packet tag":"")+" added ✓ Add its other sizes on its card.");
   const i=bsGs.findIndex(x=>x.key===bsKey(p));const c=bsFocus(`[data-bsa="${i}"] [name="size"]`);c?.closest(".bscard").scrollIntoView({block:"center"})})});
 // No brand: the brand box is turned off, and the Loose tag goes on (it can be turned off again)
 $("bsNo").addEventListener("change",e=>{const on=e.target.checked;bsNoB(on);if(on&&!bsNL){bsNL=1;bsNK="lo";bsNewLo()}if(!on)$("bsBr").focus()});
@@ -323,7 +336,7 @@ $("bsNLo").addEventListener("click",e=>{const b=e.target.closest("[data-nlc],[da
   else{bsNK=b.dataset.k;bsNewLo();$("bsNLo").querySelector(`[data-nlk][data-k="${bsNK}"]`).focus()}});
 // a brand card's tag: the same tag on all its sizes. lo / pk = 0 none, 1 yellow, 2 red, 3 blue (one of them 0)
 const bsLoSet=(i,lo,pk,fs)=>bsRun(async()=>{const g=bsGs[i];if(!g)return;let n=0;pk=lo?0:pk;
-  const tw=g.sizes.find(p=>!!p.loose!==!!lo&&P.some(x=>!g.sizes.includes(x)&&sameNS(x,p.name,p.size,lo)));
+  const tw=g.sizes.find(p=>!!p.loose!==!!lo&&P.some(x=>!g.sizes.includes(x)&&sameNS(x,p.name,p.size,lo,p.flav)));
   if(tw){drawBS();bsFocus(fs(i));toast(twinTxt(tw,lo));return}
   for(const p of g.sizes){if((p.loose||0)===lo&&(p.pkt||0)===pk){n++;continue}
     if(LIVE){const j=await apSave({id:p.id,loose:lo,pkt:pk});if(!j.ok)break}else tagDemo(p,lo,pk);n++}

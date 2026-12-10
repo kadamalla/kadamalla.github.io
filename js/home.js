@@ -77,20 +77,26 @@ const updDq=(sv=true)=>{
   const out=isOut(p.id);$("dqGo").textContent=out?"Out of stock":"Add to pack · "+rs(add);$("dqGo").disabled=out;
   if(out){m.classList.remove("ok");m.textContent="Sorry, this item is out of stock right now."}
 };
-// kind popup (Rice > Keeri samba): one card. Brand buttons on top, size buttons under them, then how many.
+// kind popup (Rice > Keeri samba): one card. Brand buttons on top, then flavour (when a brand has 2 or more), then size, then how many.
 // Starts on the first brand that is in stock. k: opened from a kind ({c,t})
 let dk=null;
 const brLab=p=>p.brand||(p.type&&p.name.toLowerCase()===p.type.toLowerCase()?(p.loose?"Loose":"No brand"):p.name);   // no brand: named after its kind
 const openK=(c,t)=>{const B=brandsOf(c,t);if(B.length)openP((B.find(g=>!isOut(g.d.id))||B[0]).d.id,{c,t})};
 const openP=(id,k)=>{
   const p=byId(id);if(!p)return;const c=CATS[p.cat][1],have=cart[p.id]||0;dq={id:p.id,q:1};dk=k||null;
-  const G=sizesOf(p),B=dk?brandsOf(dk.c,dk.t):[],bk=gkey(p);
-  // a brand button opens the same size of that brand when it has it, else its own best size
-  const brTo=g=>g.L.find(x=>x.size===p.size&&!isOut(x.id))||g.L.find(x=>x.id===gsel[g.k]&&!isOut(x.id))||g.d;
+  const G=sizesOf(p),B=dk?brandsOf(dk.c,dk.t):[],bk=gkey(p),fk=(p.flav||"").toLowerCase(),sameF=x=>(x.flav||"").toLowerCase()===fk;
+  // the flavours of this brand (Chicken, Devilled chicken…): no flavour = "Regular". Out of stock ones last.
+  const F=new Map();((B.find(g=>g.k===bk)||{}).L||P.filter(x=>gkey(x)===bk)).forEach(x=>{const f=(x.flav||"").toLowerCase();F.has(f)?F.get(f).push(x):F.set(f,[x])});
+  const FL=[...F].map(([f,L])=>({f,L,o:L.every(x=>isOut(x.id))?1:0})).sort((a,b)=>a.o-b.o||(a.f?1:0)-(b.f?1:0)||a.f.localeCompare(b.f));
+  // a flavour button opens the same size in that flavour when it has it, else the size chosen before, else one in stock
+  const flTo=L=>L.find(x=>x.size===p.size&&!isOut(x.id))||L.find(x=>x.id===gsel[fkey(x)]&&!isOut(x.id))||L.find(x=>!isOut(x.id))||L[0];
+  // a brand button opens the same size (and flavour) of that brand when it has it, else its own best size
+  const brTo=g=>g.L.find(x=>x.size===p.size&&sameF(x)&&!isOut(x.id))||g.L.find(x=>x.size===p.size&&!isOut(x.id))||g.L.find(x=>x.id===gsel[g.k]&&!isOut(x.id))||g.d;
   $("dlgB").innerHTML=`<div class="dh"><div class="pic" style="${tint(c)}">${ppic(p)}${ltagH(p)}${nbTag(p)}</div>
-    <div><span class="dcat">${p.type?esc(p.type):CATS[p.cat][0]}</span><h2 id="dlgT">${esc(p.name)}</h2>
+    <div><span class="dcat">${p.type?esc(p.type):CATS[p.cat][0]}</span><h2 id="dlgT">${esc(fullN(p))}</h2>
     <span class="price">${wasHTML(p,1)}${rs(p.price)}<small> each</small></span>${walTag(p,1)}</div></div>
     ${B.length?`<div class="dopt" role="group" aria-label="Brand"><p class="opth">Brand <b>${esc(brLab(p))}</b></p><div class="ochips">${B.map(g=>`<button type="button" class="och${g.L.every(x=>isOut(x.id))?" oos":""}" data-dbr="${brTo(g).id}" aria-pressed="${g.k===bk}">${esc(brLab(g.d))}</button>`).join("")}</div></div>`:""}
+    ${FL.length>1?`<div class="dopt" role="group" aria-label="Flavour"><p class="opth">Flavour <b>${p.flav?esc(p.flav):"Regular"}</b></p><div class="ochips">${FL.map(({f,L,o})=>`<button type="button" class="och${o?" oos":""}" data-dfl="${flTo(L).id}" aria-pressed="${f===fk}">${L[0].flav?esc(L[0].flav):"Regular"}</button>`).join("")}</div></div>`:""}
     ${p.size||G.length>1?`<div class="dopt" role="group" aria-label="Size"><p class="opth">Size <b class="dsz">${esc(p.size)}</b></p><div class="ochips">${G.map(x=>`<button type="button" class="och${isOut(x.id)?" oos":""}" data-dsz="${x.id}" aria-pressed="${x.id===p.id}">${esc(x.size)}${G.length>1?`<small>${rs(x.price)}</small>`:""}</button>`).join("")}</div></div>`:""}
     <p class="ddesc">${DESC[p.id]||esc(p.desc||"")}</p>
     ${have?`<p class="dhave">You already have <b>${have}</b> in your pack.</p>`:""}
@@ -147,13 +153,15 @@ const setPq=(id,v)=>{pkq.q[id]=Math.max(pkq.d[id]||0,Math.min(maxQ(id),v|0));con
 dlg.addEventListener("click",e=>{
   if(e.target===dlg||e.target.closest("[data-close]")){dlg.close();return}
   // another size of this product: show that size in the popup
-  const zs=e.target.closest("[data-dsz]");if(zs){const id=+zs.dataset.dsz;if(dk){const p=byId(id);if(p)gsel[gkey(p)]=id}openP(id,dk);dlg.querySelector(`[data-dsz="${id}"]`)?.focus();return}
+  const zs=e.target.closest("[data-dsz]");if(zs){const id=+zs.dataset.dsz;if(dk){const p=byId(id);if(p)gsel[gkey(p)]=gsel[fkey(p)]=id}openP(id,dk);dlg.querySelector(`[data-dsz="${id}"]`)?.focus();return}
+  // another flavour of this brand
+  const fl=e.target.closest("[data-dfl]");if(fl){const id=+fl.dataset.dfl;if(dk){const p=byId(id);if(p)gsel[gkey(p)]=id}openP(id,dk);dlg.querySelector("[data-dfl][aria-pressed=true]")?.focus();return}
   // kind popup: another brand
   const br=e.target.closest("[data-dbr]");if(br){openP(+br.dataset.dbr,dk);dlg.querySelector("[data-dbr][aria-pressed=true]")?.focus();return}
   const b=e.target.closest("[data-dq]");if(b){dq.q+=+b.dataset.dq;updDq();return}
   if(e.target.closest("#dqGo")){if(isOut(dq.id))return;
     const p=byId(dq.id),q=dq.q;if((cart[p.id]||0)+q>maxQ(p.id)){toast("Sorry, only "+maxQ(p.id)+" left of "+p.name+".");return}setQ(p.id,(cart[p.id]||0)+q);dlg.close();
-    toast("Added "+q+" × "+p.name+" · "+rs(q*p.price));
+    toast("Added "+q+" × "+fullN(p)+" · "+rs(q*p.price));
     (document.querySelector(`main [data-inc="${p.id}"]`)||dk&&document.querySelector(`main [data-kind="${CSS.escape(dk.t)}"]`))?.focus();return}
   const pq=e.target.closest("[data-pq]");if(pq&&pkq){setPq(+pq.dataset.id,(pkq.q[pq.dataset.id]||0)+ +pq.dataset.pq);return}
   if(e.target.closest("#pkReset")&&pkq){Object.assign(pkq.q,pkq.d);dlg.querySelectorAll("[data-pqi]").forEach(x=>x.value=pkq.q[x.dataset.pqi]);updPk();return}

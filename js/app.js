@@ -41,7 +41,7 @@ document.addEventListener("click",e=>{
   const rp=e.target.closest("[data-rmpk]");if(rp){rmPk(+rp.dataset.rmpk);return}
   const g=e.target.closest("[data-go]");if(g){$(g.dataset.go)?.scrollIntoView({behavior:"smooth",block:"start"});return}
   // a size button on a product card: the card shows that size
-  const z=e.target.closest("[data-sz]");if(z){const p=byId(+z.dataset.sz);if(p){gsel[gkey(p)]=p.id;drawGrid();$("grid").querySelector(`[data-sz="${p.id}"]`)?.focus()}return}
+  const z=e.target.closest("[data-sz]");if(z){const p=byId(+z.dataset.sz);if(p){gsel[gkey(p)]=gsel[fkey(p)]=p.id;drawGrid();$("grid").querySelector(`[data-sz="${p.id}"]`)?.focus()}return}
   // a kind tile (e.g. Rice > Samba): a popup with its brands, then the sizes
   const kd=e.target.closest("main [data-kind]");if(kd){openK(st.cat,kd.dataset.kind);return}
   const t=e.target.closest("[data-inc],[data-dec],[data-rm],[data-cat]");if(!t)return;
@@ -49,7 +49,7 @@ document.addEventListener("click",e=>{
     // keep the keyboard focus on the same product after the card is drawn again
     const id=t.dataset.inc||t.dataset.dec,was=cart[id]||0,box=t.closest("[id]")?.id;
     setQ(id,was+(t.dataset.inc?1:-1));
-    if(!was&&cart[id])toast("Added 1 × "+byId(id).name);
+    if(!was&&cart[id])toast("Added 1 × "+fullN(byId(id)));
     const sel=t.dataset.inc&&cart[id]?`[data-inc="${id}"]`:cart[id]?`[data-dec="${id}"]`:`[data-inc="${id}"]`;
     (box&&document.querySelector(`#${box} ${sel}`)||document.querySelector(`#${box} [data-inc="${id}"]`)||document.querySelector(`main [data-inc="${id}"]`))?.focus();
     return}
@@ -78,7 +78,7 @@ $("coForm").addEventListener("submit",e=>{
   if(LIVE){coSend(day,sl,ar,pin,n,saveAddr);return}
   saveAddr();
   const o={no:"SN"+String(Date.now()).slice(-6),date:Date.now(),name:$("cName").value.trim(),phone:$("cPhone").value.trim(),
-    items:Object.entries(cart).map(([id,q])=>{const p=byId(id);return p?[p.id,p.name,p.size,q,p.price,p.old>p.price?p.old:0]:null}).filter(Boolean),
+    items:Object.entries(cart).map(([id,q])=>{const p=byId(id);return p?[p.id,fullN(p),p.size,q,p.price,p.old>p.price?p.old:0]:null}).filter(Boolean),
     sub:t,fee:d,total:t+d,areaFee:ar.fee,freeOver:+site.freeOver||0,area:ar.name,addr:$("cAddr").value.trim(),pin,note:$("cNote").value.trim(),day:day.v,slot:sl.name+" "+sl.time,
     pay:card?"Card (PayHere)":"Cash on delivery",packs:pkNames(),status:0,hist:[[0,Date.now()]]};
   o.disc=o.items.reduce((s,x)=>s+(x[5]?x[3]*(x[5]-x[4]):0),0);   // what the offers saved

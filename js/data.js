@@ -71,6 +71,8 @@ P.forEach(p=>{p.old0=p.id in pold?+pold[p.id]||0:p.old;const c=pchg[p.id];if(c&&
 let ploo=ldj("ploo",{});if(Array.isArray(ploo))ploo={};P.forEach(p=>{p.loose=+ploo[p.id]||0});
 // demo: ppkt = {id: colour of the "Packet" tag on the photo}. One tag at a time: Loose or Packet.
 let ppkt=ldj("ppkt",{});if(Array.isArray(ppkt))ppkt={};P.forEach(p=>{p.pkt=p.loose?0:+ppkt[p.id]||0});
+// demo: pflv = {id: flavour} ("" = none), e.g. Chicken
+let pflv=ldj("pflv",{});if(Array.isArray(pflv))pflv={};P.forEach(p=>{p.flav=String(p.id in pflv?pflv[p.id]:p.flav||"")});
 
 const MAXQ=99; // max quantity per item
 // the minimum order (the admin sets it on the "Home page" admin tab; 0 = no minimum)
@@ -93,13 +95,17 @@ if(!Object.keys(cart).length&&ldj("authMode","")!=="server"){cart={6:1,13:2};car
 const st={cat:"all",type:"",offers:false,sort:"pop",q:""};
 // the sizes of one product: same category, kind and brand (no brand: same name). gsel: the size each card shows
 const gkey=p=>p.cat+"|"+(p.type||"")+"|"+(p.brand||p.name).toLowerCase()+(!p.brand&&p.loose?"|loose":"");
-// the same product: same name and size, and both loose or both not (a loose one and a packed one can share a name)
-const sameNS=(x,n,s,lo)=>x.name.toLowerCase()===n.toLowerCase()&&x.size.toLowerCase()===s.toLowerCase()&&!!x.loose===!!lo;
+// one flavour of a brand (the sizes of one card): the brand group + the flavour
+const fkey=p=>gkey(p)+"|"+(p.flav||"").toLowerCase();
+// the name with its flavour (unless the name has it already)
+const fullN=p=>p.flav&&!p.name.toLowerCase().includes(p.flav.toLowerCase())?p.name+" "+p.flav:p.name;
+// the same product: same name, size and flavour, and both loose or both not (a loose one and a packed one can share a name)
+const sameNS=(x,n,s,lo,fl)=>fullN(x).toLowerCase()===fullN({name:n,flav:fl}).toLowerCase()&&x.size.toLowerCase()===s.toLowerCase()&&!!x.loose===!!lo;
 // a product with a kind and no brand that is not loose: a "No brand" tag on its photo
 // the hang tag on the photo, top right: Loose or Packet
 const ltagH=p=>p.loose?`<span class="ltag c${p.loose}">Loose</span>`:p.pkt?`<span class="ltag c${p.pkt}">Packet</span>`:"";
 const nbTag=p=>!p.brand&&p.type&&!p.loose?`<span class="nbtag">No brand</span>`:"";
-const sizesOf=(p,L=P)=>{const k=gkey(p);return L.filter(x=>gkey(x)===k).sort((a,b)=>a.price-b.price||a.id-b.id)};
+const sizesOf=(p,L=P)=>{const k=fkey(p);return L.filter(x=>fkey(x)===k).sort((a,b)=>a.price-b.price||a.id-b.id)};
 let gsel={};
 
 const pack=(shape,c)=>{

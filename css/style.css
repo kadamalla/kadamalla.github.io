@@ -1142,6 +1142,7 @@ div.dal .order{justify-self:start}
 .bshead .pic{margin:0;width:56px}
 .bsbn{min-width:0;display:grid;gap:4px}
 .bsbn .f input{height:44px;font-weight:700}
+.bsbn .bsfl input{height:38px;font-weight:600}
 .bsbn small{color:var(--mute);font-size:13px;overflow-wrap:anywhere}
 .bsn{color:var(--mute);font-size:13px;white-space:nowrap}
 .bsph{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center}
