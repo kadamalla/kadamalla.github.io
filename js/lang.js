@@ -16,7 +16,7 @@ const Lang=(()=>{
     // Words used everywhere: pack = බඩු මල්ල, order = ඇණවුම, wallet = මුදල් පසුම්බිය, delivery = ගෙනැවිත් දීම,
     // tap = ඔබන්න, save = සුරකින්න, log in = ඇතුළු වන්න, log out = ඉවත් වන්න, code = කේතය, profile = මගේ විස්තර.
     // ----- header, menu, bottom tabs -----
-    "Open menu":"මෙනුව අරින්න","Close menu":"මෙනුව වහන්න","Close":"වහන්න","Menu":"මෙනුව",
+    "Open menu":"මෙනුව අරින්න","Close menu":"මෙනුව වහන්න","Close":"වහන්න","See full photo":"මුළු ඡායාරූපය බලන්න","Menu":"මෙනුව",
     "Search for dhal, sugar, noodles…":"පරිප්පු, සීනි, නූඩ්ල්ස් සොයන්න…","Search products":"බඩු සොයන්න",
     "Dark mode":"අඳුරු තිරය","My pack":"මගේ බඩු මල්ල","My profile":"මගේ විස්තර","Log in":"ඇතුළු වන්න","Log out":"ඉවත් වන්න",
     "Home":"ගෙදර","All products":"සියලු බඩු","Products":"බඩු","Offers":"දීමනා","My orders":"මගේ ඇණවුම්","Help":"උදව්",

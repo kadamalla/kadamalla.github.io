@@ -92,7 +92,8 @@ const openP=(id,k)=>{
   const flTo=L=>L.find(x=>x.size===p.size&&!isOut(x.id))||L.find(x=>x.id===gsel[fkey(x)]&&!isOut(x.id))||L.find(x=>!isOut(x.id))||L[0];
   // a brand button opens the same size (and flavour) of that brand when it has it, else its own best size
   const brTo=g=>g.L.find(x=>x.size===p.size&&sameF(x)&&!isOut(x.id))||g.L.find(x=>x.size===p.size&&!isOut(x.id))||g.L.find(x=>x.id===gsel[g.k]&&!isOut(x.id))||g.d;
-  $("dlgB").innerHTML=`<div class="dh"><div class="pic" style="${tint(c)}">${ppic(p)}${ltagH(p)}${nbTag(p)}</div>
+  const zm=ppic(p).startsWith("<img");
+  $("dlgB").innerHTML=`<div class="dh"><div class="pic${zm?" zm":""}" style="${tint(c)}"${zm?` role="button" tabindex="0" data-zoom aria-label="See full photo"`:""}>${ppic(p)}${ltagH(p)}${nbTag(p)}${zm?`<span class="zmi" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg></span>`:""}</div>
     <div><span class="dcat">${p.type?esc(p.type):CATS[p.cat][0]}</span><h2 id="dlgT">${esc(fullN(p))}</h2>
     <span class="price">${wasHTML(p,1)}${rs(p.price)}<small> each</small></span>${walTag(p,1)}</div></div>
     ${B.length?`<div class="dopt" role="group" aria-label="Brand"><p class="opth">Brand <b>${esc(brLab(p))}</b></p><div class="ochips">${B.map(g=>`<button type="button" class="och${g.L.every(x=>isOut(x.id))?" oos":""}" data-dbr="${brTo(g).id}" aria-pressed="${g.k===bk}">${esc(brLab(g.d))}</button>`).join("")}</div></div>`:""}
@@ -150,7 +151,14 @@ const updPk=()=>{
   $("pkReset").hidden=Object.keys(pkq.d).every(k=>pkq.d[k]===(pkq.q[k]||0));
 };
 const setPq=(id,v)=>{pkq.q[id]=Math.max(pkq.d[id]||0,Math.min(maxQ(id),v|0));const x=dlg.querySelector(`[data-pqi="${id}"]`);if(x&&document.activeElement!==x)x.value=pkq.q[id];updPk()};
+// full photo: tap the popup photo to open, tap anywhere (or Esc / back) to go back to the popup
+const zoomOpen=()=>{const im=dlg.querySelector("[data-zoom] img");if(!im)return;const z=$("dZoom");z.querySelector("img").src=im.src;z.hidden=false;z.querySelector("button").focus()};
+const zoomShut=()=>{const z=$("dZoom");if(z.hidden)return false;z.hidden=true;dlg.querySelector("[data-zoom]")?.focus();return true};
+dlg.addEventListener("keydown",e=>{if((e.key==="Enter"||e.key===" ")&&e.target.closest("[data-zoom]")){e.preventDefault();zoomOpen()}});
+dlg.addEventListener("cancel",e=>{if(zoomShut())e.preventDefault()});
 dlg.addEventListener("click",e=>{
+  if(e.target.closest("#dZoom")){zoomShut();return}
+  if(e.target.closest("[data-zoom]")){zoomOpen();return}
   if(e.target===dlg||e.target.closest("[data-close]")){dlg.close();return}
   // another size of this product: show that size in the popup
   const zs=e.target.closest("[data-dsz]");if(zs){const id=+zs.dataset.dsz;if(dk){const p=byId(id);if(p)gsel[gkey(p)]=gsel[fkey(p)]=id}openP(id,dk);dlg.querySelector(`[data-dsz="${id}"]`)?.focus();return}
@@ -171,7 +179,7 @@ dlg.addEventListener("input",e=>{if(e.target.id==="dqI"){const v=parseInt(e.targ
   const pi=e.target.dataset.pqi;if(pi&&pkq){const v=parseInt(e.target.value);if(v>=(pkq.d[pi]||0))setPq(+pi,v)}});
 dlg.addEventListener("change",e=>{if(e.target.id==="dqI"){dq.q=parseInt(e.target.value)||1;updDq()}
   const pi=e.target.dataset.pqi;if(pi&&pkq){setPq(+pi,parseInt(e.target.value)||0);e.target.value=pkq.q[pi]}});
-dlg.addEventListener("close",()=>{pkq=null;dk=null});
+dlg.addEventListener("close",()=>{pkq=null;dk=null;$("dZoom").hidden=true});
 
 // shop home page: big green box (hero) and offer banners (admin can edit them on #admin/home)
 const ICO={box:'<path d="M3 7l9-4 9 4-9 4-9-4z"/><path d="M3 7v10l9 4 9-4V7"/><path d="M12 11v10"/>',
