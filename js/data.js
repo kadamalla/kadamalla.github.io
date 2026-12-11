@@ -54,12 +54,15 @@ const stkOf=id=>{const v=pstk[+id];return v===undefined||v===null?null:+v};
 const isOut=id=>pout.includes(+id)||(stkOf(id)!==null&&stkOf(id)<=0);
 // the most a customer can buy of one product
 const maxQ=id=>{const s=stkOf(id);return s===null?MAXQ:Math.max(0,Math.min(MAXQ,s))};
-// how much less than the shop price, in % (0 = no shop price shown)
+// how much less than the shop price, in % (0 = no shop price shown). Only the "% OFF" tag on the photo uses it.
 const offP=p=>p.old>p.price?Math.max(1,Math.round((1-p.price/p.old)*100)):0;
-// the crossed price customers see (0 = none): the one the admin typed, else the shop price. None when the admin hid the % OFF.
-const wasOf=p=>{if(p.nooff)return 0;const w=+p.shown||+p.old0||0;return w>p.price?w:0};
-// the shop price crossed out, and how much less we are
-const wasHTML=(p,long)=>p.old?`<span class="was"><span class="sr">Shop price </span>${long?"Shop price ":""}<s>${rs(p.old)}</s> <b>${long?"You save "+offP(p)+"%":"-"+offP(p)+"%"}</b></span>`:"";
+// the "% OFF" tag on the photo: off when the admin hid it on this product
+const offTag=p=>p.nooff?0:offP(p);
+// the crossed price customers see (0 = none): the one the admin typed, else the shop price.
+// Shown on every product cheaper than it, even when the admin hid the % OFF tag.
+const wasOf=p=>{const w=+p.shown||+p.old0||0;return w>p.price?w:0};
+// the shop price crossed out (no % here: the user wants only the price)
+const wasHTML=(p,long)=>p.old?`<span class="was"><span class="sr">Shop price </span>${long?"Shop price ":""}<s>${rs(p.old)}</s></span>`:"";
 // demo: categories, and the category, kind and brand of products, changed by the admin (saved in this browser)
 setCats(ldj("cats",null));
 let ptb=ldj("ptb",{});

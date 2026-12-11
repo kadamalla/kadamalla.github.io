@@ -222,7 +222,7 @@ const drawSite=()=>{
   $("heroH").textContent=site.heroH||SITE_DEF.heroH;$("heroP").textContent=site.heroP||"";$("heroP").hidden=!site.heroP;
   $("hMin").textContent=minO()?"Min. order "+rs(minO()):"No minimum order";
   const im=$("heroImg");im.hidden=!site.heroImg;$("heroSvg").style.display=site.heroImg?"none":"";if(site.heroImg)im.src=site.heroImg;else im.removeAttribute("src");
-  const maxOff=P.filter(p=>p.old&&!isOut(p.id)).reduce((m,p)=>Math.max(m,offP(p)),0);
+  const maxOff=P.filter(p=>p.old&&!isOut(p.id)).reduce((m,p)=>Math.max(m,offTag(p)),0);
   const go=t=>`<span class="go">${t} <span aria-hidden="true">→</span></span>`;
   $("banners").innerHTML=[
     site.freeOver>0?`<a class="ban sand" href="#products" data-cat="all"><span><small>Free delivery</small><b>On orders over ${rs(site.freeOver)}</b>${go("Start shopping")}</span>${svgI("truck")}</a>`:"",

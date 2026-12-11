@@ -22,7 +22,7 @@ const ctrl=p=>{
 // G: all sizes of this product (only on the products page): a button for each size
 const szBtns=(p,G)=>`<div class="sizes" role="group" aria-label="Size of ${esc(fullN(p))}">${G.map(x=>`<button type="button" class="sz${isOut(x.id)?" oos":""}" data-sz="${x.id}" aria-pressed="${x.id===p.id}">${x.size}${cart[x.id]?`<b> ×${cart[x.id]}</b>`:""}</button>`).join("")}</div>`;
 const cardHTML=(p,G)=>{
-  const c=CATS[p.cat][1],off=offP(p),out=isOut(p.id);
+  const c=CATS[p.cat][1],off=offTag(p),out=isOut(p.id);
   const tag=out?`<span class="tag oos">Out of stock</span>`:off?`<span class="tag off">${off}% OFF</span>`:pnew.some(x=>x.id===p.id)?`<span class="tag new">New</span>`:p.pop>=10?`<span class="tag best">Best seller</span>`:"";
   return`<article class="card${out?" oos":""}"><div class="pic" data-add="${p.id}" style="${tint(c)}">${ppic(p)}${p.loose||p.pkt?ltagH(p)+tag:""}${nbTag(p)}</div>${p.loose||p.pkt?"":tag}<h3><button class="pname" data-add="${p.id}">${esc(fullN(p))}</button></h3>${G&&G.length>1?szBtns(p,G):`<span class="size">${p.size}</span>`}${!out&&stkOf(p.id)!==null&&stkOf(p.id)<=10?`<span class="few">Only ${stkOf(p.id)} left</span>`:""}${!out?walTag(p):""}<div class="cfoot"><span class="price">${wasHTML(p)}${rs(p.price)}</span>${ctrl(p)}</div></article>`;
 };

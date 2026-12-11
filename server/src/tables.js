@@ -49,7 +49,7 @@ const SQL = [
 //   products.brand: the brand, e.g. "Araliya" ("" = none). One row is one size: the sizes of a brand are rows with the same cat, type and brand.
 //   products.auto:  1 = the price follows the shop price and cost (customer share), 0 = a price typed by hand (special offer, no wallet)
 //   products.shown: the crossed price customers see (0 = the shop price). Only for show: the auto price and wallet use the shop price.
-//   products.nooff: 1 = show no crossed price and no % OFF for this product
+//   products.nooff: 1 = no "% OFF" tag on this product's photo (the crossed price still shows)
 //   products.loose: the "Loose" tag on the photo (sold loose, no packet): 0 = none, 1 = yellow, 2 = red, 3 = blue
 //   products.pkt:   the "Packet" tag on the photo, the same colours. One tag at a time: loose > 0 means pkt = 0.
 //   products.flav:  the flavour ("" = none), e.g. Chicken. The shop shows a Flavour row when a brand has 2 or more.

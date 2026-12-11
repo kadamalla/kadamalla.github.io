@@ -34,7 +34,7 @@ const bsInfo=p=>{const c=+pcost[p.id]||0,o=+p.old0||0,a=apAuto(p);
   if(LIVE&&shr.on&&a){if(pman.has(p.id))return[`Special offer · no wallet <button type="button" class="lnk" data-bwauto="${p.id}">Use auto price (${rs(a)})</button>`,""];
     const w=apWal(p);return["Auto price ✓"+(w?" · customer gets "+rsC(w)+" to wallet":"")," ok"]}
   if(LIVE&&shr.on&&c&&o&&c>=o)return["No customer share: the buying price is not less than the shop price"," warn"];
-  if(!p.nooff&&(+p.shown||o)&&(+p.shown||o)<=p.price)return["% OFF not shown: the "+(p.shown?"crossed":"shop")+" price must be more than our price"," warn"];
+  if((+p.shown||o)&&(+p.shown||o)<=p.price)return["No crossed price: the "+(p.shown?"crossed":"shop")+" price must be more than our price"," warn"];
   if(c)return c<p.price?["Profit "+rs(p.price-c)+" each"," ok"]:["No profit: the buying price is the same as our price"," warn"];
   return["",""]};
 // the prices of one size on the screen, after a save (our price can move with the cost and shop price)
@@ -71,7 +71,7 @@ const drawBS=()=>{
       <label class="stk"><input type="checkbox" role="switch" data-bo="${p.id}"${off?"":" checked"} aria-label="In stock: ${nm}"><span>${stkLab(p.id)}</span></label>
       <span class="bsra">${im?`<button type="button" class="rm" data-szphrm="${p.id}" aria-label="Remove the photo of ${nm}">Remove photo</button>`:""}${bsCanDel(p)?`<button type="button" class="rm del" data-bsd="${p.id}" aria-label="Delete ${nm}">${bsDel===p.id?"Tap again to delete":"Delete"}</button>`:""}</span>
       <div class="bsprs">${fld("Buying price","bcs",pcost[p.id]||"","None")}${fld("Shop price","bop",p.old0||"","None")}${fld("Our price","bp",p.price,"")}${fld("Crossed price","bsp",p.shown||"",p.old0||"None")}</div>
-      <span class="apoff bsinfo${wc}" data-bwl="${p.id}">${wt}</span><label class="stk bsnf"><input type="checkbox" role="switch" data-bnf="${p.id}"${p.nooff?"":" checked"} aria-label="Show % OFF and the crossed price to customers: ${nm}"><span>${nfLab(p)}</span></label></div>`};
+      <span class="apoff bsinfo${wc}" data-bwl="${p.id}">${wt}</span><label class="stk bsnf"><input type="checkbox" role="switch" data-bnf="${p.id}"${p.nooff?"":" checked"} aria-label="Show the % OFF tag on the photo: ${nm}"><span>${nfLab(p)}</span></label></div>`};
   const nf=(n,l,ph,m)=>`<label class="prw"><small>${l}</small><span class="prf">Rs<input name="${n}" type="number" inputmode="numeric" min="${m}" max="1000000" step="1" placeholder="${ph}" aria-label="${l} of the new size (Rs)"></span></label>`;
   $("bsList").innerHTML=bsGs.map((g,i)=>{const auto=bsAutoN(g),all=g.sizes.every(bsCanDel),dk="b:"+g.key,noB=!!bsK&&!g.brand&&bsBrOpen!==g.key;return`<div class="bscard">
     <div class="bshead"><div class="pic" style="${tint(CATS[bsC][1])}">${ppic(g.sizes[0])}</div>

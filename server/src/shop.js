@@ -183,8 +183,9 @@ async function servePic(env, url) {
 // off: only what the admin set. The cost is never sent here (customers see this).
 const counted = p => p.stock !== null && p.stock !== undefined;
 // sh = the customer share settings: wal = wallet cents for one (the percents and the cost are not sent)
-// the crossed price customers see (0 = none): the one the admin typed, else the shop price; none when Off is hidden
-const wasOf = p => { if (p.nooff) return 0; const w = p.shown || p.old; return w > p.price ? w : 0; };
+// the crossed price customers see (0 = none): the one the admin typed, else the shop price.
+// Shown even when the admin hid the % OFF tag (nooff only hides that tag).
+const wasOf = p => { const w = p.shown || p.old; return w > p.price ? w : 0; };
 // the name with its flavour (unless the name has it already), for order items
 const fullN = p => p.flav && !p.name.toLowerCase().includes(p.flav.toLowerCase()) ? p.name + " " + p.flav : p.name;
 // another product that shows the same name (with flavour), size and Loose tag
