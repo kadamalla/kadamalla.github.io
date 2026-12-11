@@ -488,6 +488,9 @@ const brName=(p,v)=>{const nm=p.name,t=p.type,f=p.flav||"",tf=[t,f].filter(Boole
   if(!v)return t&&f&&base.toLowerCase()===tf.toLowerCase()?tf:t||base;
   return t&&(base.toLowerCase()===t.toLowerCase()||base.toLowerCase()===tf.toLowerCase())?v+" "+base:nm};
 // a new flavour: a name that ends with the old flavour gets the new one ("… Chicken" → "… Devilled chicken")
+// the name when the kind changes to t: it follows the kind when it was made from the brand and kind ("Ratthi Coconut oil" -> "Ratthi Milk powder")
+const kindName=(p,t)=>{if(!p.type||!t)return p.name;const a=[p.brand,p.type].filter(Boolean).join(" ").toLowerCase(),n=p.name.toLowerCase(),f=p.flav||"";
+  if(n===a)return[p.brand,t].filter(Boolean).join(" ");if(f&&n===a+" "+f.toLowerCase())return[p.brand,t,f].filter(Boolean).join(" ");return p.name};
 const flName=(p,v)=>{const f=p.flav||"",n=p.name;return f&&n.toLowerCase().endsWith(" "+f.toLowerCase())?n.slice(0,-f.length-1)+(v?" "+v:""):n};
 // a product's brand (v = "" for no brand). el = the switch or the brand box.
 const setBrand=async(id,v,el)=>{const p=byId(id);if(!p||ptbBusy)return;
@@ -505,7 +508,9 @@ const saveMeta=async el=>{
   const a=["pc","pt","pb","pz","pfl"].find(x=>x in el.dataset),id=+el.dataset[a],p=byId(id);if(!p||ptbBusy)return;
   const b={id};
   if(a==="pc"){if(el.value===p.cat||!CATS[el.value])return;b.cat=el.value;b.type=CATS[el.value][2].includes(p.type)?p.type:""}
-  else if(a==="pt"){if(el.value===p.type)return;b.type=el.value}
+  else if(a==="pt"){if(el.value===p.type)return;b.type=el.value;const nn=kindName(p,el.value);
+    if(nn!==p.name&&P.some(x=>x.id!==id&&sameNS(x,nn,p.size,p.loose,p.flav))){el.value=p.type;toast(fullN({name:nn,flav:p.flav})+" · "+p.size+" is already in the list.");return}
+    if(nn!==p.name&&(LIVE||id>=1000))b.name=nn}
   else if(a==="pz"){const v=npClean(el.value);if(v===p.size||!sizeOk(p,v)){el.value=p.size;return}b.size=v}
   else if(a==="pfl"){const v=npClean(el.value);if(v===(p.flav||"")){el.value=p.flav||"";return}const nn=flName(p,v);
     if(P.some(x=>x.id!==id&&sameNS(x,nn,p.size,p.loose,v))){el.value=p.flav||"";toast(fullN({name:nn,flav:v})+" · "+p.size+" is already in the list.");return}
@@ -514,7 +519,7 @@ const saveMeta=async el=>{
   if(LIVE){ptbBusy=true;el.disabled=true;const j=await apSave(b);ptbBusy=false;if(!j.ok){drawAP();return}}
   else{Object.assign(p,b);ptb[id]=[p.cat,p.type,p.brand,p.size];svj("ptb",ptb);svj("pnew",pnew);if("flav" in b){pflv[id]=p.flav;svj("pflv",pflv)}}
   drawAP();drawChips();drawGrid();drawCats();
-  toast(a==="pz"?p.name+": size "+p.size+" ✓":a==="pc"?p.name+" moved to "+CATS[p.cat][0]+" ✓":a==="pt"?p.name+": kind "+(p.type||"none")+" ✓":a==="pfl"?p.name+": flavour "+(p.flav||"none")+" ✓":p.name+": brand "+(p.brand||"none")+" ✓");
+  toast(a==="pz"?p.name+": size "+p.size+" ✓":a==="pc"?p.name+" moved to "+CATS[p.cat][0]+" ✓":a==="pt"?(byId(id)||p).name+": kind "+((byId(id)||p).type||"none")+" ✓":a==="pfl"?p.name+": flavour "+(p.flav||"none")+" ✓":p.name+": brand "+(p.brand||"none")+" ✓");
   $("apList").querySelector(`[data-${a}="${id}"]`)?.focus();
 };
 $("apList").addEventListener("change",e=>{const el=e.target.closest("[data-pc],[data-pt],[data-pb],[data-pz],[data-pfl]");if(el)saveMeta(el)});

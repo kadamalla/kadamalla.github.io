@@ -63,7 +63,7 @@ const drawBS=()=>{
   const nS=bsGs.reduce((a,g)=>a+g.sizes.length,0);
   $("bsCount").textContent=bsS(bsGs.length,bsK?"brand":"product")+" · "+bsS(nS,"size");
   $("bsH").textContent=bsK?"3. Brands of "+bsK:"3. "+cn+" without a kind";
-  const mv=bsK===""&&kinds.length;
+  const mv=kinds.some(k=>k!==bsK);
   const row=(g,p)=>{const off=pout.includes(p.id),nm=esc((g.brand||g.name)+" "+p.size),im=pimg[p.id],[wt,wc]=bsInfo(p),
       fld=(l,a,v,ph)=>`<label class="prw"><small>${l}</small><span class="prf">Rs<input type="number" inputmode="numeric" min="${a==="bp"?1:0}" max="1000000" step="1" value="${v}" placeholder="${ph}" data-${a}="${p.id}" aria-label="${l} of ${nm} (Rs)"></span></label>`;return`<div class="bsrow${isOut(p.id)?" out":""}">
       <label class="bspic${im?" has":""}" style="${tint(CATS[bsC][1])}"><input type="file" accept="image/*" class="sr" data-szph="${p.id}" aria-label="${im?"Change":"Add"} the photo of ${nm}">${im?`<img src="${im}" alt="">`:`<span aria-hidden="true">+ Photo</span>`}</label>
@@ -83,7 +83,7 @@ const drawBS=()=>{
     ${(()=>{const has=g.sizes.some(p=>pimg[p.id]),nm=esc(g.brand||g.name);return`<div class="bsph"><label class="ghost upl"><input type="file" accept="image/*" class="sr" data-bph="${i}" aria-label="One photo for all sizes of ${nm}">One photo for all sizes</label>${has?`<button type="button" class="rm" data-bphrm="${i}">${bsDel==="ph:"+g.key?"Tap again to remove all photos":"Remove all photos"}</button>`:""}<small>${has?"Customers see the photo of the size they pick. A size with no photo shows another size's photo.":"No photos yet. Customers see a drawing. Add one photo for all sizes here, or tap + Photo next to a size."}</small></div>`})()}
     <div class="bssz">${g.sizes.map(p=>row(g,p)).join("")}</div>
     <form class="bsadd" data-bsa="${i}" novalidate><input name="size" maxlength="20" autocomplete="off" placeholder="New size, e.g. 10 kg" aria-label="New size of ${esc(g.brand||g.name)}"><div class="bsprs">${nf("cost","Buying price","None",0)}${nf("old","Shop price","None",0)}${nf("price","Our price",LIVE&&shr.on?"Auto":"Price",1)}</div><button class="ghost" type="submit">+ Add size</button></form>
-    ${mv||all?`<div class="bsfoot">${mv?`<label class="prw"><small>Move to kind</small><select data-bmv="${i}" aria-label="Move ${esc(g.brand||g.name)} to a kind"><option value="">Pick a kind…</option>${kinds.map(k=>`<option>${esc(k)}</option>`).join("")}</select></label>`:""}${all?`<button type="button" class="rm del" data-bdb="${i}">${bsDel===dk?"Tap again to delete all "+bsS(g.sizes.length,"size"):"Delete "+(bsK?"brand":"product")}</button>`:""}</div>`:""}
+    ${mv||all?`<div class="bsfoot">${mv?`<label class="prw"><small>Move to kind</small><select data-bmv="${i}" aria-label="Move ${esc(g.brand||g.name)} to a kind"><option value="">Pick a kind…</option>${kinds.filter(k=>k!==bsK).map(k=>`<option>${esc(k)}</option>`).join("")}</select></label>`:""}${all?`<button type="button" class="rm del" data-bdb="${i}">${bsDel===dk?"Tap again to delete all "+bsS(g.sizes.length,"size"):"Delete "+(bsK?"brand":"product")}</button>`:""}</div>`:""}
   </div>`}).join("")||`<p class="hint">${!kinds.length&&bsK===""&&!loose?esc(cn)+' has no kinds yet. Tap "+ Add kind" to add one (for example Keeri samba), or add a product without a kind below.':bsK?"No brands in "+esc(bsK)+" yet. Add the first one below.":"Nothing here."}</p>`;
   // the form at the bottom
   $("bsNewH").textContent=bsK?"Add a brand to "+bsK:"Add a product to "+cn;
@@ -244,9 +244,12 @@ const bsFlSet=(gi,v,inp)=>bsRun(async()=>{
   if(n===g.sizes.length)toast((g.brand||g.name)+": flavour "+(v||"none")+" ✓")});
 
 const bsMove=sel=>bsRun(async()=>{
-  const g=bsGs[+sel.dataset.bmv],t=sel.value;if(!g||!bsKinds(bsC).includes(t))return;
-  for(const p of g.sizes)if(!(await bsSet(p,{type:t})))break;
-  drawBS();bsShop();drawCats();toast((g.brand||g.name)+" moved to "+t+" ✓");bsFocus(bsGs.length?"[data-bn]":`[data-bsk="${CSS.escape(t)}"]`)});
+  const g=bsGs[+sel.dataset.bmv],t=sel.value;if(!g||!bsKinds(bsC).includes(t)||t===bsK)return;
+  // the name follows the kind when it was made from the brand and kind ("Ratthi Coconut oil" -> "Ratthi Milk powder")
+  const nn=kindName(g.sizes[0],t);
+  if(nn!==g.name&&g.sizes.some(p=>P.some(x=>!g.sizes.includes(x)&&sameNS(x,nn,p.size,p.loose,p.flav)))){sel.value="";toast(fullN({name:nn,flav:g.flav})+" is already in the list with the same size.");return}
+  let n=0;for(const p of g.sizes){if(!(await bsSet(p,nn!==p.name?{type:t,name:nn}:{type:t})))break;n++}
+  drawBS();bsShop();drawCats();if(n===g.sizes.length)toast((g.brand||g.name)+" moved to "+t+" ✓");bsFocus(bsGs.length?"[data-bn]":`[data-bsk="${CSS.escape(t)}"]`)});
 
 $("bsList").addEventListener("click",e=>{
   const w=e.target.closest("[data-bwauto]");          // a special offer goes back to the auto price
