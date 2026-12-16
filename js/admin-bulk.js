@@ -1,6 +1,7 @@
 /* js/admin-bulk.js
    Admin → Products & prices → "Add from a list". Paste rows from Excel or Google Sheets
-   (Name, Size, Buying price, Shop price, Loose or Packet). The brand, kind, category and
+   (Name, Size, Buying price, Shop price, Loose or Packet, and an optional 6th column: Kind or a few
+   words about the item, read first for the kind). The brand, kind, category and
    flavour are read from the name, and our price is the auto price. The list is checked first:
    the admin chooses a kind for the rows it could not read, then all are added at once.
    A kind the admin chose is kept on the server ("bulkLearn"), so the same words are read next time.
@@ -53,7 +54,8 @@ const baCells=line=>{
     else if(ch==='"')q=true;else if(ch===","){out.push(cur);cur=""}else cur+=ch}
   out.push(cur);return out};
 // the columns of a heading row, if the first row is one
-const BA_HEAD=[["cost",/buy|cost|purchas|wholesale/],["size",/size|weight|qty|quantity|volume/],["name",/name|item|product|descr/],
+const BA_HEAD=[["cost",/buy|cost|purchas|wholesale/],["size",/size|weight|qty|quantity|volume/],
+  ["about",/kind|about|categor|descr|detail|note|group/],["name",/name|item|product/],
   ["tag",/loose|packet|pack|tag|type/],["old",/shop|mrp|market|retail|sell|price|other/]];
 const baHead=cells=>{
   if(cells.some(c=>baNum(c)!==null&&!Number.isNaN(baNum(c))))return null;
@@ -61,13 +63,13 @@ const baHead=cells=>{
   return Object.keys(m).length>=2?m:null};
 const baParse=txt=>{
   const lines=String(txt).split(/\r?\n/).map(l=>baCells(l).map(c=>c.trim().replace(/^"([\s\S]*)"$/,"$1").trim()));
-  let col={name:0,size:1,cost:2,old:3,tag:4},rows=[];
+  let col={name:0,size:1,cost:2,old:3,tag:4,about:5},rows=[];
   lines.forEach((cells,li)=>{
     if(!cells.some(Boolean))return;
     if(!rows.length&&!baParse.head){const h=baHead(cells);if(h){const used=new Set(Object.values(h));
       for(const k in col)if(h[k]===undefined){const d=col[k];h[k]=used.has(d)?-1:d}col=h;baParse.head=true;return}}
     const g=k=>col[k]>=0?cells[col[k]]||"":"";
-    const r={line:li+1,raw:{name:g("name"),size:g("size"),tag:g("tag")},cost:baNum(g("cost")),old:baNum(g("old")),bad:""};
+    const r={line:li+1,raw:{name:g("name"),size:g("size"),tag:g("tag"),about:g("about")},cost:baNum(g("cost")),old:baNum(g("old")),bad:""};
     const t=r.raw.tag.toLowerCase();r.loose=/^l/.test(t)?1:0;r.pkt=!r.loose&&/^p/.test(t)?1:0;
     if(!r.raw.name)r.bad="No name";
     else if(r.cost===null)r.bad="No buying price";
@@ -89,6 +91,11 @@ const baDict=()=>{
   return D};
 const baBrands=()=>{const m=new Map(),add=b=>{const t=baToks(b).map(x=>x[1]);if(t.length)m.set(t.join(" "),{b,t})};
   BA_BR.forEach(add);P.forEach(p=>p.brand&&add(p.brand));return[...m.values()]};
+// the longest kind phrase in some words: {i,j,d}
+const baLong=(T,D)=>{let k=null;const n=T.length;
+  for(let i=0;i<n;i++)for(let j=n;j>i;j--){const d=D.get(T.slice(i,j).join(" "));
+    if(d&&(!k||d.n>k.d.n||d.n===k.d.n&&baRank[d.src]>baRank[k.d.src]))k={i,j,d}}
+  return k};
 const baRead=(r,D,B)=>{
   let nm=r.raw.name;
   if(!r.loose&&!r.pkt){if(/\bloose\b/i.test(nm))r.loose=1;else if(/\bpacket\b/i.test(nm))r.pkt=1}
@@ -99,9 +106,7 @@ const baRead=(r,D,B)=>{
   r.size=sz;r.typed=nm;
   const W=baToks(nm),T=W.map(x=>x[1]),n=T.length,at=(t,i)=>t.every((x,k)=>T[i+k]===x);
   // the longest kind phrase in the name
-  let k=null;
-  for(let i=0;i<n;i++)for(let j=n;j>i;j--){const d=D.get(T.slice(i,j).join(" "));
-    if(d&&(!k||d.n>k.d.n||d.n===k.d.n&&baRank[d.src]>baRank[k.d.src]))k={i,j,d}}
+  const k=baLong(T,D);
   const inK=i=>k&&i>=k.i&&i<k.j;
   // the brand: at the start, then a long one anywhere else
   let b=null;
@@ -124,6 +129,25 @@ const baRead=(r,D,B)=>{
     r.name=baUp([brand,...rest.filter(i=>!inK(i)||i===k.i).map(i=>i===k.i?kw:W[i][0])].join(" "))}
   else if(k){r.how="learn";r.cat=k.d.cat;r.type=k.d.kind;r.flav="";r.name=baUp(typedN)}
   else{r.how="none";r.cat="";r.type="";r.flav="";r.name=baUp(typedN)}
+  // the 6th column (Kind or a few words about the item) comes first when it says something
+  r.ask=false;r.aboutK="";
+  const ab=r.raw.about.replace(/\s+/g," ").trim();if(!ab)return;
+  const A=baToks(ab).map(x=>x[1]),ak=baLong(A,D),aj=A.join(" ");
+  const ac=catList().find(c=>baToks(c.n).map(x=>x[1]).join(" ")===aj||c.k.toLowerCase()===ab.toLowerCase());
+  // the name without the brand is empty ("Sunlight"): brand + kind ("Sunlight Soap")
+  const nm2=()=>brand&&!rest.length?baName(r):baUp(typedN);
+  if(ak){if(k&&ak.d.cat===k.d.cat&&ak.d.kind===k.d.kind)return;
+    // with a brand, the other words of the name that are not the kind are the flavour ("Wijaya Roasted" -> Roasted)
+    const kt=new Set(baToks(ak.d.kind).map(x=>x[1]));
+    r.how="about";r.cat=ak.d.cat;r.type=ak.d.kind;
+    r.flav=brand?rest.filter(i=>!kt.has(T[i])).map(i=>baCap(W[i][0])).join(" ").slice(0,30):"";
+    // a brand name without the kind in it gets the kind: "Wijaya Roasted" -> "Wijaya Curry powder Roasted"
+    r.name=brand&&!rest.some(i=>kt.has(T[i]))?baUp(baName(r)):nm2()}
+  else if(ac){if(k&&k.d.cat===ac.k)return;
+    r.how="cat";r.cat=ac.k;r.type="";r.flav="";r.ask=true}
+  else if(A.length<=2&&!/^\d/.test(ab)){
+    // a kind the shop does not have yet: a new kind, in the name's category if it has one
+    r.how="about";r.newK=true;r.type=r.aboutK=baUp(ab).slice(0,30);r.cat=k?k.d.cat:"";r.flav="";r.name=nm2()}
 };
 const baName=r=>[r.brand,r.type,r.flav].filter(Boolean).join(" ");
 const baOurs=(c,o)=>shr.on&&c>0&&o>c?Math.max(1,o-Math.round((o-c)*shr.off/100)):o;   // like the server
@@ -141,7 +165,7 @@ const baEval=r=>{
   if(p){r.id=p.id;r.cur=p;r.st=(+pcost[p.id]||0)===r.cost&&(+p.old0||0)===r.old?"same":"upd";
     // like the server: the auto price when the share is on and the price is not typed by hand, else the price stays
     r.ours=shr.on&&!pman.has(p.id)&&r.cost>0&&r.old>r.cost?baOurs(r.cost,r.old):p.price;return}
-  r.ours=baOurs(r.cost,r.old);r.st=r.cat&&!(r.newK&&!r.type)?"new":"maybe"};
+  r.ours=baOurs(r.cost,r.old);r.st=r.cat&&!(r.newK&&!r.type)&&!(r.ask&&!r.picked)?"new":"maybe"};
 const baEvalAll=()=>{
   baRows.forEach(baEval);
   const seen=new Map();
@@ -158,12 +182,12 @@ const baTop=r=>{
   let h=`<span class="badot" aria-hidden="true"></span><div class="bamain"><p class="bahd"><b>${esc(r.name||r.raw.name||"No name")}</b> <span class="bachip">${esc(r.size||"No size")}</span>${r.loose?'<span class="bachip t">Loose</span>':r.pkt?'<span class="bachip t">Packet</span>':""}</p>`;
   if(r.st==="err")h+=`<p class="bamt bad">Row ${r.line}: ${esc(r.err)}. Not added.</p>`;
   else{
-    if(r.st==="maybe")h+=`<p class="bamt warn">Not sure of the kind. Please choose one.</p>`;
+    if(r.st==="maybe")h+=`<p class="bamt warn">${r.ask&&c?`Choose a kind in ${esc(c.n)}.`:r.aboutK&&!r.cat?`New kind "${esc(r.aboutK)}". Please choose its category.`:"Not sure of the kind. Please choose one."}</p>`;
     else if(r.cur)h+=`<p class="bamt">${r.st==="same"?"Already in the shop, no change":"Already in the shop · new prices"}</p>`;
-    else h+=`<p class="bamt">${esc(c?c.n:"")} › ${esc(r.type||"No kind")} · ${r.brand?esc(r.brand)+(r.newB?" (new brand)":""):"No brand"}${r.flav?" · "+esc(r.flav):""}</p>`;
+    else h+=`<p class="bamt">${esc(c?c.n:"")} › ${esc(r.type||"No kind")}${r.newK&&r.type?" (new kind)":""} ·${r.brand?esc(r.brand)+(r.newB?" (new brand)":""):"No brand"}${r.flav?" · "+esc(r.flav):""}</p>`;
     h+=`<p class="bamt">${baPr(r)}</p>`}
   return h+"</div>"};
-const baOpts=r=>{const v=r.newK?r.cat+"|+":r.cat?r.cat+"|"+r.type:"",o=(val,t)=>`<option value="${esc(val)}"${v===val?" selected":""}>${esc(t)}</option>`;
+const baOpts=r=>{const v=r.ask&&!r.picked?"":r.newK?r.cat+"|+":r.cat?r.cat+"|"+r.type:"",o=(val,t)=>`<option value="${esc(val)}"${v===val?" selected":""}>${esc(t)}</option>`;
   return`<option value="">Choose a kind…</option>`+catList().map(c=>`<optgroup label="${esc(c.n)}">${c.t.map(t=>o(c.k+"|"+t,t)).join("")}${o(c.k+"|",c.n+", no kind")}${o(c.k+"|+","New kind in "+c.n+"…")}</optgroup>`).join("")};
 const baCanEd=r=>r.st!=="err"&&!r.cur;
 const baEd=(r,i)=>{if(!baCanEd(r)||!(r.open||r.picked||r.st==="maybe"))return"";
@@ -248,7 +272,7 @@ $("baList").addEventListener("change",e=>{
   if(t.dataset.bk!==undefined){const i=+t.dataset.bk,r=baRows[i],v=t.value,p=v.indexOf("|"),c=v.slice(0,p),k=v.slice(p+1);
     if(!v){r.cat="";r.type="";r.newK=false}
     else if(k==="+"){r.cat=c;r.newK=true;   // the new kind's name starts as the typed name without the brand ("Kurakkan")
-      r.type=baUp(r.brand&&r.name.startsWith(r.brand+" ")?r.name.slice(r.brand.length):r.name).slice(0,30)}
+      r.type=r.aboutK||baUp(r.brand&&r.name.startsWith(r.brand+" ")?r.name.slice(r.brand.length):r.name).slice(0,30)}
     else{r.cat=c;r.type=k;r.newK=false;if(r.how==="kind"&&!r.nameSet&&k)r.name=baName(r)}
     r.picked=true;baEvalAll();baRow(i);baRefresh();
     $("baList").querySelector(r.newK?`[data-bn="${i}"]`:`[data-bk="${i}"]`)?.focus();return}
