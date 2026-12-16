@@ -387,7 +387,22 @@
 
   <section id="vAdmP" hidden>
     <div class="phead"><h1>Products &amp; prices</h1><span id="apCount"></span></div>
-    <div class="apadd"><button class="addbtn" id="npOpen" type="button">+ Add new product</button><button class="addbtn alt" id="ceOpen" type="button">Categories and kinds</button><button class="addbtn alt" id="shOpen" type="button" hidden>Customer share</button></div>
+    <div class="apadd"><button class="addbtn" id="npOpen" type="button">+ Add new product</button><button class="addbtn" id="baOpen" type="button">+ Add from a list</button><button class="addbtn alt" id="ceOpen" type="button">Categories and kinds</button><button class="addbtn alt" id="shOpen" type="button" hidden>Customer share</button></div>
+    <div class="box ba" id="baBox" hidden style="margin-top:12px">
+      <h2>Add from a list</h2>
+      <div id="baIn">
+        <p class="hint">Copy the rows from Excel or Google Sheets and paste them here. Columns: Name, Size, Buying price, Shop price, Loose or Packet.</p>
+        <label class="f"><span class="sr">The list</span><textarea id="baTxt" rows="6" spellcheck="false" autocomplete="off" placeholder="Wijaya Curry powder Roasted, 50g, 108, 130, Packet&#10;Red dhal, 1kg, 290, 340, Loose"></textarea></label>
+        <div class="bafile"><label class="lnk upl"><input type="file" accept=".csv,.txt,text/csv,text/plain" class="sr" id="baFile">Open a CSV file</label></div>
+      </div>
+      <div id="baOut" hidden>
+        <div class="baSum" id="baSum" aria-live="polite" tabindex="-1"></div>
+        <ol class="balist" id="baList"></ol>
+        <button class="lnk" type="button" id="baBack">Change the pasted list</button>
+      </div>
+      <p class="msg bad" id="baMsg" role="alert"></p>
+      <div class="btns"><button class="ghost" type="button" id="baCancel">Cancel</button><button class="order" type="button" id="baGo">Check the list</button></div>
+    </div>
     <div class="box" id="shBox" hidden style="margin-top:12px">
       <h2>Customer share</h2>
       <p class="hint">The profit is the shop price minus the buying price. A part of it comes off our price (the auto price), and a part goes to the customer's wallet when the order is delivered. It works on products that have a shop price and a cost. Customers never see the buying price or these %.</p>
@@ -631,6 +646,7 @@
 <script src="js/home.js"></script>
 <script src="js/admin-products.js"></script>
 <script src="js/admin-brands.js"></script>
+<script src="js/admin-bulk.js"></script>
 <script src="js/orders.js"></script>
 <script src="js/admin-delivery.js"></script>
 <script src="js/drivers.js"></script>

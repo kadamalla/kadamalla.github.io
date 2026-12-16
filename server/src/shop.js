@@ -31,6 +31,8 @@
      GET  /api/admin/costs       -> {ok, costs: {id: cost}, manual: [ids of prices typed by hand], share: {on, off, wal}}
      POST /api/admin/share       {on, off, wal} -> {ok, share, n, products}   (n = prices changed)
      POST /api/admin/product/delete {id} or {ids: [id, ...]} (up to 500) -> {ok, n}   (n = products removed)
+     POST /api/admin/products/bulk {items: [...], learn?} -> {ok, added, updated, costs, cats?, products}
+                                 many products from a pasted list (see bulkProducts). {get: true} -> {ok, learn}
      POST /api/admin/packs       {packs}
      POST /api/admin/site        {site}
      POST /api/admin/delivery    {areas, slots}   slot.max: orders in one time slot of one day (0 = no limit)
@@ -573,6 +575,99 @@ async function saveShare(env, b) {
   return json({ ok: true, share, n, products: (n ? await allProducts(db) : all).map(p => prodOut(p, share)) });
 }
 
+// Bulk add: many products at once from a pasted list (Products & prices → Bulk add).
+// items: new ones {name, size, cat, type, brand, flav, cost, old, loose, pkt}, or {id, cost, old} to change
+// the buying and shop price of one that is there. A new kind is added to its category.
+// learn: [[words, cat, kind]] the admin picked for a name it could not read, used next time ("bulkLearn").
+// Every new product gets the auto price (the shop price when there is none, or the share is off). A few statements for all,
+// because the free plan allows about 50 queries in one request. {get: true} only sends back what was learned.
+const BULK_MAX = 500, LEARN_MAX = 600;
+async function bulkProducts(env, b) {
+  const db = env.DB;
+  if (b.get) return json({ ok: true, learn: await getKv(db, "bulkLearn", {}) });
+  const L = b.items;
+  if (!Array.isArray(L) || !L.length || L.length > BULK_MAX) return fail(`Add from 1 to ${BULK_MAX} items at a time.`);
+  const [cats, sh, all] = await Promise.all([getCats(db), getShare(db), allProducts(db)]);
+  const byId = new Map(all.map(p => [p.id, p]));
+  const key = p => fullN(p).toLowerCase() + "|" + p.size.toLowerCase() + "|" + (p.loose ? 1 : 0);
+  const taken = new Set(all.map(key));
+  let catsChanged = false;
+  const add = [], upd = {}, now = Date.now();
+  for (const [i, x] of L.entries()) {
+    const row = f => fail(`Row ${i + 1}: please check the ${f}.`, 400, { row: i, field: f });
+    if (!x || typeof x !== "object") return row("row");
+    const cost = int(x.cost, 0, 1e6), old = int(x.old, 1, 1e6);
+    if (cost === null) return row("buying price");
+    if (old === null) return row("shop price");
+    if (x.id !== undefined && x.id !== null) {
+      const p = byId.get(int(x.id, 1, 1e15));
+      if (!p) return fail(`Row ${i + 1}: this product is not in the list any more. Please reload the page.`, 404, { row: i, reload: true });
+      const q = { ...p, cost, old };
+      if (p.auto !== 0) { const a = autoPrice(q, sh); if (sh.on && a) q.price = a; }
+      upd[p.id] = [cost, old, q.price, q.price !== p.price ? now : p.changed || 0];
+      continue;
+    }
+    const name = clean(x.name, 60), size = clean(x.size, 30), brand = clean(x.brand, 40), flav = clean(x.flav, 30), type = clean(x.type, 30);
+    if (!name || name.length < 2) return row("name");
+    if (!size) return row("size");
+    if (brand === null) return row("brand");
+    if (flav === null) return row("flavour");
+    const c = cats.find(y => y.k === x.cat);
+    if (!c || type === null) return row("category");
+    let ty = "";
+    if (type) {
+      ty = c.t.find(y => y.toLowerCase() === type.toLowerCase());
+      if (!ty) {
+        if (c.t.length >= MAX_TYPES) return fail(`Row ${i + 1}: ${c.n} has ${MAX_TYPES} kinds already.`, 400, { row: i, field: "kind" });
+        c.t = [...c.t, type]; ty = type; catsChanged = true;
+      }
+    }
+    const loose = x.loose ? 1 : 0, pkt = loose ? 0 : x.pkt ? 1 : 0;
+    const p = { name, size, cat: c.k, type: ty, brand, flav, cost, old, loose, pkt };
+    p.price = (sh.on && autoPrice(p, sh)) || old;   // share off: the shop price, until the share is turned on
+    const k = key(p);
+    if (taken.has(k)) return fail(`Row ${i + 1}: ${fullN(p)} · ${size} is already in the list.`, 409, { row: i, field: "name" });
+    taken.add(k);
+    add.push(p);
+  }
+  // what was learned: only kinds that are there now
+  const steps = [];
+  if (Array.isArray(b.learn) && b.learn.length) {
+    const learn = await getKv(db, "bulkLearn", {});
+    for (const r of b.learn.slice(0, 200)) {
+      if (!Array.isArray(r)) continue;
+      const w = clean(r[0], 60), c = cats.find(y => y.k === r[1]), t = clean(r[2], 30);
+      if (!w || w.length < 2 || !c || t === null || (t && !c.t.includes(t))) continue;
+      delete learn[w.toLowerCase()]; learn[w.toLowerCase()] = [c.k, t];
+    }
+    const ks = Object.keys(learn);
+    for (const k of ks.slice(0, Math.max(0, ks.length - LEARN_MAX))) delete learn[k];
+    steps.push(putKv(db, "bulkLearn", learn));
+  }
+  if (catsChanged) steps.push(putKv(db, "cats", cats));
+  if (add.length) {
+    const base = Math.max(999, ...all.map(p => p.id));
+    add.forEach((p, i) => { p.id = base + 1 + i; p.shape = SH[p.cat] || "bag"; });
+    steps.push(db.prepare(
+      "INSERT INTO products (id, name, size, cat, type, brand, flav, price, old, cost, shape, loose, pkt, pop, descr, out, fav, isnew, pic, changed, auto) " +
+      "SELECT json_extract(j.value, '$.id'), json_extract(j.value, '$.name'), json_extract(j.value, '$.size'), json_extract(j.value, '$.cat'), " +
+      "json_extract(j.value, '$.type'), json_extract(j.value, '$.brand'), json_extract(j.value, '$.flav'), json_extract(j.value, '$.price'), " +
+      "json_extract(j.value, '$.old'), json_extract(j.value, '$.cost'), json_extract(j.value, '$.shape'), json_extract(j.value, '$.loose'), " +
+      "json_extract(j.value, '$.pkt'), 5, '', 0, 0, 1, 0, 0, 1 FROM json_each(?1) j"
+    ).bind(JSON.stringify(add)));
+  }
+  if (Object.keys(upd).length) steps.push(db.prepare(
+    "UPDATE products SET " + ["cost", "old", "price", "changed"].map((f, n) =>
+      `${f} = (SELECT json_extract(j.value, '$[${n}]') FROM json_each(?1) j WHERE j.key = CAST(products.id AS TEXT))`).join(", ") +
+    " WHERE EXISTS (SELECT 1 FROM json_each(?1) j WHERE j.key = CAST(products.id AS TEXT))"
+  ).bind(JSON.stringify(upd)));
+  if (steps.length) await db.batch(steps);
+  const ids = new Set([...add.map(p => p.id), ...Object.keys(upd).map(Number)]);
+  const now2 = await allProducts(db), costs = {};
+  for (const p of now2) if (ids.has(p.id)) costs[p.id] = p.cost || 0;
+  return json({ ok: true, added: add.length, updated: Object.keys(upd).length, costs, cats: catsChanged ? cats : undefined, products: now2.map(p => prodOut(p, sh)) });
+}
+
 // the categories and their kinds (the "Categories" admin tab). ren: kinds that were renamed, so their products follow.
 async function saveCats(env, b) {
   const db = env.DB, L = b.cats, old = await getCats(db), oldK = new Set(old.map(c => c.k));
@@ -1067,6 +1162,7 @@ export async function shopPost(req, env, url, body, me) {
   if (p === "/api/admin/order/items") return editItems(env, body);
   if (p === "/api/admin/cash") return cashIn(env, body);
   if (p === "/api/admin/share") return saveShare(env, body);
+  if (p === "/api/admin/products/bulk") return bulkProducts(env, body);
   return null;
 }
 
