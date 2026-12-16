@@ -6,7 +6,9 @@
    the admin chooses a kind for the rows it could not read, then all are added at once.
    A kind the admin chose is kept on the server ("bulkLearn"), so the same words are read next time.
    The list can also come from a CSV file or a PDF made from Excel or Word (read with pdf.js in
-   js/vendor/pdfjs, loaded only when a PDF is picked).
+   js/vendor/pdfjs, loaded only when a PDF is picked). In a PDF, the columns are matched to the
+   heading row by position, a "Category" box or heading sets the 6th column, and a brand heading
+   is put before each name under it.
    Uses names from data.js, live.js and admin-products.js, so keep it after them in index.html. */
 
 const BA_MAX=500;
@@ -91,8 +93,12 @@ const baDict=()=>{
   for(const s in BA_SYN){const x=kc[BA_SYN[s].toLowerCase()];if(x)add(s,x[0],x[1],"syn")}
   for(const w in baLearn){const v=baLearn[w],c=Array.isArray(v)&&cl.find(y=>y.k===v[0]);if(c&&(!v[1]||c.t.includes(v[1])))add(w,c.k,v[1]||"","learn")}
   return D};
+let baPdfB=[];
 const baBrands=()=>{const m=new Map(),add=b=>{const t=baToks(b).map(x=>x[1]);if(t.length)m.set(t.join(" "),{b,t})};
-  BA_BR.forEach(add);P.forEach(p=>p.brand&&add(p.brand));return[...m.values()]};
+  BA_BR.forEach(add);P.forEach(p=>p.brand&&add(p.brand));
+  // brand headings from the last PDF, even ones the shop does not know yet
+  baPdfB.forEach(b=>{const t=baToks(b).map(x=>x[1]);if(t.length&&!m.has(t.join(" ")))m.set(t.join(" "),{b,t,pdf:true})});
+  return[...m.values()]};
 // the longest kind phrase in some words: {i,j,d}
 const baLong=(T,D)=>{let k=null;const n=T.length;
   for(let i=0;i<n;i++)for(let j=n;j>i;j--){const d=D.get(T.slice(i,j).join(" "));
@@ -116,7 +122,7 @@ const baRead=(r,D,B)=>{
   if(b&&k&&k.d.src!=="learn"&&k.i<b.t.length)b=null;
   if(!b)for(const x of B){if(x.t.join("").length<4||BA_STOP.has(x.t.join(" ")))continue;
     for(let i=0;i+x.t.length<=n;i++)if(at(x.t,i)&&!x.t.some((_,q)=>inK(i+q))&&(!b||x.t.length>b.t.length))b={...x,i}}
-  let brand=b?b.b:"",bi=b?b.i:-1,bj=b?b.i+b.t.length:-1;r.newB=false;
+  let brand=b?b.b:"",bi=b?b.i:-1,bj=b?b.i+b.t.length:-1;r.newB=!!(b&&b.pdf);
   // no shop brand, but words before the kind: they are the brand (names are brand + kind + flavour)
   if(!b&&k&&k.d.src!=="learn"&&k.i>0&&!T.slice(0,k.i).every(t=>BA_STOP.has(t))){brand=W.slice(0,k.i).map(x=>baCap(x[0])).join(" ");bi=0;bj=k.i;r.newB=true}
   const inB=i=>i>=bi&&i<bj,rest=W.map((x,i)=>i).filter(i=>!inB(i));
@@ -263,9 +269,40 @@ const baPdfLoad=()=>baPdfLib||(baPdfLib=import(new URL("vendor/pdfjs/pdf.min.mjs
   m.GlobalWorkerOptions.workerSrc=new URL("vendor/pdfjs/pdf.worker.min.mjs",BA_SRC).href;return m},e=>{baPdfLib=null;throw e}));
 // one line typed as plain text: "Red dhal 1kg 290 340 Loose Dhal"
 const BA_LINE=/^(.+?)\s+(\d+(?:\.\d+)?\s*(?:kg|g|gr|grams?|mg|ml|l|ltr|litres?|liters?|pcs?|pieces?|nos?|packs?|units?)\.?)\s+(?:rs\.?\s*)?(\d[\d,]*(?:\.\d+)?)(?:\/=|\/-)?\s+(?:rs\.?\s*)?(\d[\d,]*(?:\.\d+)?)(?:\/=|\/-)?(?:\s+(loose|packet|packed|pack))?(?:\s+(.+))?$/i;
+// a heading over a part of the list: "CATEGORY 01" (the name may be on the next line), "Section: Rice"
+const BA_SEC=/^(?:categor(?:y|ies)|section|group|dept\.?|department)\s*(?:no\.?\s*)?\d*\s*[:\-–.]?\s*(.*)$/i;
+// words of a title, an address or a footer, not of a brand
+const BA_TTL=/\b(price|prices|list|catalog|catalogue|page|tel|phone|mobile|hotline|date|address|invoice|quotation|total|thank)\b|@|www\.|https?:/i;
+const BA_SZ1=new RegExp(BA_SZ.source,"i");
+// a heading that is a category or a kind of the shop: its name for the 6th column ("BISCUITS" -> "Biscuits and snacks")
+const baSect=(t,D)=>{
+  const tk=s=>baToks(s).map(x=>x[1]),T=tk(t).filter(w=>w!=="and");if(!T.length)return"";
+  const cl=catList(),ct=c=>tk(c.n).filter(w=>w!=="and");
+  let c=cl.find(c=>ct(c).join(" ")===T.join(" ")||c.k.toLowerCase()===t.toLowerCase());if(c)return c.n;
+  const d=D.get(tk(t).join(" "));if(d)return d.kind||(cl.find(y=>y.k===d.cat)||{}).n||"";
+  c=cl.find(c=>T.every(w=>ct(c).includes(w)));return c?c.n:""};
+const baBrandOf=(t,B)=>{const T=baToks(t).map(x=>x[1]).join(" "),b=T&&B.find(x=>x.t.join(" ")===T);return b?b.b:""};
+// "MUNCHEE" -> "Munchee" ("MD" stays)
+const baTitle=t=>t.replace(/[:\-–.]+$/,"").trim().split(/\s+/).map(w=>w.length>2&&w===w.toUpperCase()?w[0]+w.slice(1).toLowerCase():w).join(" ");
+// one row in the order Name, Size, Buying price, Shop price, Loose/Packet, Kind
+const baCanon=e=>{
+  if(e.hdr&&e.cs.length>1){const o=["","","","","",""],ix={name:0,size:1,cost:2,old:3,tag:4,about:5};
+    // each word goes under the heading it stands under (an empty cell has no words, so places count, not the order)
+    e.cs.forEach((x,j)=>{let q=null,bo=0,bd=1e9;
+      for(const h of e.hdr){const ov=Math.min(x.e,h.e)-Math.max(x.x,h.x);if(ov>bo){bo=ov;q=h}}
+      if(!q)for(const h of e.hdr){const d=Math.abs(x.x+x.e-h.x-h.e);if(d<bd){bd=d;q=h}}
+      const i=ix[q&&q.k];if(i!==undefined)o[i]=(o[i]+" "+e.c[j]).trim()});
+    return o}
+  let c=e.c;if(c.length>=5&&/^\d{1,4}\.?$/.test(c[0]))c=c.slice(1);   // a row number first
+  if(c.length<5){const m=c.join(" ").match(BA_LINE);if(m)return m.slice(1).map(x=>x||"")}
+  return c};
+const baIsItem=r=>{const ok=v=>{v=baNum(v);return v!==null&&!Number.isNaN(v)};
+  return /[a-z]/i.test(r[0]||"")&&(ok(r[2])||ok(r[3])||BA_SZ1.test(r[1]||""))};
 const baPdfRows=async buf=>{
   const lib=await baPdfLoad();
-  const task=lib.getDocument({data:buf,isEvalSupported:false}),rows=[];let words=0;
+  const task=lib.getDocument({data:buf,isEvalSupported:false}),items=[];let words=0;
+  // what the headings above a row say: its brand and its category or kind
+  const D=baDict(),B=baBrands(),titles=new Set();let hdr=null,brand="",sect="",wantCat=false,seen=false;
   try{const doc=await task.promise;
   for(let p=1;p<=doc.numPages;p++){let prev=null;
     const tc=await (await doc.getPage(p)).getTextContent();
@@ -282,21 +319,40 @@ const baPdfRows=async buf=>{
         // a gap wider than about one letter is the next column
         if(cur&&gap<Math.max(1.5,it.h*.55)){cur.s+=(gap>it.h*.12&&!/\s$/.test(cur.s)&&!/^\s/.test(it.s)?" ":"")+it.s;cur.e=Math.max(cur.e,it.x+it.w)}
         else{cur={s:it.s,x:it.x,e:it.x+it.w};cells.push(cur)}}
-      const cs=cells.map(x=>({...x,s:x.s.replace(/[\t\s]+/g," ").trim()})).filter(x=>x.s);
-      let c=cs.map(x=>x.s),split=false;
-      const words2=!c.some(x=>/\d/.test(x))&&!baHead(c);
+      const cs=cells.map(x=>({...x,s:x.s.replace(/[\t\s]+/g," ").trim()})).filter(x=>x.s);if(!cs.length)continue;
+      const c=cs.map(x=>x.s),txt=c.join(" "),nod=!/\d/.test(txt),h=baHead(c);
+      // the heading row of a table: where each column is (a new table can have other places)
+      if(h){hdr=cs.map((x,i)=>({x:x.x,e:x.e,k:Object.keys(h).find(k=>h[k]===i)||""}));seen=true;wantCat=false;prev=null;continue}
       // a long name in a narrow table cell goes on to a second line ("Elephant House" / "Cream soda"):
-      // words with no number just under a row are added to the cell above them
-      const under=prev&&!prev.split&&prev.y-L.y<=prev.h*2.6?cs.map(x=>prev.cs.findIndex(q=>x.x<q.e+2&&x.e>q.x-2)):[];
-      if(words2&&under.length&&!under.includes(-1)){
-        under.forEach((k,i)=>{prev.row[k]=(prev.row[k]+" "+cs[i].s).trim()});prev.y=L.y;continue}
-      // the whole row in one or a few pieces: split it by the sizes and prices in it
-      if(c.length<5){const m=c.join(" ").match(BA_LINE);if(m){c=m.slice(1).map(x=>x||"");split=true}}
-      // a title or a page number is not an item: an item row has a price in it
-      if(words2){prev=null;continue}
-      if(c.length===1&&/^(page\s*)?\d+(\s*(of|\/)\s*\d+)?$/i.test(c[0])){prev=null;continue}
-      rows.push(c);prev={row:c,cs,split,y:L.y,h:L.h}}}
+      // words with no number just under a row, in the same letter size, are added to the cell above them
+      const under=nod&&prev&&!prev.split&&prev.y-L.y<=prev.h*2.6&&Math.abs(L.h-prev.h)<=prev.h*.2?cs.map(x=>prev.cs.findIndex(q=>x.x<q.e+2&&x.e>q.x-2)):[];
+      if(under.length&&!under.includes(-1)){
+        under.forEach((k,i)=>{prev.c[k]=(prev.c[k]+" "+cs[i].s).trim()});prev.y=L.y;continue}
+      const e={c,cs,hdr:hdr&&cs.length>1?hdr:null,brand,sect};
+      e.split=!e.hdr&&c.length<5&&BA_LINE.test(c.join(" "));
+      if(baIsItem(baCanon(e))){items.push(e);seen=true;wantCat=false;prev={...e,y:L.y,h:L.h};prev.c=e.c=[...c];continue}
+      prev=null;
+      // not an item: a heading, a title or a page number
+      const m=txt.match(BA_SEC);
+      if(m){seen=true;brand="";const r=m[1].trim();if(r&&/[a-z]/i.test(r)){sect=baSect(r,D);wantCat=false}else{sect="";wantCat=true}continue}
+      if(!nod||c.length>3)continue;
+      // the line under "CATEGORY 01" is its name, unless it is a brand
+      if(wantCat){wantCat=false;const s=baSect(txt,D);if(s||!baBrandOf(txt,B)){sect=s;continue}}
+      const s=baSect(txt,D);if(s){sect=s;brand="";seen=true;continue}
+      const kb=baBrandOf(txt,B);if(kb){brand=kb;seen=true;continue}
+      // the shop's name and other words at the top are a title, also when they come again on the next page
+      const key=baToks(txt).map(x=>x[1]).join(" ");
+      if(!seen){titles.add(key);continue}
+      if(titles.has(key)||BA_TTL.test(txt)||baToks(txt).length>4)continue;
+      brand=baTitle(txt)}}
   }finally{task.destroy()}
+  // the brand goes before the name ("Munchee Super Cream Cracker") and the category or kind in the 6th column
+  const rows=items.map(e=>{const r=[...baCanon(e)];while(r.length<6)r.push("");
+    if(e.brand){const bt=" "+baToks(e.brand).map(x=>x[1]).join(" ")+" ";
+      if(!(" "+baToks(r[0]).map(x=>x[1]).join(" ")+" ").includes(bt))r[0]=e.brand+" "+r[0]}
+    if(e.sect&&!r[5].trim())r[5]=e.sect;
+    return r});
+  baPdfB=[...new Set(items.map(e=>e.brand).filter(Boolean))];
   return {rows,words}};
 const baPdf=async f=>{
   if(f.size>15e6){baMsg("This PDF is too big. Please use a smaller list.");return}
@@ -308,7 +364,7 @@ const baPdf=async f=>{
   catch(e){baMsg(/password/i.test(e&&e.name||"")?"This PDF has a password. Please open it, save it without the password and try again.":"This PDF could not be read. Please paste the list or use a CSV file.")}
   finally{t.textContent=was}};
 
-const baClose=()=>{$("baBox").hidden=true;$("baOpen").hidden=false;baRows=[];$("baList").innerHTML="";$("baTxt").value="";baMsg("");baMode(false);$("baOpen").focus()};
+const baClose=()=>{baPdfB=[];$("baBox").hidden=true;$("baOpen").hidden=false;baRows=[];$("baList").innerHTML="";$("baTxt").value="";baMsg("");baMode(false);$("baOpen").focus()};
 
 $("baOpen").addEventListener("click",()=>{baRows=[];baMsg("");baMode(false);$("baBox").hidden=false;$("baOpen").hidden=true;$("baTxt").focus();baLoadLearn();loadCosts()});
 $("baCancel").addEventListener("click",baClose);
@@ -319,7 +375,7 @@ $("baTxt").addEventListener("paste",()=>{if(!$("baTxt").value.trim())setTimeout(
 $("baFile").addEventListener("change",e=>{const f=e.target.files[0];e.target.value="";if(!f)return;
   if(/\.pdf$/i.test(f.name)||f.type==="application/pdf"){baPdf(f);return}
   if(f.size>2e6){baMsg("This file is too big. Please use a smaller list.");return}
-  const rd=new FileReader();rd.onload=()=>{$("baTxt").value=String(rd.result||"");baCheck()};rd.readAsText(f)});
+  const rd=new FileReader();rd.onload=()=>{baPdfB=[];$("baTxt").value=String(rd.result||"");baCheck()};rd.readAsText(f)});
 $("baList").addEventListener("click",e=>{
   const ed=e.target.closest("[data-be]"),x=e.target.closest("[data-bx]");
   if(ed){const i=+ed.dataset.be;baRows[i].open=!baRows[i].open;baRow(i);
