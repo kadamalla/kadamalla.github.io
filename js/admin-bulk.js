@@ -5,6 +5,8 @@
    flavour are read from the name, and our price is the auto price. The list is checked first:
    the admin chooses a kind for the rows it could not read, then all are added at once.
    A kind the admin chose is kept on the server ("bulkLearn"), so the same words are read next time.
+   The list can also come from a CSV file or a PDF made from Excel or Word (read with pdf.js in
+   js/vendor/pdfjs, loaded only when a PDF is picked).
    Uses names from data.js, live.js and admin-products.js, so keep it after them in index.html. */
 
 const BA_MAX=500;
@@ -250,6 +252,62 @@ const baAdd=async()=>{
   for(const [w,c,t] of learn)baLearn[w]=[c,t];
   baClose();apF="all";$("apQ").value="";catsDrawn();
   toast((j.added?j.added+" added":"")+(j.added&&j.updated?", ":"")+(j.updated?j.updated+" updated":"")+" ✓")};
+// ---------- a PDF list ----------
+// A PDF made from Excel, Word or Google Sheets has its words in it: pdf.js (js/vendor/pdfjs, Mozilla,
+// Apache-2.0) gives each word with its place on the page. Words on one height make a row, and a wide
+// gap starts a new column. The rows go into the box as tab separated text and are checked as a paste.
+// A photo or scanned PDF has no words, so it cannot be read here.
+const BA_SRC=document.currentScript?.src||location.href;
+let baPdfLib=null;
+const baPdfLoad=()=>baPdfLib||(baPdfLib=import(new URL("vendor/pdfjs/pdf.min.mjs",BA_SRC).href).then(m=>{
+  m.GlobalWorkerOptions.workerSrc=new URL("vendor/pdfjs/pdf.worker.min.mjs",BA_SRC).href;return m},e=>{baPdfLib=null;throw e}));
+// one line typed as plain text: "Red dhal 1kg 290 340 Loose Dhal"
+const BA_LINE=/^(.+?)\s+(\d+(?:\.\d+)?\s*(?:kg|g|gr|grams?|mg|ml|l|ltr|litres?|liters?|pcs?|pieces?|nos?|packs?|units?)\.?)\s+(?:rs\.?\s*)?(\d[\d,]*(?:\.\d+)?)(?:\/=|\/-)?\s+(?:rs\.?\s*)?(\d[\d,]*(?:\.\d+)?)(?:\/=|\/-)?(?:\s+(loose|packet|packed|pack))?(?:\s+(.+))?$/i;
+const baPdfRows=async buf=>{
+  const lib=await baPdfLoad();
+  const task=lib.getDocument({data:buf,isEvalSupported:false}),rows=[];let words=0;
+  try{const doc=await task.promise;
+  for(let p=1;p<=doc.numPages;p++){let prev=null;
+    const tc=await (await doc.getPage(p)).getTextContent();
+    const its=tc.items.filter(it=>it.str&&it.str.trim()).map(it=>({s:it.str,x:it.transform[4],y:it.transform[5],w:it.width||0,
+      h:Math.abs(it.transform[3])||it.height||10}));
+    words+=its.length;
+    // the words of one row stand on the same height (top of the page first)
+    its.sort((a,b)=>b.y-a.y||a.x-b.x);const lines=[];
+    for(const it of its){const L=lines.find(l=>Math.abs(l.y-it.y)<=Math.max(2,Math.min(l.h,it.h)*.45));
+      if(L)L.it.push(it);else lines.push({y:it.y,h:it.h,it:[it]})}
+    lines.sort((a,b)=>b.y-a.y);
+    for(const L of lines){L.it.sort((a,b)=>a.x-b.x);const cells=[];let cur=null;
+      for(const it of L.it){const gap=cur?it.x-cur.e:0;
+        // a gap wider than about one letter is the next column
+        if(cur&&gap<Math.max(1.5,it.h*.55)){cur.s+=(gap>it.h*.12&&!/\s$/.test(cur.s)&&!/^\s/.test(it.s)?" ":"")+it.s;cur.e=Math.max(cur.e,it.x+it.w)}
+        else{cur={s:it.s,x:it.x,e:it.x+it.w};cells.push(cur)}}
+      const cs=cells.map(x=>({...x,s:x.s.replace(/[\t\s]+/g," ").trim()})).filter(x=>x.s);
+      let c=cs.map(x=>x.s),split=false;
+      const words2=!c.some(x=>/\d/.test(x))&&!baHead(c);
+      // a long name in a narrow table cell goes on to a second line ("Elephant House" / "Cream soda"):
+      // words with no number just under a row are added to the cell above them
+      const under=prev&&!prev.split&&prev.y-L.y<=prev.h*2.6?cs.map(x=>prev.cs.findIndex(q=>x.x<q.e+2&&x.e>q.x-2)):[];
+      if(words2&&under.length&&!under.includes(-1)){
+        under.forEach((k,i)=>{prev.row[k]=(prev.row[k]+" "+cs[i].s).trim()});prev.y=L.y;continue}
+      // the whole row in one or a few pieces: split it by the sizes and prices in it
+      if(c.length<5){const m=c.join(" ").match(BA_LINE);if(m){c=m.slice(1).map(x=>x||"");split=true}}
+      // a title or a page number is not an item: an item row has a price in it
+      if(words2){prev=null;continue}
+      if(c.length===1&&/^(page\s*)?\d+(\s*(of|\/)\s*\d+)?$/i.test(c[0])){prev=null;continue}
+      rows.push(c);prev={row:c,cs,split,y:L.y,h:L.h}}}
+  }finally{task.destroy()}
+  return {rows,words}};
+const baPdf=async f=>{
+  if(f.size>15e6){baMsg("This PDF is too big. Please use a smaller list.");return}
+  const t=$("baFileT"),was=t.textContent;t.textContent="Reading the PDF…";baMsg("");
+  try{const {rows,words}=await baPdfRows(await f.arrayBuffer());
+    if(!words){baMsg("This PDF has no words in it. It looks like a photo or a scan. Please use a PDF made from Excel or Word, or paste the list.");return}
+    if(!rows.length){baMsg("No items were found in this PDF. Each row needs a name, size, buying price and shop price.");return}
+    $("baTxt").value=rows.map(c=>c.join("\t")).join("\n");baCheck()}
+  catch(e){baMsg(/password/i.test(e&&e.name||"")?"This PDF has a password. Please open it, save it without the password and try again.":"This PDF could not be read. Please paste the list or use a CSV file.")}
+  finally{t.textContent=was}};
+
 const baClose=()=>{$("baBox").hidden=true;$("baOpen").hidden=false;baRows=[];$("baList").innerHTML="";$("baTxt").value="";baMsg("");baMode(false);$("baOpen").focus()};
 
 $("baOpen").addEventListener("click",()=>{baRows=[];baMsg("");baMode(false);$("baBox").hidden=false;$("baOpen").hidden=true;$("baTxt").focus();baLoadLearn();loadCosts()});
@@ -259,6 +317,7 @@ $("baGo").addEventListener("click",()=>{if($("baOut").hidden)baCheck();else baAd
 // the first paste is checked at once
 $("baTxt").addEventListener("paste",()=>{if(!$("baTxt").value.trim())setTimeout(baCheck,0)});
 $("baFile").addEventListener("change",e=>{const f=e.target.files[0];e.target.value="";if(!f)return;
+  if(/\.pdf$/i.test(f.name)||f.type==="application/pdf"){baPdf(f);return}
   if(f.size>2e6){baMsg("This file is too big. Please use a smaller list.");return}
   const rd=new FileReader();rd.onload=()=>{$("baTxt").value=String(rd.result||"");baCheck()};rd.readAsText(f)});
 $("baList").addEventListener("click",e=>{
