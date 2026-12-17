@@ -42,7 +42,7 @@ import { ensureTables } from "./tables.js";
 import { now, key, fmt, json, fail, enc, sha256, hmac, randomToken, sameText, googleId, readHexCookie } from "./util.js";
 import { shopGet, shopPost, forgetOrders } from "./shop.js";
 import { driverGet, driverPost } from "./drivers.js";
-import { sellerGet, sellerPost } from "./sellers.js";
+import { sellerGet, sellerPost, forgetSorders } from "./sellers.js";
 
 // limits (js/auth.js shows the same numbers to the customer)
 const CODE_LEN = 6;
@@ -137,7 +137,7 @@ async function api(req, env, url) {
   if (m === "GET") {
     const g = await shopGet(req, env, url, me); if (g) return g;
     const d = await driverGet(req, env, url); if (d) return d;
-    const sg = await sellerGet(req, env, url); if (sg) return sg;
+    const sg = await sellerGet(req, env, url, me); if (sg) return sg;
   }
   if (m !== "POST") return fail("Not found.", 404);
 
@@ -153,7 +153,7 @@ async function api(req, env, url) {
   if (r) return r;
   const d = await driverPost(req, env, url, body);
   if (d) return d;
-  const sp = await sellerPost(req, env, url, body);
+  const sp = await sellerPost(req, env, url, body, me);
   if (sp) return sp;
 
   if (p === "/api/login/send") return send(req, env, body);
@@ -409,6 +409,7 @@ async function deleteAccount(req, env) {
     db.prepare("DELETE FROM codes WHERE phone = ?").bind(me.key),
     db.prepare("DELETE FROM users WHERE phone = ?").bind(me.key),
     forgetOrders(db, me.key),
+    forgetSorders(db, me.key),
     // the house locations drivers saved for this customer (key: phone digits | address | area, see drivers.js)
     db.prepare("DELETE FROM places WHERE k LIKE ?").bind(String(me.key).replace(/\D/g, "") + "|%")
   ]);

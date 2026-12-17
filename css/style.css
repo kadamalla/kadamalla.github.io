@@ -1336,3 +1336,77 @@ div.dal .order{justify-self:start}
 .sladd{height:40px;padding:0 14px;width:auto}
 .slname{font-size:17px}
 .sllab{margin:0 0 -4px;font-size:14px;font-weight:600}
+
+/* ---------- home sellers (customer side) ---------- */
+.slsec{margin:22px 0 6px}
+.sccards{display:grid;gap:14px;grid-template-columns:1fr}
+@media (min-width:720px){.sccards{grid-template-columns:1fr 1fr}}
+@media (min-width:900px){.sccards{grid-template-columns:1fr 1fr 1fr}}
+.sccard{display:flex;flex-direction:column;background:var(--bg);border:1px solid var(--line);border-radius:18px;overflow:hidden;color:var(--ink);text-decoration:none;transition:transform .15s,box-shadow .15s}
+.sccard:hover{transform:translateY(-2px);box-shadow:0 8px 24px rgba(0,0,0,.08)}
+.sccard:focus-visible{outline:3px solid var(--green);outline-offset:2px}
+.sccov{display:block;aspect-ratio:16/9;background:var(--pill)}
+.sccov img{width:100%;height:100%;object-fit:cover;display:block}
+.scbody{display:flex;align-items:center;gap:12px;padding:12px 14px 4px}
+.sclogo{flex:none;width:52px;height:52px;border-radius:50%;overflow:hidden;background:var(--soft);display:grid;place-items:center;border:3px solid var(--bg);margin-top:-30px;box-shadow:0 2px 8px rgba(0,0,0,.12)}
+.sclogo img{width:100%;height:100%;object-fit:cover}
+.sclogo b{font-size:22px;color:var(--green)}
+.sclogo.big{width:84px;height:84px;margin-top:-46px}
+.sclogo.big b{font-size:34px}
+.spkh .sclogo{margin-top:0;width:44px;height:44px;border:0;box-shadow:none}
+.scname{flex:1;min-width:0;display:flex;flex-direction:column}
+.scname b{font-size:18px;line-height:1.2}
+.scname small{color:var(--mute);font-size:13px}
+.scgo{color:var(--green);font-weight:700;font-size:14px;white-space:nowrap}
+.scabout{display:block;padding:2px 14px 14px;color:var(--mute);font-size:14px;line-height:1.4;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.scnop{font-size:44px;display:grid;place-items:center;width:100%;height:100%}
+/* a seller's page */
+.sshead{margin:0 0 16px}
+.sscov{aspect-ratio:3/1;border-radius:18px;overflow:hidden;background:var(--pill)}
+.sscov img{width:100%;height:100%;object-fit:cover;display:block}
+.ssid{display:flex;align-items:flex-end;gap:14px;padding:0 14px}
+.ssid h1{margin:8px 0 0;font-size:clamp(24px,4vw,34px);line-height:1.1;letter-spacing:-.02em}
+.ssid small{color:var(--mute);font-size:14px}
+.ssabout{margin:12px 0;line-height:1.5}
+.sshead .rules{margin-top:10px}
+.ssgrid{display:grid;gap:14px;grid-template-columns:1fr}
+@media (min-width:600px){.ssgrid{grid-template-columns:1fr 1fr}}
+@media (min-width:1000px){.ssgrid{grid-template-columns:1fr 1fr 1fr}}
+.ssit{display:flex;flex-direction:column;background:var(--bg);border:1px solid var(--line);border-radius:18px;overflow:hidden}
+.sspic{position:relative;aspect-ratio:4/3;background:var(--pill)}
+.sspic img{width:100%;height:100%;object-fit:cover;display:block}
+.ssout{position:absolute;left:10px;top:10px;background:var(--red);color:#fff;font-weight:700;font-size:13px;padding:4px 10px;border-radius:999px}
+.ssit.oos .sspic img{filter:grayscale(.7);opacity:.7}
+.ssinfo{display:flex;flex-direction:column;gap:6px;padding:12px 14px 14px;flex:1}
+.ssinfo h3{margin:0;font-size:19px;line-height:1.25}
+.ssinfo .size{color:var(--mute);font-size:14px}
+.ssinfo .sltag{align-self:flex-start}
+.ssinfo p{margin:0;color:var(--mute);font-size:14px;line-height:1.45}
+.ssbuy{margin-top:auto;padding-top:8px;display:flex;align-items:center;justify-content:space-between;gap:10px}
+.ssprice{font-size:22px;font-weight:800}
+.scadd{min-height:44px;padding:0 22px;border:0;border-radius:999px;background:var(--green);color:var(--onGreen);font-weight:700;font-size:15px;cursor:pointer}
+.scadd:disabled{background:var(--pill);color:var(--mute);cursor:not-allowed}
+.ssgo{margin-top:18px;text-align:center;text-decoration:none;display:block}
+/* seller groups on My pack */
+#sPack{margin-top:22px}
+#sPack:empty{display:none}
+.spk{margin-bottom:14px}
+.spkh{display:flex;align-items:center;gap:12px;margin-bottom:10px}
+.spkh a{color:var(--ink);text-decoration:none}
+.spkh small{display:block;color:var(--mute);font-size:13px}
+.scrpic{display:grid;place-items:center;overflow:hidden;background:var(--pill)}
+.scrpic img{width:100%;height:100%;object-fit:cover}
+.scrpic .scnop{font-size:28px}
+.spkf{display:flex;flex-direction:column;gap:10px;margin-top:12px;border-top:1px solid var(--line);padding-top:12px}
+.spkf .r{display:flex;justify-content:space-between;font-size:18px;font-weight:800}
+.spkdel{margin:0;font-size:14px;background:var(--pill);border-radius:12px;padding:8px 12px}
+.spkf .order{text-align:center;text-decoration:none}
+.spkf .order.off{opacity:.5}
+/* seller checkout and orders */
+.scdone{text-align:center;max-width:560px;margin:20px auto}
+.scdone h1{margin:0 0 8px}
+.somsg{display:block;color:var(--green);font-style:italic}
+.its small.sosp{display:block}
+.its .sopr{white-space:nowrap}
+.soset{margin-top:10px;max-width:260px}
+#soList .shead{margin-top:22px}

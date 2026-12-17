@@ -67,12 +67,14 @@ const totals=()=>{
 };
 const drawCart=()=>{
   const{n,t,k,left,pct}=totals();
-  document.querySelectorAll("[data-count]").forEach(b=>b.textContent=k||"");
+  const sk=typeof scCount==="function"?scCount():0;
+  document.querySelectorAll("[data-count]").forEach(b=>b.textContent=k+sk||"");
   $("cartbar").hidden=!n;document.body.classList.toggle("has-cart",!!n);
   $("cbTotal").textContent=rs(t);
   $("cbItems").textContent=left?"Add "+rs(left)+" more (min "+rs(minO())+")":"Pack ready · "+n+" items";
   $("cbMeter").style.width=pct+"%";
   try{localStorage.setItem("cart",JSON.stringify(cart));localStorage.setItem("cartPk",JSON.stringify(cartPk))}catch(e){}
+  if(sk)scBar(n);
 };
 // the ready packs in the cart, on the My pack page
 const pkBox=()=>cartPk.length?`<div class="pkin"><b>Ready packs in your order</b><p>You can add more items, but you can't take items out of a ready pack. Changed your mind? Remove the whole pack.</p>${cartPk.map((k,i)=>{const its=k.items.filter(([id])=>byId(id)&&!isOut(id)),t=its.reduce((s,[id,q])=>s+byId(id).price*q,0);

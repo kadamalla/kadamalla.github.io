@@ -22,11 +22,22 @@
      POST /api/seller/logout
      POST /api/seller/item                 {id?, name, size, about, price, mode, stock, lead, pic}
      POST /api/seller/item/delete          {id}
-     POST /api/seller/page                 {about, area, logo, cover} */
+     POST /api/seller/page                 {about, area, logo, cover}
+
+   Customer (logged in, see index.js):
+     GET  /api/sellers                     -> {ok, sellers (each with its items, customer prices), min}
+     POST /api/sorder                      {seller, items:[[id, qty, message]], name, addr, note, area, lat?, lng?, day, pay, total}
+     GET  /api/sorders/mine                -> {ok, orders}
+     POST /api/sorder/cancel               {no}  only before the shop starts on it
+
+   Shop admin: GET /api/admin/sorders, POST /api/admin/sorder/status {no, status}
+   One seller order is only that seller's items. Over the "min" amount the seller
+   brings it to the shop and the shop delivers; below it the seller delivers. */
 
 import { checkGoogleToken } from "./google.js";
 import { now, key, fmt, json, fail, sha256, randomToken, googleId, readHexCookie } from "./util.js";
-import { clean, int, currentAdmin, isPic, putPic, picUrl } from "./shop.js";
+import { clean, cleanC, int, currentAdmin, isPic, putPic, picUrl, getKv, getAreas, inLanka, kmBetween, slDay } from "./shop.js";
+import { SITE } from "./seed.js";
 
 const SEL_COOKIE = "kd_sel", SEL_LIFE = 60 * 86400;   // stay logged in for 60 days
 const MAX_SELLERS = 50, MAX_ITEMS = 100;              // items per seller
@@ -254,9 +265,134 @@ async function setMin(db, b) {
   return json({ ok: true, min });
 }
 
+// ---------- customer: seller items and seller orders ----------
+const SO_ITEMS = 20, SO_MAXQ = 20, SO_PER_DAY = 20, SO_DAYS = 14, SO_PAY = "Cash on delivery";
+const soNo = () => { const a = new Uint32Array(1); crypto.getRandomValues(a); return "SL" + String(a[0] % 1000000).padStart(6, "0"); };
+const soOut = r => { try { const o = JSON.parse(r.data); o.status = r.status; return o; } catch (e) { return null; } };
+// items: [id, name, size, qty, price, message, mode, seller price]. The customer does not see the commission.
+const soPub = ({ com, items, ...o }) => ({ ...o, items: (items || []).map(i => i.slice(0, 7)) });
+const login1 = () => fail("Please log in again.", 401, { restart: true });
+
+// visible sellers with at least one visible item (customer prices)
+async function publicSellers(db) {
+  const [s, it] = await Promise.all([
+    db.prepare("SELECT * FROM sellers WHERE hidden = 0 ORDER BY id").all(),
+    db.prepare("SELECT * FROM seller_items WHERE hidden = 0 ORDER BY seller, id").all()
+  ]);
+  const by = new Map(s.results.map(x => [x.id, { id: x.id, name: x.name, about: x.about, area: x.area, logo: x.logo, cover: x.cover, items: [] }]));
+  const com = new Map(s.results.map(x => [x.id, x]));
+  for (const r of it.results) {
+    const o = by.get(r.seller);
+    if (o) o.items.push({ id: r.id, seller: r.seller, name: r.name, size: r.size, about: r.about, price: sitePrice(r.price, com.get(r.seller)), mode: r.mode, stock: !!r.stock, lead: r.lead, pic: r.pic });
+  }
+  return json({ ok: true, sellers: [...by.values()].filter(x => x.items.length), min: await getMin(db) });
+}
+
+async function placeSorder(db, me, b) {
+  const name = clean(b.name, 60), addr = cleanC(b.addr, 300), note = cleanC(b.note || "", 300);
+  if (!name || name.length < 2) return fail("Enter your name.", 400, { field: "name" });
+  if (!addr || addr.length < 5) return fail("Enter your full address.", 400, { field: "addr" });
+  if (note === null) return fail("Please use a shorter note (300 letters).", 400, { field: "note" });
+  if (b.pay !== SO_PAY) return fail("Only cash on delivery is ready now.", 400, { field: "pay" });
+  const sid = int(b.seller, 1, 1e15);
+  const s = sid && await db.prepare("SELECT * FROM sellers WHERE id = ? AND hidden = 0").bind(sid).first();
+  if (!s) return fail("This seller is not selling now. Please check your pack.", 409, { reload: true });
+  if (!Array.isArray(b.items) || !b.items.length) return fail("Your pack is empty.");
+  if (b.items.length > SO_ITEMS) return fail("Too many different items in one order.");
+  const rows = (await db.prepare("SELECT * FROM seller_items WHERE seller = ?").bind(s.id).all()).results;
+  const byId = new Map(rows.map(r => [r.id, r])), seen = new Set(), items = [];
+  let sub = 0, com = 0, lead = 0;
+  for (const it of b.items) {
+    const a = Array.isArray(it) ? it : [];
+    const id = int(a[0], 1, 1e15), q = int(a[1], 1, SO_MAXQ);
+    const msg = cleanC(a[2] || "", 80);
+    if (id === null || q === null || seen.has(id)) return fail("Please check the quantities in your pack.");
+    if (msg === null) return fail("Please use a shorter cake message (80 letters).", 400, { field: "msg" });
+    seen.add(id);
+    const r = byId.get(id);
+    if (!r || r.hidden) return fail("An item in your pack is no longer sold. Please check your pack.", 409, { reload: true });
+    if (!r.stock) return fail(`Sorry, ${r.name} is not available now. Please remove it from your pack.`, 409, { reload: true });
+    const price = sitePrice(r.price, s);
+    items.push([r.id, r.name, r.size, q, price, r.mode === "pre" ? msg.replace(/\s+/g, " ") : "", r.mode, r.price]);
+    sub += q * price; com += q * (price - r.price);
+    if (r.mode === "pre") lead = Math.max(lead, r.lead);
+  }
+  const min = await getMin(db), deliver = sub >= min ? "shop" : "seller";
+  // the first day: the item's "days before"; the shop needs one day to get it from the seller
+  const first = Math.max(lead, deliver === "shop" ? 1 : 0), day = String(b.day || ""), t = Date.now(), days = new Set();
+  for (const ms of [t, t - 600000]) for (let i = first; i <= SO_DAYS; i++) days.add(slDay(ms, i));
+  if (!days.has(day)) return fail("Please choose the day again.", 400, { field: "day" });
+
+  const areas = await getAreas(db), area = areas.find(a => a.on && a.name === b.area);
+  if (!area) return fail("Please choose your area again.", 400, { field: "area", reload: true });
+  const sent = b.lat != null && b.lng != null && b.lat !== "" && b.lng !== "";
+  const pin = sent ? inLanka(b.lat, b.lng) : null;
+  if (sent && (!pin || kmBetween(pin, area) > area.km)) return fail("This location is far from your area. Tap Remove location.", 400, { field: "pin" });
+  const site = await getKv(db, "site", SITE), free = int(site && site.freeOver, 0, 1e6) || 0;
+  const fee = free > 0 && sub >= free ? 0 : area.fee, total = sub + fee;
+  if (b.total != null && b.total !== "" && Number(b.total) !== total)
+    return fail("Some prices changed. Please check the new total, then tap Place order again.", 409, { reload: true, field: "total" });
+  const recent = await db.prepare("SELECT COUNT(*) AS n FROM sorders WHERE phone = ? AND created > ?").bind(me.key, t - 86400000).first();
+  if (recent.n >= SO_PER_DAY) return fail("Too many orders today. Please call the shop.", 429);
+
+  const o = { no: "", date: t, name, phone: fmt(me.key), seller: s.id, sname: s.name, items, sub, com, fee, total,
+    area: area.name, addr, pin, note, day, pay: SO_PAY, deliver, status: 0, hist: [[0, t]] };
+  for (let i = 0; i < 8; i++) {
+    o.no = soNo();
+    const r = await db.prepare("INSERT OR IGNORE INTO sorders (no, seller, phone, created, status, data) VALUES (?, ?, ?, ?, 0, ?)")
+      .bind(o.no, s.id, me.key, t, JSON.stringify(o)).run();
+    if (r.meta.changes) return json({ ok: true, order: soPub(o) });
+  }
+  return fail("Something went wrong. Please try again.", 500);
+}
+
+async function cancelSorder(db, me, b) {
+  const no = String(b.no || "");
+  const row = /^SL\d{6}$/.test(no) && await db.prepare("SELECT no, status, data FROM sorders WHERE no = ? AND phone = ?").bind(no, me.key).first();
+  const o = row && soOut(row);
+  if (!o) return fail("This order was not found.", 404);
+  if (row.status === 4) return json({ ok: true, order: soPub(o) });
+  if (row.status !== 0) return fail("This order is already being made. Please call the shop to cancel it.", 409, { reload: true });
+  o.hist.push([4, Date.now()]); o.status = 4; o.cby = "customer";
+  const r = await db.prepare("UPDATE sorders SET status = 4, data = ? WHERE no = ? AND data = ?").bind(JSON.stringify(o), no, row.data).run();
+  if (!r.meta.changes) return fail("This order was just changed by the shop. Please try again.", 409, { reload: true });
+  return json({ ok: true, order: soPub(o) });
+}
+
+async function sorderStatus(db, b) {
+  const no = String(b.no || ""), st = int(b.status, 0, 4);
+  if (st === null) return fail("Choose a status.");
+  const row = /^SL\d{6}$/.test(no) && await db.prepare("SELECT no, status, data FROM sorders WHERE no = ?").bind(no).first();
+  const o = row && soOut(row);
+  if (!o) return fail("This order was not found.", 404);
+  if (row.status === st) return json({ ok: true, order: o });
+  o.hist.push([st, Date.now()]); o.status = st;
+  if (st === 4) o.cby = "shop"; else delete o.cby;
+  const r = await db.prepare("UPDATE sorders SET status = ?, data = ? WHERE no = ? AND data = ?").bind(st, JSON.stringify(o), no, row.data).run();
+  if (!r.meta.changes) return fail("This order was just changed. Please try again.", 409, { reload: true });
+  return json({ ok: true, order: o });
+}
+
+// "Delete my account": the customer's seller orders lose the name, number, address and location
+export function forgetSorders(db, phone) {
+  return db.prepare("UPDATE sorders SET phone = 'deleted', data = json_remove(json_set(data, '$.name', 'Deleted', '$.phone', '', '$.addr', '', '$.note', ''), '$.pin') WHERE phone = ?").bind(phone);
+}
+
 // ---------- routes ----------
-export async function sellerGet(req, env, url) {
+export async function sellerGet(req, env, url, me) {
   const p = url.pathname, db = env.DB;
+  if (p === "/api/sellers") return publicSellers(db);
+  if (p === "/api/sorders/mine") {
+    const u = me && await me();
+    if (!u) return login1();
+    const rows = (await db.prepare("SELECT no, status, data FROM sorders WHERE phone = ? ORDER BY created DESC LIMIT 50").bind(u.key).all()).results;
+    return json({ ok: true, orders: rows.map(soOut).filter(Boolean).map(soPub) });
+  }
+  if (p === "/api/admin/sorders") {
+    if (!await currentAdmin(req, env)) return notAdmin();
+    const rows = (await db.prepare("SELECT no, status, data FROM sorders ORDER BY created DESC LIMIT 300").all()).results;
+    return json({ ok: true, orders: rows.map(soOut).filter(Boolean) });
+  }
   if (p === "/api/admin/sellers") {
     if (!await currentAdmin(req, env)) return notAdmin();
     return adminSellers(db);
@@ -272,8 +408,17 @@ export async function sellerGet(req, env, url) {
   return null;
 }
 
-export async function sellerPost(req, env, url, body) {
+export async function sellerPost(req, env, url, body, me) {
   const p = url.pathname, db = env.DB;
+  if (p === "/api/sorder" || p === "/api/sorder/cancel") {
+    const u = me && await me();
+    if (!u) return login1();
+    return p === "/api/sorder" ? placeSorder(db, u, body) : cancelSorder(db, u, body);
+  }
+  if (p === "/api/admin/sorder/status") {
+    if (!await currentAdmin(req, env)) return notAdmin();
+    return sorderStatus(db, body);
+  }
   if (p.startsWith("/api/admin/seller")) {
     if (!await currentAdmin(req, env)) return notAdmin();
     if (p === "/api/admin/seller") return saveSeller(db, body);

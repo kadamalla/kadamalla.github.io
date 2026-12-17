@@ -39,6 +39,10 @@ const SQL = [
   `CREATE INDEX IF NOT EXISTS seller_sessions_seller ON seller_sessions (seller)`,
   `CREATE TABLE IF NOT EXISTS seller_items (id INTEGER PRIMARY KEY AUTOINCREMENT, seller INTEGER NOT NULL, name TEXT NOT NULL, size TEXT NOT NULL DEFAULT '', about TEXT NOT NULL DEFAULT '', price INTEGER NOT NULL, mode TEXT NOT NULL DEFAULT 'ready', stock INTEGER NOT NULL DEFAULT 1, lead INTEGER NOT NULL DEFAULT 0, pic TEXT NOT NULL DEFAULT '', hidden INTEGER NOT NULL DEFAULT 0, created INTEGER NOT NULL, changed INTEGER NOT NULL)`,
   `CREATE INDEX IF NOT EXISTS seller_items_seller ON seller_items (seller)`,
+  // orders for a seller's items (each seller's items are a separate order, see sellers.js)
+  `CREATE TABLE IF NOT EXISTS sorders (no TEXT PRIMARY KEY, seller INTEGER NOT NULL, phone TEXT NOT NULL, created INTEGER NOT NULL, status INTEGER NOT NULL DEFAULT 0, data TEXT NOT NULL)`,
+  `CREATE INDEX IF NOT EXISTS sorders_seller ON sorders (seller, created)`,
+  `CREATE INDEX IF NOT EXISTS sorders_phone ON sorders (phone, created)`,
   // the orders of each driver (the driver number is inside the order data)
   `CREATE INDEX IF NOT EXISTS orders_drv ON orders (json_extract(data, '$.drv'))`,
   // exact house locations saved by drivers: phone + address + area -> place

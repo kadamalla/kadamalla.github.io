@@ -118,13 +118,13 @@ const getCats = async db => {
 };
 const catKeys = async db => (await getCats(db)).map(c => c.k);
 
-const getKv = async (db, k, d) => {
+export const getKv = async (db, k, d) => {
   const r = await db.prepare("SELECT v FROM kv WHERE k = ?").bind(k).first();
   try { return r ? JSON.parse(r.v) : d; } catch (e) { return d; }
 };
 // areas saved before the map (no lat/lng) are replaced by the new map areas once
 const isMapArea = a => a && Number.isFinite(a.lat) && Number.isFinite(a.lng) && Number.isFinite(a.km);
-async function getAreas(db) {
+export async function getAreas(db) {
   const a = await getKv(db, "areas", AREAS);
   if (Array.isArray(a) && a.length && a.every(isMapArea)) return a;
   await putKv(db, "areas", AREAS).run();
@@ -137,7 +137,7 @@ export const kmBetween = (a, b) => {
   return 12742 * Math.asin(Math.min(1, Math.sqrt(h)));
 };
 // a point inside Sri Lanka, or null
-const inLanka = (lat, lng) => {
+export const inLanka = (lat, lng) => {
   lat = Number(lat); lng = Number(lng);
   return Number.isFinite(lat) && Number.isFinite(lng) && lat >= 5.8 && lat <= 10 && lng >= 79.4 && lng <= 82 ? { lat: +lat.toFixed(6), lng: +lng.toFixed(6) } : null;
 };
@@ -151,7 +151,7 @@ export const clean = (v, max) => {
   return s.length <= max ? s : null;
 };
 // customer text (address, note): keep & and quotes, drop < >
-const cleanC = (v, max) => {
+export const cleanC = (v, max) => {
   const s = String(v ?? "").replace(/[\u0000-\u0009\u000b-\u001f\u007f<>]/g, " ").replace(/[ \t]+/g, " ").replace(/\n{3,}/g, "\n\n").trim();
   return s.length <= max ? s : null;
 };
@@ -277,7 +277,7 @@ export const pubOrder = ({ ic, stk, ...o }) => o;
 const minOf = site => { const m = int(site && site.minOrder, 0, 1e6); return m === null ? MIN : m; };
 
 // ---------- Sri Lanka dates (UTC + 5:30) ----------
-const slDay = (ms, add) => new Date(ms + 5.5 * 3600000 + add * 86400000).toISOString().slice(0, 10);
+export const slDay = (ms, add) => new Date(ms + 5.5 * 3600000 + add * 86400000).toISOString().slice(0, 10);
 const okDays = lead => {
   const t = Date.now(), set = new Set();
   // also the date 10 minutes ago, for an order started just before midnight

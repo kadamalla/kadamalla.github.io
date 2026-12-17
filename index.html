@@ -146,6 +146,11 @@
     <div class="shead"><h2>Shop by category</h2></div>
     <div class="cats" id="cats"></div>
     <div class="banners" id="banners"></div>
+    <section class="slsec" id="slSec" hidden aria-labelledby="slSecH">
+      <div class="shead"><h2 id="slSecH">Home bakers</h2></div>
+      <p class="hint" style="margin:-6px 0 12px">Cakes and treats made at home near you. Each baker's items are a separate order.</p>
+      <div class="sccards" id="slCards"></div>
+    </section>
     <section class="hpsec" id="hpSec" aria-labelledby="hpT">
       <h2 id="hpT">Ready packs</h2>
       <p class="hint">Add a full pack in one tap, or tap See items to change the amounts first.</p>
@@ -196,7 +201,11 @@
         <small style="color:var(--mute)">Delivery fee and payment are on the next step.</small>
       </aside>
     </div>
+    <div id="sPack"></div>
   </section>
+
+  <section id="vSeller" hidden><div id="ssBody"></div></section>
+  <section id="vSCo" hidden><div id="scoBody"></div></section>
 
   <section id="vCo" hidden>
     <div class="phead"><h1>Checkout</h1><a href="#pack" style="color:var(--green);font-weight:600;font-size:14px">← Back to pack</a></div>
@@ -270,6 +279,7 @@
     <div class="phead"><h1>My orders</h1><span id="oCount"></span></div>
     <p class="hint">See where your order is. We also send each update to your WhatsApp.</p>
     <div class="olist" id="oList"></div>
+    <div id="soList"></div>
   </section>
 
   <section id="vLog" hidden>
@@ -628,6 +638,8 @@
         </form></div>
       <div class="box"><div class="ahead"><h2>Seller items</h2></div>
         <div class="dvlist" id="slItems"></div></div>
+      <div class="box"><div class="ahead"><h2>Seller orders</h2><span class="cnt" id="soCount"></span></div>
+        <div class="olist" id="slOrders"></div></div>
     </div>
   </section>
 
@@ -694,6 +706,7 @@
 <script src="js/drivers.js"></script>
 <script src="js/driver-panel.js"></script>
 <script src="js/sellers.js"></script>
+<script src="js/seller-shop.js"></script>
 <script src="js/admin-home.js"></script>
 <script src="js/login.js"></script>
 <script src="js/live.js"></script>

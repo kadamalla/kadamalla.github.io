@@ -9,7 +9,8 @@ const view=()=>{
   if(h==="done"&&!lastOrder){location.replace("#home");return}
   if(h==="admin"){location.replace("#admin/orders");return}
   // login needed for checkout, my orders and my profile (browsing and the pack are open)
-  if((h==="checkout"||h==="orders"||h==="account")&&!Auth.isIn()){lgNext=h;location.replace("#login");return}
+  if((h==="checkout"||h==="orders"||h==="account"||h.startsWith("sco/"))&&!Auth.isIn()){lgNext=h;location.replace("#login");return}
+  const isSS=h.startsWith("s/"),isSCo=h.startsWith("sco/");
   if(h==="login"&&Auth.isIn()){location.replace("#"+(lgNext||"account"));return}
   const isL=h==="login";$("vLog").hidden=!isL;if(isL)drawLogin();
   let isP=h==="products"||h==="offers", isK=h==="pack", isC=h==="checkout", isD=h==="done", isA=h==="account", isM=h==="admin/packs", isMP=h==="admin/products", isAB=h==="admin/brands", isO=h==="orders", isAO=h==="admin/orders", isAD=h==="admin/delivery", isADr=h==="admin/drivers", isDr=h==="driver"||h.startsWith("driver/"), isAH=h==="admin/home", isAR=h==="admin/report", isAS=h==="admin/sellers", isSel=h==="seller"||h.startsWith("seller/"), adm=isM||isMP||isAB||isAO||isAD||isADr||isAH||isAR||isAS;
@@ -27,12 +28,13 @@ const view=()=>{
   document.querySelectorAll("[data-av]").forEach(a=>a.toggleAttribute("aria-current",adm&&h==="admin/"+a.dataset.av));
   if(dlg.open)dlg.close();
   if(h==="offers"){st.offers=true;st.cat="all"}
-  $("vHome").hidden=isP||isK||isC||isD||isA||isO||adm||isDr||isSel||isL;if(!$("vHome").hidden){if(LIVE&&Auth.isIn()&&(wBal==null||Date.now()-wAt>6e4))loadWal();drawHWal()}$("vAdm").hidden=!isM;if(isM){if(!dirty){draft=clone(packs);mDel=null;$("mMsg").textContent=""}drawAdm()}$("vAcc").hidden=!isA;if(isA){closeForm();drawAcc()}$("vProducts").hidden=!isP;$("vPack").hidden=!isK;$("vCo").hidden=!isC;$("vDone").hidden=!isD;
-  document.body.classList.toggle("on-pack",isK);document.body.classList.toggle("on-co",isC||isD||isA||isO||isL);
+  $("vHome").hidden=isP||isK||isC||isD||isA||isO||adm||isDr||isSel||isL||isSS||isSCo;if(!$("vHome").hidden){if(LIVE&&Auth.isIn()&&(wBal==null||Date.now()-wAt>6e4))loadWal();drawHWal()}$("vAdm").hidden=!isM;if(isM){if(!dirty){draft=clone(packs);mDel=null;$("mMsg").textContent=""}drawAdm()}$("vAcc").hidden=!isA;if(isA){closeForm();drawAcc()}$("vProducts").hidden=!isP;$("vPack").hidden=!isK;$("vCo").hidden=!isC;$("vDone").hidden=!isD;
+  document.body.classList.toggle("on-pack",isK);document.body.classList.toggle("on-co",isC||isD||isA||isO||isL||isSCo);
   if(isC){if(!$("cName").value)$("cName").value=prof.name;$("cPhone").value=prof.phone;drawSaved();if(LIVE&&Auth.isIn())loadWal();drawCo()}
-  document.querySelectorAll("[data-v]").forEach(a=>a.toggleAttribute("aria-current",a.dataset.v===(isO?"orders":isA||isL?"account":isK||isC||isD?"pack":h==="offers"?"offers":isP?"products":"home")));
+  document.querySelectorAll("[data-v]").forEach(a=>a.toggleAttribute("aria-current",a.dataset.v===(isO?"orders":isA||isL?"account":isK||isC||isD||isSCo?"pack":h==="offers"?"offers":isP?"products":"home")));
   $("offerBtn").setAttribute("aria-pressed",st.offers);
   drawChips();drawGrid();if(isK)drawPack();
+  scView(h);
 };
 
 document.addEventListener("click",e=>{
