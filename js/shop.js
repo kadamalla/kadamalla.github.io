@@ -39,7 +39,7 @@ const brandsOf=(c,t)=>{const G=new Map();P.filter(p=>p.cat===c&&p.type===t).forE
 const kindHTML=t=>{
   const B=brandsOf(st.cat,t),A=B.flatMap(g=>g.L),inS=A.filter(p=>!isOut(p.id)),n=A.reduce((s,p)=>s+(cart[p.id]||0),0);
   const top=[...A].sort((a,b)=>!!pimg[b.id]-!!pimg[a.id]||b.pop-a.pop)[0],from=Math.min(...(inS.length?inS:A).map(p=>p.price));
-  return`<button type="button" class="kt${inS.length?"":" oos"}" data-kind="${esc(t)}"><span class="pic" style="${tint(CATS[st.cat][1])}">${ppic(top)}</span>${n?`<span class="kin">${n} in pack</span>`:""}<b>${esc(t)}</b><small>${B.length} ${B.length===1?"brand":"brands"} · from ${rs(from)}</small><span class="kgo">${inS.length?(B.length===1?"Choose size":"Choose brand"):"Out of stock"}<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></span></button>`;
+  return`<button type="button" class="kt${inS.length?"":" oos"}" data-kind="${esc(t)}"><span class="pic" style="${tint(CATS[st.cat][1])}">${(CATS[st.cat][4]||{})[t]?`<img src="${esc(CATS[st.cat][4][t])}" alt="">`:ppic(top)}</span>${n?`<span class="kin">${n} in pack</span>`:""}<b>${esc(t)}</b><small>${B.length} ${B.length===1?"brand":"brands"} · from ${rs(from)}</small><span class="kgo">${inS.length?(B.length===1?"Choose size":"Choose brand"):"Out of stock"}<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></span></button>`;
 };
 
 const drawGrid=()=>{

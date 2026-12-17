@@ -1274,3 +1274,10 @@ div.dal .order{justify-self:start}
 .barow.sub.s-maybe{background:var(--bg)}
 .bachip.szc{margin-left:0;font-size:13px}
 .bast{font-size:13px;color:var(--mute);font-weight:400}
+/* a kind's tile photo in "Categories and kinds" */
+.cekp{position:relative;flex:none;padding:3px 0 3px 3px}
+.kpic{width:34px;height:34px;border-radius:8px;overflow:hidden;display:grid;place-items:center;cursor:pointer;border:1.5px dashed var(--green);color:var(--green)}
+.kpic.has{border:1px solid var(--line)}
+.kpic img{width:100%;height:100%;object-fit:cover;display:block}
+.kpic:focus-within{outline:2px solid var(--green);outline-offset:1px}
+.cek .kpx{position:absolute;top:-6px;right:-8px;width:20px;height:20px;border-radius:50%;background:var(--red);color:#fff;font-size:14px;line-height:1;display:grid;place-items:center;border:2px solid var(--bg)}

@@ -25,7 +25,7 @@
                                  auto: true = the price follows the shop price and cost again (see Customer share)
                                  A new product may leave out the price when the customer share is on and it has a shop price
                                  and a cost: it gets the auto price.
-     POST /api/admin/cats        {cats:[{k?, n, c, t:[kinds], i?}], ren?:[[k, old kind, new kind]]} -> {ok, cats, products?}
+     POST /api/admin/cats        {cats:[{k?, n, c, t:[kinds], i?, ti?:{kind: photo}}], ren?:[[k, old kind, new kind]]} -> {ok, cats, products?}
                                  i: the tile photo (its /api/pic url, a new photo, or "" for none)
                                  a new category has no k. A category or kind that still has products can not be removed.
      GET  /api/admin/costs       -> {ok, costs: {id: cost}, manual: [ids of prices typed by hand], share: {on, off, wal}}
@@ -72,7 +72,7 @@ const PAY = "Cash on delivery";
 const ADM_COOKIE = "kd_adm", ADM_LIFE = 7 * 86400;
 const PIC_MAX = 1500000;                  // characters of one photo (about 1.1 MB)
 const PIC_RE = /^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/]+=*)$/;
-const PIC_KEY = /^(p-\d{1,15}|k-\d{1,15}|c-[a-z0-9]{1,24}|hero|ad|ev[0-2])$/;
+const PIC_KEY = /^(p-\d{1,15}|k-\d{1,15}|c-[a-z0-9]{1,24}|t-[a-z0-9]{1,24}-[a-z0-9]{1,8}|hero|ad|ev[0-2])$/;
 const SH = { hal: "sack", biscuits: "box", drinks: "bottle", choc: "box", sauce: "bottle", home: "box" };
 const MAX_CATS = 20, MAX_TYPES = 40;
 
@@ -713,10 +713,29 @@ async function saveCats(env, b) {
     // the tile photo; with none, the tile shows the photo of the most popular product
     const img = await picField(db, "c-" + k, c.i, steps);
     if (img === false) return fail("This photo could not be saved. Please try another photo.", 400, { cat: i, field: "i" });
-    out.push({ k, n, c: col, t, i: img });
+    // the kind tile photos: {kind name: photo}; a kind with none shows the photo of its most popular product
+    // no ti sent at all (an older page): keep the photos this category already has, following renamed kinds
+    let TI = c.ti && typeof c.ti === "object" && !Array.isArray(c.ti) ? c.ti : {};
+    const ti = {};
+    if (c.ti === undefined) {
+      const was = old.find(x => x.k === k), WT = (was && was.ti) || {};
+      TI = { ...WT };
+      for (const r of Array.isArray(b.ren) ? b.ren.slice(0, 200) : []) if (Array.isArray(r) && r[0] === k && Object.hasOwn(WT, r[1]) && !Object.hasOwn(WT, r[2])) TI[r[2]] = WT[r[1]];
+    }
+    for (const v of t) {
+      const x = Object.prototype.hasOwnProperty.call(TI, v) ? TI[v] : "";
+      if (x === "" || x === null || x === undefined) continue;
+      const u = await kindPic(db, k, v, x, steps);
+      if (u === false) return fail(`${n}: the photo of "${v}" could not be saved. Please try another photo.`, 400, { cat: i, field: "ti" });
+      if (u) ti[v] = u;
+    }
+    out.push(Object.keys(ti).length ? { k, n, c: col, t, i: img, ti } : { k, n, c: col, t, i: img });
   }
   // photos of categories that were removed
   for (const c of old) if (!out.some(x => x.k === c.k)) steps.push(db.prepare("DELETE FROM pics WHERE k = ?").bind("c-" + c.k));
+  // photos of kinds that were removed, renamed or have no photo now
+  const kUsed = new Set(out.flatMap(c => Object.values(c.ti || {}).map(picKey)));
+  for (const c of old) for (const u of Object.values(c.ti || {})) { const pk = picKey(u); if (pk && !kUsed.has(pk)) steps.push(db.prepare("DELETE FROM pics WHERE k = ?").bind(pk)); }
   // renamed kinds: [category key, old name, new name]
   const R = Array.isArray(b.ren) ? b.ren.slice(0, 200) : [], ren = [];
   for (const r of R) {
@@ -772,6 +791,22 @@ async function picField(db, k, v, steps) {
     return "";
   }
   return false;
+}
+
+// the key of a photo from its /api/pic url
+const picKey = u => (typeof u === "string" && (u.match(/^\/api\/pic\/([a-z0-9-]+)\?v=\d{1,15}$/) || [])[1]) || "";
+// a short key from a kind's name (kind names can have any letters)
+const kindKey = (k, v) => { let h = 2166136261; for (const ch of v.toLowerCase()) { h ^= ch.codePointAt(0); h = Math.imul(h, 16777619) >>> 0; } return "t-" + k + "-" + h.toString(36); };
+// a kind tile photo: a new photo, the same photo, or the photo of this kind before it was renamed
+async function kindPic(db, k, v, x, steps) {
+  const key = kindKey(k, v);
+  if (isPic(x)) { const ver = Date.now(); steps.push(putPic(db, key, x, ver)); return picUrl(key, ver); }
+  const was = picKey(x);
+  if (!was || !was.startsWith("t-" + k + "-")) return false;
+  const row = await db.prepare("SELECT data, v FROM pics WHERE k = ?").bind(was).first();
+  if (!row) return "";
+  if (was === key) return picUrl(key, row.v);
+  const ver = Date.now(); steps.push(putPic(db, key, row.data, ver)); return picUrl(key, ver);
 }
 
 async function savePacks(env, b) {

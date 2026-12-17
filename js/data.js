@@ -19,9 +19,9 @@ const CATS={
 };
 // old category keys (saved in some browsers) -> the new ones
 const OLD_CATS={oil:"seeni",noodles:"biscuits",tea:"drinks"};
-// put a new list of categories [{k, n, c, t, i}] in CATS (same object, new order). i = the tile photo ("" = none)
-const setCats=L=>{if(!Array.isArray(L)||!L.length)return;for(const k in CATS)delete CATS[k];L.forEach(c=>{CATS[c.k]=[c.n,c.c,Array.isArray(c.t)?c.t:[],typeof c.i==="string"?c.i:""]})};
-const catList=()=>Object.entries(CATS).map(([k,[n,c,t,i]])=>({k,n,c,t:[...t],i:i||""}));
+// put a new list of categories [{k, n, c, t, i, ti}] in CATS (same object, new order). i = the tile photo ("" = none), ti = {kind: its tile photo}
+const setCats=L=>{if(!Array.isArray(L)||!L.length)return;for(const k in CATS)delete CATS[k];L.forEach(c=>{CATS[c.k]=[c.n,c.c,Array.isArray(c.t)?c.t:[],typeof c.i==="string"?c.i:"",c.ti&&typeof c.ti==="object"?c.ti:{}]})};
+const catList=()=>Object.entries(CATS).map(([k,[n,c,t,i,ti]])=>({k,n,c,t:[...t],i:i||"",ti:{...(ti||{})}}));
 // One product = one size. Products of the same category, kind and brand (or name) are shown as one card with size buttons.
 // [id, name, size, category, price, oldPrice, shape, popularity, kind]
 const P=[

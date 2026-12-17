@@ -541,11 +541,11 @@ const ceDraw=()=>{
     <small class="cecnt">${n?n+(n>1?" products":" product"):"No products yet"}</small>
     <div class="cepic"><label class="bspic${c.i?" has":""}" style="${tint(c.c)}"><input type="file" accept="image/*" class="sr" data-cph aria-label="${c.i?"Change":"Add"} the tile photo of ${nm}">${c.i?`<img src="${c.i}" alt="">`:"<span>+ Photo</span>"}</label>
       <div><small>${c.i?`Customers see this photo on the ${nm} tile.`:"No photo: the tile shows the most popular product's photo."}</small>${c.i?`<span class="cepb"><button type="button" class="lnk" data-cpc>Change</button><button type="button" class="lnk del" data-cprm>Remove photo</button></span>`:""}</div></div>
-    <div class="cekinds">${c.t.map((t,j)=>{const m=t.was&&c.k?ceCount(c.k,t.was):0;return`<span class="cek"><input data-kn="${j}" value="${esc(t.n)}" maxlength="30" placeholder="Kind" aria-label="Kind ${j+1} of ${nm}${m?" (${m} products)":""}"><button type="button" data-krm="${j}" aria-label="Remove kind ${esc(t.n||j+1)}">×</button></span>`}).join("")}<button type="button" class="lnk" data-kadd>+ Add kind</button></div>
+    <div class="cekinds">${c.t.map((t,j)=>{const m=t.was&&c.k?ceCount(c.k,t.was):0,kn=esc(t.n||"kind "+(j+1));return`<span class="cek"><span class="cekp"><label class="kpic${t.i?" has":""}" style="${tint(c.c)}" title="${t.i?"Change":"Add"} photo"><input type="file" accept="image/*" class="sr" data-kph="${j}" aria-label="${t.i?"Change":"Add"} the tile photo of ${kn}">${t.i?`<img src="${t.i}" alt="">`:`<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>`}</label>${t.i?`<button type="button" class="kpx" data-kprm="${j}" aria-label="Remove the photo of ${kn}" title="Remove photo">×</button>`:""}</span><input data-kn="${j}" value="${esc(t.n)}" maxlength="30" placeholder="Kind" aria-label="Kind ${j+1} of ${nm}${m?" (${m} products)":""}"><button type="button" data-krm="${j}" aria-label="Remove kind ${esc(t.n||j+1)}">×</button></span>`}).join("")}<button type="button" class="lnk" data-kadd>+ Add kind</button></div>
     ${n?"":`<button type="button" class="rm del" data-crm>Remove this category</button>`}
   </div>`}).join("");
 };
-const ceOpen=()=>{ceD=catList().map(c=>({k:c.k,n:c.n,c:c.c,t:c.t.map(n=>({n,was:n})),i:c.i||""}));ceMsg("");ceDraw();$("ceBox").hidden=false;$("ceOpen").hidden=true;$("ceList").querySelector("[data-cn]")?.focus()};
+const ceOpen=()=>{ceD=catList().map(c=>({k:c.k,n:c.n,c:c.c,t:c.t.map(n=>({n,was:n,i:c.ti[n]||""})),i:c.i||""}));ceMsg("");ceDraw();$("ceBox").hidden=false;$("ceOpen").hidden=true;$("ceList").querySelector("[data-cn]")?.focus()};
 const ceClose=()=>{ceD=null;$("ceBox").hidden=true;$("ceOpen").hidden=false;$("ceOpen").focus()};
 $("ceOpen").addEventListener("click",ceOpen);
 $("ceCancel").addEventListener("click",ceClose);
@@ -553,14 +553,18 @@ $("ceAdd").addEventListener("click",()=>{ceD.push({k:"",n:"",c:"#3a7bbf",t:[],i:
 $("ceList").addEventListener("input",e=>{const r=e.target.closest("[data-ci]");if(!r)return;const c=ceD[+r.dataset.ci],t=e.target;
   if(t.matches("[data-cn]"))c.n=t.value;else if(t.matches("[data-cc]")){c.c=t.value;const pb=r.querySelector(".cepic .bspic");if(pb)pb.style.cssText=tint(c.c)}else if(t.matches("[data-kn]"))c.t[+t.dataset.kn].n=t.value});
 // the tile photo: chosen here, saved with "Save categories" (same square photo as a product)
-$("ceList").addEventListener("change",async e=>{const inp=e.target.closest("[data-cph]");if(!inp)return;const r=inp.closest("[data-ci]"),i=+r.dataset.ci,f=inp.files[0];inp.value="";if(!f||!ceD)return;
+$("ceList").addEventListener("change",async e=>{const kp=e.target.closest("[data-kph]");
+  if(kp){const i=+kp.closest("[data-ci]").dataset.ci,j=+kp.dataset.kph,f=kp.files[0];kp.value="";if(!f||!ceD)return;
+    const d=await bsCrop(f);if(!d||!ceD||!ceD[i]||!ceD[i].t[j])return;ceD[i].t[j].i=d;ceDraw();ceMsg("");$("ceList").querySelector(`[data-ci="${i}"] [data-kph="${j}"]`)?.focus();toast("Photo added. Press Save categories to keep it.");return}
+  const inp=e.target.closest("[data-cph]");if(!inp)return;const r=inp.closest("[data-ci]"),i=+r.dataset.ci,f=inp.files[0];inp.value="";if(!f||!ceD)return;
   const d=await bsCrop(f);if(!d||!ceD||!ceD[i])return;ceD[i].i=d;ceDraw();ceMsg("");$("ceList").querySelector(`[data-ci="${i}"] [data-cph]`)?.focus();toast("Photo added. Press Save categories to keep it.")});
 $("ceList").addEventListener("click",e=>{const r=e.target.closest("[data-ci]"),b=e.target.closest("button");if(!r||!b)return;const i=+r.dataset.ci,c=ceD[i];
   const at=sel=>$("ceList").querySelector(`[data-ci="${sel[0]}"] ${sel[1]}`)?.focus();
   if(b.matches("[data-cpc]")){r.querySelector("[data-cph]").click();return}
   if(b.matches("[data-cprm]")){c.i="";ceDraw();at([i,"[data-cph]"]);toast("Photo removed. Press Save categories to keep this.");return}
+  if(b.matches("[data-kprm]")){const j=+b.dataset.kprm;if(c.t[j])c.t[j].i="";ceDraw();at([i,`[data-kph="${j}"]`]);toast("Photo removed. Press Save categories to keep this.");return}
   if(b.matches("[data-cup],[data-cdn]")){const j=b.matches("[data-cup]")?i-1:i+1;if(j<0||j>=ceD.length)return;[ceD[i],ceD[j]]=[ceD[j],ceD[i]];ceDraw();at([j,b.matches("[data-cup]")?(j?"[data-cup]":"[data-cdn]"):(j<ceD.length-1?"[data-cdn]":"[data-cup]")]);return}
-  if(b.matches("[data-kadd]")){if(c.t.length>=40){toast("A category can have up to 40 kinds.");return}c.t.push({n:"",was:""});ceDraw();at([i,`[data-kn="${c.t.length-1}"]`]);return}
+  if(b.matches("[data-kadd]")){if(c.t.length>=40){toast("A category can have up to 40 kinds.");return}c.t.push({n:"",was:"",i:""});ceDraw();at([i,`[data-kn="${c.t.length-1}"]`]);return}
   if(b.matches("[data-krm]")){const j=+b.dataset.krm,t=c.t[j],m=t.was&&c.k?ceCount(c.k,t.was):0;
     if(m){toast(`${m} ${m>1?"products are":"product is"} "${t.was}". Change their kind first.`);return}
     c.t.splice(j,1);ceDraw();at([i,c.t.length?`[data-kn="${Math.min(j,c.t.length-1)}"]`:"[data-kadd]"]);return}
@@ -577,12 +581,12 @@ $("ceSave").addEventListener("click",async()=>{
   for(const [i,c] of ceD.entries()){
     const n=npClean(c.n);if(n.length<2)return bad("Each category needs a name.",i);
     if(cats.some(x=>x.n.toLowerCase()===n.toLowerCase()))return bad(`Two categories are called "${n}".`,i);
-    const t=[];
+    const t=[],ti={};
     for(const [j,x] of c.t.entries()){const v=npClean(x.n);
       if(!v){if(x.was&&c.k&&ceCount(c.k,x.was))return bad(`${n}: please give "${x.was}" a name.`,i,`[data-kn="${j}"]`);continue}
       if(t.some(y=>y.toLowerCase()===v.toLowerCase()))return bad(`${n}: there are two "${v}".`,i,`[data-kn="${j}"]`);
-      t.push(v);if(c.k&&x.was&&x.was!==v)ren.push([c.k,x.was,v])}
-    cats.push({k:c.k||undefined,n,c:c.c,t,i:c.i||""});
+      t.push(v);if(x.i)ti[v]=x.i;if(c.k&&x.was&&x.was!==v)ren.push([c.k,x.was,v])}
+    cats.push({k:c.k||undefined,n,c:c.c,t,i:c.i||"",ti});
   }
   ceBusy=true;$("ceSave").disabled=true;ceMsg("Saving…");
   if(LIVE){
