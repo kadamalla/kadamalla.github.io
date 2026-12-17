@@ -164,8 +164,9 @@ async function saveItem(db, sellerId, b, admin) {
 
 async function deleteItem(db, sellerId, b, admin) {
   const id = int(b.id, 1, 1e15);
-  const old = id && await db.prepare("SELECT seller FROM seller_items WHERE id = ?").bind(id).first();
+  const old = id && await db.prepare("SELECT seller, hidden FROM seller_items WHERE id = ?").bind(id).first();
   if (!old || (!admin && old.seller !== sellerId)) return gone();
+  if (!admin && old.hidden) return fail("The shop has hidden this item. Please call the shop.", 403);
   await db.batch([
     db.prepare("DELETE FROM seller_items WHERE id = ?").bind(id),
     db.prepare("DELETE FROM pics WHERE k = ?").bind("si-" + id)
@@ -317,14 +318,13 @@ async function placeSorder(db, me, b) {
     sub += q * price; com += q * (price - r.price);
     if (r.mode === "pre") lead = Math.max(lead, r.lead);
   }
-  const min = await getMin(db), deliver = sub >= min ? "shop" : "seller";
-  // the first day: the item's "days before"; the shop needs one day to get it from the seller
-  const first = Math.max(lead, deliver === "shop" ? 1 : 0), day = String(b.day || ""), t = Date.now(), days = new Set();
-  for (const ms of [t, t - 600000]) for (let i = first; i <= SO_DAYS; i++) days.add(slDay(ms, i));
-  if (!days.has(day)) return fail("Please choose the day again.", 400, { field: "day" });
-
   const areas = await getAreas(db), area = areas.find(a => a.on && a.name === b.area);
   if (!area) return fail("Please choose your area again.", 400, { field: "area", reload: true });
+  const min = await getMin(db), deliver = sub >= min ? "shop" : "seller";
+  // the first day: the item's "days before"; when the shop delivers, the area's delivery days (at least one)
+  const first = Math.max(lead, deliver === "shop" ? int(area.days, 1, 3) || 1 : 0), day = String(b.day || ""), t = Date.now(), days = new Set();
+  for (const ms of [t, t - 600000]) for (let i = first; i <= SO_DAYS; i++) days.add(slDay(ms, i));
+  if (!days.has(day)) return fail("Please choose the day again.", 400, { field: "day" });
   const sent = b.lat != null && b.lng != null && b.lat !== "" && b.lng !== "";
   const pin = sent ? inLanka(b.lat, b.lng) : null;
   if (sent && (!pin || kmBetween(pin, area) > area.km)) return fail("This location is far from your area. Tap Remove location.", 400, { field: "pin" });

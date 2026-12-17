@@ -22,18 +22,20 @@ const scDemoList=()=>({ok:true,min:selD.min,sellers:selD.sellers.filter(s=>!s.hi
 
 const loadSell=()=>{
   if(sellBusy)return sellBusy;
-  sellBusy=(async()=>{
+  const p=(async()=>{
+    await null;
     const live=LIVE,j=live?await sapi("/sellers"):scDemoList();
     if(j.ok&&Array.isArray(j.sellers))SELL={live,sellers:j.sellers,min:j.min};
     else if(!SELL)SELL={live,sellers:[],min:5000,err:true};
     // items that are gone leave the cart
     let ch=false;for(const id of Object.keys(scart))if(!scItem(id)){delete scart[id];ch=true}
     if(ch)scSave();
-    sellBusy=null;scDrawAll();
+    scDrawAll();
   })();
-  return sellBusy;
+  sellBusy=p;p.finally(()=>{if(sellBusy===p)sellBusy=null});
+  return p;
 };
-const scNeed=()=>{if(!SELL||SELL.live!==LIVE)loadSell()};
+const scNeed=()=>{if(livePending())return;if(!SELL||SELL.live!==LIVE)loadSell()};
 
 // ---------- the cart ----------
 const scLines=sid=>Object.entries(scart).map(([id,v])=>({...scItem(id),q:v.q,msg:v.msg||""})).filter(x=>x.it&&(sid==null||x.s.id===+sid));
@@ -127,9 +129,10 @@ document.addEventListener("click",e=>{const a=e.target.closest(".spk a.order.off
 
 // ---------- seller checkout: #sco/<id> ----------
 let scDone=null,scBusy=false;
-const scDays=(sid)=>{
+const scADays=ai=>Math.min(3,Math.max(1,Math.round(+areas[ai]?.days||1)));
+const scDays=(sid,ai)=>{
   const ls=scLines(sid),sub=scSub(sid),lead=Math.max(0,...ls.filter(x=>x.it.mode==="pre").map(x=>x.it.lead||0));
-  const first=Math.max(lead,sub>=scMin()?1:0),t=Date.now(),out=[];
+  const first=Math.max(lead,sub>=scMin()?(ai==null||ai===""?1:scADays(+ai)):0),t=Date.now(),out=[];
   for(let i=first;i<=SO_DAYS;i++)out.push(scDay(t,i));
   return{first,days:out};
 };
@@ -143,7 +146,7 @@ const scCo=id=>{
   if(!SELL||SELL.live!==LIVE){b.innerHTML=`<p class="hint">Loading…</p>`;return}
   const s=scSeller(id),ls=s?scLines(s.id):[];
   if(!s||!ls.length){b.innerHTML=`<div class="empty"><b>No items from this seller in your pack</b><a href="#pack" class="cta" style="margin-top:12px">Back to pack</a></div>`;return}
-  const sub=scSub(s.id),{days}=scDays(s.id),d=addrs.find(a=>a.def)||addrs[0],on=areas.map((a,i)=>({a,i})).filter(x=>x.a.on);
+  const d=addrs.find(a=>a.def)||addrs[0],sub=scSub(s.id),{days}=scDays(s.id,d&&areas[d.area]?.on?d.area:null),on=areas.map((a,i)=>({a,i})).filter(x=>x.a.on);
   const pre=ls.filter(x=>x.it.mode==="pre");
   b.innerHTML=`<div class="phead"><h1>Order from ${esc(s.name)}</h1><a href="#pack" style="color:var(--green);font-weight:600;font-size:14px">← Back to pack</a></div>
   <form class="co" id="scoForm" novalidate>
@@ -178,14 +181,15 @@ const scCo=id=>{
 const scCoTot=sid=>{const sub=scSub(sid),ai=$("scArea")?.value,f=ai===""||ai==null?null:scFee(sub,+ai);
   $("scFee").textContent=f==null?"Choose your area":f?rs(f):"Free";$("scTot").textContent=rs(sub+(f||0))};
 $("vSCo").addEventListener("change",e=>{const id=+location.hash.slice(5);
-  if(e.target.id==="scArea")scCoTot(id);
+  if(e.target.id==="scArea"){scCoTot(id);const D=$("scDayS"),v=D.value,{days}=scDays(id,e.target.value);
+    D.innerHTML=days.map(x=>`<option value="${x}">${fmtDay(x)}</option>`).join("");if(days.includes(v))D.value=v}
   const m=e.target.closest("[data-smsg]");if(m&&scart[m.dataset.smsg]){scart[m.dataset.smsg].msg=m.value.trim().slice(0,80);scSave()}});
 $("vSCo").addEventListener("submit",async e=>{
   e.preventDefault();if(scBusy)return;
   const sid=+location.hash.slice(5),s=scSeller(sid),M=$("scMsg");if(!s)return;
   document.querySelectorAll("[data-smsg]").forEach(m=>{if(scart[m.dataset.smsg])scart[m.dataset.smsg].msg=m.value.trim().slice(0,80)});scSave();
   const name=$("scName").value.trim(),addr=$("scAddr").value.trim(),ai=$("scArea").value;
-  const bad=(t,f)=>{M.className="msg bad";M.textContent=t;f&&$(f)?.focus()};
+  const bad=(t,f)=>{const m=$("scMsg")||M;m.className="msg bad";m.textContent=t;f&&$(f)?.focus()};
   if(name.length<2)return bad("Enter your name.","scName");
   if(addr.length<5)return bad("Enter your full address.","scAddr");
   if(ai==="")return bad("Choose your area.","scArea");
@@ -201,8 +205,9 @@ $("vSCo").addEventListener("submit",async e=>{
 });
 
 // ---------- My orders: seller orders ----------
-let soMine=null,soBusy=null,soCx=null;
-const loadSOMine=()=>{if(soBusy)return soBusy;soBusy=(async()=>{const j=await scApi("/sorders/mine");soBusy=null;
+let soMine=null,soBusy=null,soCx=null,soGen=0;
+Auth.onChange(()=>{soGen++;soMine=null;soBusy=null;soCx=null});
+const loadSOMine=()=>{if(soBusy)return soBusy;const g=soGen;soBusy=(async()=>{const j=await scApi("/sorders/mine");if(g!==soGen)return;soBusy=null;
   if(j.ok)soMine=j.orders;else if(j.restart){soMine=[]}else soMine={err:j.err};drawSOrd()})();return soBusy};
 const soCard=(o,adm)=>`<article class="box ocard">
   <div class="ohead"><div><b>${esc(o.sname)} · ${o.no}</b><small>${fmtT(o.date)} · ${rs(o.total)}</small></div><span class="ost s${o.status}">${SO_ST[o.status]}</span></div>
@@ -285,10 +290,10 @@ const scDemo=(p,b)=>{
       if(!r||r.hidden)return no("An item in your pack is no longer sold. Please check your pack.",null,409,{reload:true});
       if(!r.stock)return no(`Sorry, ${r.name} is not available now. Please remove it from your pack.`,null,409,{reload:true});
       const pr=selPrice(r.price,s);items.push([r.id,r.name,r.size,q,pr,r.mode==="pre"?msg:"",r.mode,r.price]);sub+=q*pr;com+=q*(pr-r.price);if(r.mode==="pre")lead=Math.max(lead,r.lead)}
-    const deliver=sub>=selD.min?"shop":"seller",first=Math.max(lead,deliver==="shop"?1:0),days=[];
+    const a=areas.find(x=>x.on&&x.name===b.area);if(!a)return no("Please choose your area again.","area");
+    const deliver=sub>=selD.min?"shop":"seller",first=Math.max(lead,deliver==="shop"?scADays(areas.indexOf(a)):0),days=[];
     for(let i=first;i<=SO_DAYS;i++)days.push(scDay(Date.now(),i));
     if(!days.includes(b.day))return no("Please choose the day again.","day");
-    const a=areas.find(x=>x.on&&x.name===b.area);if(!a)return no("Please choose your area again.","area");
     const f=+site.freeOver||0,fee=f>0&&sub>=f?0:a.fee,total=sub+fee;
     if(b.total!==total)return no("Some prices changed. Please check the new total, then tap Place order again.","total",409,{reload:true});
     const o={no:"SL"+String(Math.floor(Math.random()*1e6)).padStart(6,"0"),date:Date.now(),name:b.name,phone:prof.phone,ph:me,seller:s.id,sname:s.name,items,sub,com,fee,total,area:a.name,addr:b.addr,pin:null,note:b.note,day:b.day,pay:SO_PAY,deliver,status:0,hist:[[0,Date.now()]]};

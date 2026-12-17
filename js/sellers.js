@@ -155,7 +155,7 @@ const selItemCard=(it,s)=>`<div class="slit${it.hidden?" off":""}" data-iid="${i
   <div class="slinfo"><b>${esc(it.name)}${it.size?` <small>${esc(it.size)}</small>`:""}</b>
     <span>${s?"Seller "+rs(it.price)+" · Customers pay <b>"+rs(selPrice(it.price,s))+"</b>":"Your price <b>"+rs(it.price)+"</b>"}</span>
     <span class="slmeta"><em class="sltag ${it.mode}">${selMode(it)}</em>${it.stock?"":`<em class="sltag no">Not available</em>`}${it.hidden?`<em class="sltag no">${s?"Hidden":"Hidden by the shop"}</em>`:""}</span></div>
-  <div class="slact"><button type="button" class="ghost" data-iedit>Edit</button>${s?`<button type="button" class="ghost" data-ihide>${it.hidden?"Show":"Hide"}</button>`:""}<button type="button" class="ghost" data-idel>${s?"Remove":"Delete"}</button></div>
+  <div class="slact"><button type="button" class="ghost" data-iedit>Edit</button>${s?`<button type="button" class="ghost" data-ihide>${it.hidden?"Show":"Hide"}</button>`:""}${s||!it.hidden?`<button type="button" class="ghost" data-idel>${s?"Remove":"Delete"}</button>`:""}</div>
 </div>`;
 
 // ================= admin Sellers page =================
@@ -286,6 +286,7 @@ const selLogin=B=>{
 
 const drawSel=()=>{
   const B=$("sBody");
+  if(livePending()){B.innerHTML=`<div class="box"><p class="hint">Loading…</p></div>`;selHtml="";$("sWho").textContent="";$("sOut").hidden=true;return}
   if(LIVE&&selSrv===undefined){if(!selChk&&!livePending())selCheck();B.innerHTML=`<div class="box"><p class="hint">${selErr?esc(selErr):"Loading…"}</p></div>`;selHtml="";$("sWho").textContent="";$("sOut").hidden=true;return}
   const me=selWho();$("sWho").textContent=me?me.name:"";$("sOut").hidden=!me;
   if(!me){selLogin(B);return}
