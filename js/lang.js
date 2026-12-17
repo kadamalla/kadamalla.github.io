@@ -255,7 +255,7 @@ const Lang=(()=>{
   };
 
   // ---------- the page ----------
-  const SKIP="#aTop,#aSide,#dTop,[id^=vAdm],#vDrv,#admNote,[translate=no],[data-notr],script,style,textarea,title";
+  const SKIP="#aTop,#aSide,#dTop,#sTop,[id^=vAdm],#vDrv,#vSel,#admNote,[translate=no],[data-notr],script,style,textarea,title";
   const ATTRS=["placeholder","aria-label","title","alt"];
   const KEY="lang";
   let cur="en";
@@ -265,7 +265,7 @@ const Lang=(()=>{
   const miss=new Set();                          // English with no Sinhala yet (Lang.miss() to see)
   const skip=el=>!el||!!el.closest(SKIP);
   // admin and driver pages are always English, popups and messages too (app.js sets these classes)
-  const staff=()=>!!document.body&&(document.body.classList.contains("is-admin")||document.body.classList.contains("is-driver"));
+  const staff=()=>!!document.body&&(document.body.classList.contains("is-admin")||document.body.classList.contains("is-driver")||document.body.classList.contains("is-seller"));
   const on=()=>cur==="si"&&!staff();
 
   const doText=n=>{

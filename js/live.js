@@ -71,7 +71,7 @@ const liveLoad=()=>liveBusy||(liveBusy=(async()=>{
   }
   // the server is gone (e.g. the demo site): back to the demo data
   if(j.http===404&&LIVE){try{localStorage.removeItem("liveShop")}catch(e){}location.reload()}
-  if(!LIVE&&/^#(admin|driver)/.test(location.hash))view();   // the demo admin pages waited for this
+  if(!LIVE&&/^#(admin|driver|seller)/.test(location.hash))view();   // the demo admin pages waited for this
   return false;
 })());
 

@@ -511,9 +511,9 @@ a.ghost{display:inline-flex;align-items:center;justify-content:center}
 /* driver panel */
 .dtop .logo{margin-right:auto}
 .dwho{color:#fff;font-size:14px;font-weight:600}
-body.is-driver{padding-bottom:24px}
-body.is-driver header.top,body.is-driver #dr,body.is-driver .tabs,body.is-driver .cartbar,body.is-driver #sNote{display:none}
-body.is-driver .toast{bottom:24px}
+body.is-driver,body.is-seller{padding-bottom:24px}
+body.is-driver header.top,body.is-driver #dr,body.is-driver .tabs,body.is-driver .cartbar,body.is-driver #sNote,body.is-seller header.top,body.is-seller #dr,body.is-seller .tabs,body.is-seller .cartbar,body.is-seller #sNote{display:none}
+body.is-driver .toast,body.is-seller .toast{bottom:24px}
 .dwrap{max-width:720px;margin:0 auto;display:grid;gap:14px}
 #vDrv>.note{max-width:720px;margin-left:auto;margin-right:auto}
 .dwrap .box h2{margin-bottom:10px}
@@ -794,7 +794,7 @@ a.evi:hover .evcard{animation-play-state:paused}
 .packbar{display:none}
 @media(max-width:899px){
  /* top bar: fixed, slides away on scroll down, back on scroll up */
- body:not(.is-admin):not(.is-driver){padding-top:var(--hh,122px)}
+ body:not(.is-admin):not(.is-driver):not(.is-seller){padding-top:var(--hh,122px)}
  header.top{position:fixed;left:0;right:0;top:0;transition:transform .22s ease}
  body.sdown header.top{transform:translateY(-100%);box-shadow:none}
  section[id],[id$=Sec]{scroll-margin-top:calc(var(--hh,122px) + 8px)}
@@ -811,7 +811,7 @@ a.evi:hover .evcard{animation-play-state:paused}
  .packbar b{font-size:18px;white-space:nowrap}
  .packbar .order{width:auto;flex:none;height:48px;padding:0 22px}
  body.on-pack.has-cart{padding-bottom:calc(146px + env(safe-area-inset-bottom,0px))}
- body.is-admin .packbar,body.is-driver .packbar{display:none}
+ body.is-admin .packbar,body.is-driver .packbar,body.is-seller .packbar{display:none}
  /* smaller product pictures, so more products fit on one screen */
  .grid .pic,.pop .pic{aspect-ratio:5/4}
  .grid .pic svg,.pop .pic svg{width:62%;height:78%}
@@ -1281,3 +1281,58 @@ div.dal .order{justify-self:start}
 .kpic img{width:100%;height:100%;object-fit:cover;display:block}
 .kpic:focus-within{outline:2px solid var(--green);outline-offset:1px}
 .cek .kpx{position:absolute;top:-6px;right:-8px;width:20px;height:20px;border-radius:50%;background:var(--red);color:#fff;font-size:14px;line-height:1;display:grid;place-items:center;border:2px solid var(--bg)}
+
+/* ===== sellers: admin Sellers page and seller panel ===== */
+.slsel.off>div:first-child b{color:var(--mute)}
+.slsel .cnt{cursor:pointer;border:1px solid var(--line);background:var(--soft)}
+.slsel .cnt[aria-expanded=true]{background:var(--green);border-color:var(--green);color:var(--onGreen)}
+.slact{display:flex;gap:8px;flex-wrap:wrap}
+.slact .ghost{height:40px;padding:0 14px}
+.drrow.slsel{grid-template-columns:minmax(0,1fr) auto}
+.drrow.slsel>.slact{grid-column:1/-1}
+@media(min-width:900px){.drrow.slsel{grid-template-columns:minmax(0,1fr) auto auto}.drrow.slsel>.slact{grid-column:auto}}
+.slcom{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:10px}
+.slbtns{display:flex;gap:10px;flex-wrap:wrap}
+.slbtns .order{flex:1 1 160px}
+.slbtns .ghost{height:48px;padding:0 18px}
+.slminf{display:grid;gap:10px}
+.slh{margin:4px 0 0;font-size:17px}
+.sltag{display:inline-block;font-style:normal;font-size:12px;font-weight:700;padding:2px 8px;border-radius:8px;background:var(--pill);color:var(--green);margin:2px 6px 0 0}
+.sltag.pre{background:color-mix(in srgb,#e0a100 18%,var(--bg));color:light-dark(#8a5a00,#ffc94d)}
+.sltag.no{background:color-mix(in srgb,var(--red) 14%,var(--bg));color:var(--red)}
+.slit{display:grid;grid-template-columns:72px minmax(0,1fr);gap:12px;padding:12px;border:1px solid var(--line);border-radius:14px;background:var(--bg);align-items:start}
+.slit.off{opacity:.7}
+.slit.edit{display:block}
+.slimg{width:72px;height:72px;border-radius:12px;overflow:hidden;background:var(--soft);display:grid;place-items:center;font-size:11px;color:var(--mute);text-align:center}
+.slimg img{width:100%;height:100%;object-fit:cover}
+.slinfo{display:grid;gap:3px;font-size:14px;min-width:0}
+.slinfo>b{font-size:15px;overflow-wrap:anywhere}
+.slinfo small{color:var(--red);font-weight:800}
+.slit>.slact{grid-column:1/-1}
+@media(min-width:900px){.slit{grid-template-columns:72px minmax(0,1fr) auto}.slit>.slact{grid-column:auto}}
+.slform,.slpage{display:grid;gap:12px}
+.slrow{display:flex;gap:12px;align-items:flex-start}
+.slcol{display:grid;gap:10px;flex:1;min-width:0}
+.slph{position:relative;flex:none;display:block}
+.slpick{display:grid;place-items:center;width:96px;height:96px;border-radius:14px;border:2px dashed var(--green);background:var(--soft);color:var(--green);font-weight:700;font-size:13px;cursor:pointer;overflow:hidden;text-align:center}
+.slph.has .slpick{border-style:solid;border-color:var(--line)}
+.slpick img{width:100%;height:100%;object-fit:cover}
+.slph.wide .slpick{width:100%;height:auto;aspect-ratio:960/400}
+.slpick:focus-within{outline:3px solid var(--green);outline-offset:2px}
+.slpx{position:absolute;top:-8px;right:-8px;width:32px;height:32px;border-radius:50%;background:var(--red);color:#fff;font-size:20px;line-height:1;display:grid;place-items:center;box-shadow:0 1px 3px rgb(0 0 0/.3)}
+.slmode{border:0;padding:0;margin:0;display:grid;gap:8px}
+.slmode legend{font-size:14px;font-weight:600;margin-bottom:6px;padding:0}
+.slmode .opt span{display:grid;gap:2px}
+.slmode .opt small{color:var(--mute);font-size:13px}
+.slmode .opt:has(input:checked){border-color:var(--green);background:var(--pill)}
+.slsite{margin:-4px 0 0;color:var(--green);font-weight:600}
+.sltabs{display:flex;gap:8px}
+.sltabs a{flex:1;display:flex;align-items:center;justify-content:center;gap:6px;height:46px;border-radius:12px;border:1px solid var(--line);background:var(--bg);font-weight:700;color:var(--mute)}
+.sltabs a[aria-current]{background:var(--green);border-color:var(--green);color:var(--onGreen)}
+.sltabs span{font-size:12px;padding:1px 7px;border-radius:10px;background:color-mix(in srgb,currentColor 16%,transparent)}
+.slwarn{margin:0;padding:12px 14px;border-radius:12px;background:color-mix(in srgb,var(--red) 12%,var(--bg));color:var(--red);font-weight:600}
+.sllog{display:grid;gap:8px}
+.sllog .ghost{height:48px}
+.sladd{height:40px;padding:0 14px;width:auto}
+.slname{font-size:17px}
+.sllab{margin:0 0 -4px;font-size:14px;font-weight:600}

@@ -33,6 +33,12 @@ const SQL = [
   `CREATE TABLE IF NOT EXISTS drivers (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, phone TEXT NOT NULL, vehicle TEXT NOT NULL, email TEXT NOT NULL UNIQUE, created INTEGER NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS driver_sessions (token TEXT PRIMARY KEY, driver INTEGER NOT NULL, exp INTEGER NOT NULL, created INTEGER NOT NULL)`,
   `CREATE INDEX IF NOT EXISTS driver_sessions_driver ON driver_sessions (driver)`,
+  // outside sellers (see sellers.js): only these Google emails can open the seller panel
+  `CREATE TABLE IF NOT EXISTS sellers (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, phone TEXT NOT NULL, email TEXT NOT NULL UNIQUE, ctype TEXT NOT NULL DEFAULT 'pct', cval INTEGER NOT NULL DEFAULT 10, hidden INTEGER NOT NULL DEFAULT 0, about TEXT NOT NULL DEFAULT '', area TEXT NOT NULL DEFAULT '', logo TEXT NOT NULL DEFAULT '', cover TEXT NOT NULL DEFAULT '', created INTEGER NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS seller_sessions (token TEXT PRIMARY KEY, seller INTEGER NOT NULL, exp INTEGER NOT NULL, created INTEGER NOT NULL)`,
+  `CREATE INDEX IF NOT EXISTS seller_sessions_seller ON seller_sessions (seller)`,
+  `CREATE TABLE IF NOT EXISTS seller_items (id INTEGER PRIMARY KEY AUTOINCREMENT, seller INTEGER NOT NULL, name TEXT NOT NULL, size TEXT NOT NULL DEFAULT '', about TEXT NOT NULL DEFAULT '', price INTEGER NOT NULL, mode TEXT NOT NULL DEFAULT 'ready', stock INTEGER NOT NULL DEFAULT 1, lead INTEGER NOT NULL DEFAULT 0, pic TEXT NOT NULL DEFAULT '', hidden INTEGER NOT NULL DEFAULT 0, created INTEGER NOT NULL, changed INTEGER NOT NULL)`,
+  `CREATE INDEX IF NOT EXISTS seller_items_seller ON seller_items (seller)`,
   // the orders of each driver (the driver number is inside the order data)
   `CREATE INDEX IF NOT EXISTS orders_drv ON orders (json_extract(data, '$.drv'))`,
   // exact house locations saved by drivers: phone + address + area -> place

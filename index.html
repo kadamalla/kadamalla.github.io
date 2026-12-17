@@ -93,6 +93,7 @@
     <a href="#admin/brands" data-av="brands"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>Brands &amp; sizes</a>
     <a href="#admin/delivery" data-av="delivery"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h11v10H3zM14 10h4l3 3v3h-7"/><circle cx="7" cy="18" r="2"/><circle cx="17" cy="18" r="2"/></svg>Delivery</a>
     <a href="#admin/drivers" data-av="drivers"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>Drivers</a>
+    <a href="#admin/sellers" data-av="sellers"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10h16v10H4zM3 10l2-6h14l2 6M9 20v-5h6v5"/></svg>Sellers</a>
     <a href="#admin/report" data-av="report"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21h18M6 17v-6M11 17V5M16 17v-9"/></svg>Report</a>
   </nav>
   <button class="aout" id="admOut" type="button" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10"/></svg>Log out</button>
@@ -103,6 +104,14 @@
     <span class="logo"><img src="img/logo.png" alt="Kadamalla" width="54" height="46"> <em class="abadge">Driver</em></span>
     <span class="dwho" id="dWho"></span>
     <button class="aback" id="dOut" type="button">Change driver</button>
+  </div>
+</header>
+
+<header class="atop dtop" id="sTop" hidden>
+  <div class="atopin">
+    <span class="logo"><img src="img/logo.png" alt="Kadamalla" width="54" height="46"> <em class="abadge">Seller</em></span>
+    <span class="dwho" id="sWho"></span>
+    <button class="aback" id="sOut" type="button" hidden>Log out</button>
   </div>
 </header>
 
@@ -594,10 +603,43 @@
     </div>
   </section>
 
+  <section id="vAdmS" hidden>
+    <div class="phead"><h1>Sellers</h1><span id="slCount"></span></div>
+    <p class="hint live-only" style="margin:0 0 10px">Send this link to your sellers: <b class="drlink" id="slLink"></b></p>
+    <div class="acc" style="margin-top:12px">
+      <div class="box"><div class="ahead"><h2>Sellers</h2><a class="cnt" href="#seller" target="_blank" rel="noopener">Open seller panel ↗</a></div>
+        <div class="dvlist" id="slList"></div>
+        <form class="drform" id="slForm" novalidate>
+          <h3 id="slFormH">Add a seller</h3>
+          <label class="f">Name or shop name<input id="slName" maxlength="60" autocomplete="off" placeholder="e.g. Nimal's Cakes"></label>
+          <label class="f">Phone<input id="slPhone" inputmode="tel" placeholder="07X XXX XXXX" autocomplete="off"></label>
+          <label class="f">Google email (Gmail)<input id="slEmail" type="email" inputmode="email" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="name@gmail.com"></label>
+          <div class="slcom"><label class="f">Commission<select id="slCType"><option value="pct">% of the price</option><option value="fix">Fixed Rs per item</option></select></label>
+            <label class="f">Amount<input id="slCVal" inputmode="numeric" placeholder="e.g. 10" autocomplete="off"></label></div>
+          <p class="msg" id="slMsg" role="status"></p>
+          <div class="slbtns"><button class="order" type="submit" id="slSave">Add seller</button><button class="ghost" type="button" id="slCancel" hidden>Cancel</button></div>
+        </form></div>
+      <div class="box"><div class="ahead"><h2>Delivery</h2></div>
+        <form class="slminf" id="slMinF" novalidate>
+          <label class="f">Seller orders over this amount: we deliver (Rs)<input id="slMin" inputmode="numeric" autocomplete="off"></label>
+          <p class="hint">Under this amount, the seller delivers.</p>
+          <p class="msg" id="slMinMsg" role="status"></p>
+          <button class="order" type="submit">Save</button>
+        </form></div>
+      <div class="box"><div class="ahead"><h2>Seller items</h2></div>
+        <div class="dvlist" id="slItems"></div></div>
+    </div>
+  </section>
+
   <section id="vAdmR" hidden>
     <div class="phead"><h1>Report</h1><span id="arCount"></span></div>
     <div class="chips" id="arF" role="toolbar" aria-label="Time"></div>
     <div class="acc" id="arBody" style="margin-top:4px"></div>
+  </section>
+
+  <section id="vSel" hidden>
+    <div class="dwrap" id="sBody"></div>
+    <p class="note demo-only">Demo seller panel. On the real site, sellers log in with Google (only the emails the shop added), and items and photos are saved on the shop server.</p>
   </section>
 
   <section id="vDrv" hidden>
@@ -651,6 +693,7 @@
 <script src="js/admin-delivery.js"></script>
 <script src="js/drivers.js"></script>
 <script src="js/driver-panel.js"></script>
+<script src="js/sellers.js"></script>
 <script src="js/admin-home.js"></script>
 <script src="js/login.js"></script>
 <script src="js/live.js"></script>

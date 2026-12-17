@@ -72,7 +72,7 @@ const PAY = "Cash on delivery";
 const ADM_COOKIE = "kd_adm", ADM_LIFE = 7 * 86400;
 const PIC_MAX = 1500000;                  // characters of one photo (about 1.1 MB)
 const PIC_RE = /^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/]+=*)$/;
-const PIC_KEY = /^(p-\d{1,15}|k-\d{1,15}|c-[a-z0-9]{1,24}|t-[a-z0-9]{1,24}-[a-z0-9]{1,8}|hero|ad|ev[0-2])$/;
+const PIC_KEY = /^(p-\d{1,15}|k-\d{1,15}|c-[a-z0-9]{1,24}|t-[a-z0-9]{1,24}-[a-z0-9]{1,8}|s[lci]-\d{1,15}|hero|ad|ev[0-2])$/;
 const SH = { hal: "sack", biscuits: "box", drinks: "bottle", choc: "box", sauce: "bottle", home: "box" };
 const MAX_CATS = 20, MAX_TYPES = 40;
 
@@ -158,9 +158,9 @@ const cleanC = (v, max) => {
 export const int = (v, lo, hi) => { const n = Number(v); return Number.isInteger(n) && n >= lo && n <= hi ? n : null; };
 
 // ---------- photos ----------
-const picUrl = (k, v) => v ? `/api/pic/${k}?v=${v}` : "";
-const isPic = v => typeof v === "string" && v.length <= PIC_MAX && PIC_RE.test(v);
-const putPic = (db, k, data, v) => db.prepare(
+export const picUrl = (k, v) => v ? `/api/pic/${k}?v=${v}` : "";
+export const isPic = v => typeof v === "string" && v.length <= PIC_MAX && PIC_RE.test(v);
+export const putPic = (db, k, data, v) => db.prepare(
   "INSERT INTO pics (k, data, v) VALUES (?, ?, ?) ON CONFLICT(k) DO UPDATE SET data = excluded.data, v = excluded.v"
 ).bind(k, data, v);
 

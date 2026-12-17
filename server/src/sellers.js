@@ -1,0 +1,297 @@
+/* server/src/sellers.js
+   Outside sellers (home bakers and others). The shop admin adds a seller with
+   their Google email; only those emails can open the seller panel (#seller).
+   A seller adds their own items. Items show at once (no approval), but the admin
+   can change, hide or delete any of them. The customer price is the seller's
+   price + the shop's commission (% or a fixed amount, set per seller).
+
+   Shop admin (logged in as admin, see shop.js):
+     GET  /api/admin/sellers               -> {ok, sellers, items, min}
+     POST /api/admin/seller                {id?, name, phone, email, ctype, cval} add or change
+     POST /api/admin/seller/delete         {id}  the seller, their items and photos
+     POST /api/admin/seller/hide           {id, hidden}
+     POST /api/admin/seller/min            {min} seller orders over this: the shop delivers
+     POST /api/admin/seller/item           {id, ...item}  change any item
+     POST /api/admin/seller/item/hide      {id, hidden}
+     POST /api/admin/seller/item/delete    {id}
+
+   Seller (Google email added by the admin):
+     GET  /api/seller/me                   -> {ok, seller|null, google}
+     GET  /api/seller/items                -> {ok, items}
+     POST /api/seller/login                {credential} (Google) -> {ok, seller} + seller cookie
+     POST /api/seller/logout
+     POST /api/seller/item                 {id?, name, size, about, price, mode, stock, lead, pic}
+     POST /api/seller/item/delete          {id}
+     POST /api/seller/page                 {about, area, logo, cover} */
+
+import { checkGoogleToken } from "./google.js";
+import { now, key, fmt, json, fail, sha256, randomToken, googleId, readHexCookie } from "./util.js";
+import { clean, int, currentAdmin, isPic, putPic, picUrl } from "./shop.js";
+
+const SEL_COOKIE = "kd_sel", SEL_LIFE = 60 * 86400;   // stay logged in for 60 days
+const MAX_SELLERS = 50, MAX_ITEMS = 100;              // items per seller
+const MIN_KEY = "sellerMin", MIN_DEF = 5000;
+const EMAIL = /^[a-z0-9._%+-]{1,64}@[a-z0-9.-]{1,190}\.[a-z]{2,24}$/;
+
+const selCookie = (v, age) => `${SEL_COOKIE}=${v}; Path=/api/; Max-Age=${age}; HttpOnly; Secure; SameSite=Strict`;
+const again = () => fail("Please log in again.", 401, { seller: true });
+const notAdmin = () => fail("Please log in as the shop admin.", 401, { admin: true });
+const gone = () => fail("This item was not found. It may have been deleted.", 404);
+
+// the customer price: the seller's price + the shop's commission
+export const sitePrice = (price, s) =>
+  price + (s.ctype === "fix" ? s.cval : Math.round(price * s.cval / 100));
+
+// what the seller sees about themself (no commission)
+const selOut = s => ({ id: s.id, name: s.name, phone: s.phone, about: s.about, area: s.area, logo: s.logo, cover: s.cover, hidden: !!s.hidden });
+// what the admin sees
+const selAdm = (s, n) => ({ ...selOut(s), email: s.email, ctype: s.ctype, cval: s.cval, items: n || 0 });
+const itemOut = r => ({
+  id: r.id, seller: r.seller, name: r.name, size: r.size, about: r.about, price: r.price,
+  mode: r.mode, stock: !!r.stock, lead: r.lead, pic: r.pic, hidden: !!r.hidden, changed: r.changed
+});
+
+async function getMin(db) {
+  const r = await db.prepare("SELECT v FROM kv WHERE k = ?").bind(MIN_KEY).first();
+  const n = r ? Number(JSON.parse(r.v)) : MIN_DEF;
+  return Number.isInteger(n) && n >= 0 ? n : MIN_DEF;
+}
+
+// ---------- photos ----------
+// v: "" (no photo), a new photo (data URL), or the same photo's /api/pic url. null = not a photo.
+async function photo(db, k, v, steps) {
+  if (v === "" || v === undefined || v === null) { steps.push(db.prepare("DELETE FROM pics WHERE k = ?").bind(k)); return ""; }
+  if (isPic(v)) { const ver = Date.now(); steps.push(putPic(db, k, v, ver)); return picUrl(k, ver); }
+  const m = typeof v === "string" && v.match(/^\/api\/pic\/([a-z0-9-]+)\?v=(\d{1,15})$/);
+  if (m && m[1] === k) {
+    const row = await db.prepare("SELECT v FROM pics WHERE k = ?").bind(k).first();
+    return row ? picUrl(k, row.v) : "";
+  }
+  return null;
+}
+
+// ---------- who is logged in ----------
+// the seller, or null. A deleted seller is logged out at once (no row in sellers).
+async function currentSeller(req, env) {
+  const token = readHexCookie(req, SEL_COOKIE);
+  if (!token) return null;
+  const s = await env.DB.prepare(
+    "SELECT s.* FROM seller_sessions x JOIN sellers s ON s.id = x.seller WHERE x.token = ? AND x.exp > ?"
+  ).bind(await sha256(token), now()).first();
+  return s || null;
+}
+
+async function login(env, body) {
+  if (!googleId(env)) return fail("Google login is not ready yet.");
+  const g = await checkGoogleToken(env, String(body.credential || ""));
+  if (!g) return fail("We couldn't log you in with Google. Please try again.");
+  const s = g.emailOk && await env.DB.prepare("SELECT * FROM sellers WHERE email = ?").bind(g.email).first();
+  if (!s) return fail("This Google account is not a seller. Ask the shop to add your email.", 403);
+  const db = env.DB, t = now(), token = randomToken();
+  await db.batch([
+    db.prepare("DELETE FROM seller_sessions WHERE exp < ?").bind(t),
+    db.prepare("INSERT INTO seller_sessions (token, seller, exp, created) VALUES (?, ?, ?, ?)").bind(await sha256(token), s.id, t + SEL_LIFE, t)
+  ]);
+  return json({ ok: true, seller: selOut(s) }, 200, { "set-cookie": selCookie(token, SEL_LIFE) });
+}
+
+async function logout(req, env) {
+  const token = readHexCookie(req, SEL_COOKIE);
+  if (token) await env.DB.prepare("DELETE FROM seller_sessions WHERE token = ?").bind(await sha256(token)).run();
+  return json({ ok: true }, 200, { "set-cookie": selCookie("", 0) });
+}
+
+// ---------- items ----------
+// check an item from the seller panel or the admin page -> the clean item, or a fail answer
+function readItem(b) {
+  const name = clean(b.name, 60), size = clean(b.size || "", 24), about = clean(b.about || "", 300);
+  const price = int(b.price, 1, 500000), lead = int(b.lead ?? 1, 0, 14);
+  const mode = b.mode === "pre" ? "pre" : b.mode === "ready" ? "ready" : null;
+  if (!name || name.length < 2) return fail("Enter the item name.", 400, { field: "name" });
+  if (size === null) return fail("The size is too long.", 400, { field: "size" });
+  if (about === null) return fail("The details are too long (300 letters at most).", 400, { field: "about" });
+  if (!price) return fail("Enter your price in rupees, like 1500.", 400, { field: "price" });
+  if (!mode) return fail("Choose Ready or Pre-order.", 400, { field: "mode" });
+  if (lead === null) return fail("Days before must be 0 to 14.", 400, { field: "lead" });
+  return { name, size, about, price, mode, lead: mode === "pre" ? lead : 0, stock: b.stock === false ? 0 : 1 };
+}
+
+// add (no id) or change an item. seller: the seller it belongs to; admin: true when the admin changes it.
+async function saveItem(db, sellerId, b, admin) {
+  const it = readItem(b);
+  if (it instanceof Response) return it;
+  const t = Date.now(), steps = [];
+  let id = b.id === undefined || b.id === null || b.id === "" ? null : int(b.id, 1, 1e15);
+  if (b.id !== undefined && b.id !== null && b.id !== "" && !id) return gone();
+  if (id) {
+    const old = await db.prepare("SELECT * FROM seller_items WHERE id = ?").bind(id).first();
+    if (!old || (!admin && old.seller !== sellerId)) return gone();
+    const pic = await photo(db, "si-" + id, b.pic, steps);
+    if (pic === null) return fail("This photo could not be used. Please choose another photo.", 400, { field: "pic" });
+    steps.unshift(db.prepare(
+      "UPDATE seller_items SET name = ?, size = ?, about = ?, price = ?, mode = ?, stock = ?, lead = ?, pic = ?, changed = ? WHERE id = ?"
+    ).bind(it.name, it.size, it.about, it.price, it.mode, it.stock, it.lead, pic, t, id));
+    await db.batch(steps);
+  } else {
+    if (admin) return gone();
+    const c = await db.prepare("SELECT COUNT(*) AS n FROM seller_items WHERE seller = ?").bind(sellerId).first();
+    if (c.n >= MAX_ITEMS) return fail(`You can have up to ${MAX_ITEMS} items.`);
+    if (b.pic && !isPic(b.pic)) return fail("This photo could not be used. Please choose another photo.", 400, { field: "pic" });
+    const r = await db.prepare(
+      "INSERT INTO seller_items (seller, name, size, about, price, mode, stock, lead, pic, hidden, created, changed) VALUES (?, ?, ?, ?, ?, ?, ?, ?, '', 0, ?, ?) RETURNING id"
+    ).bind(sellerId, it.name, it.size, it.about, it.price, it.mode, it.stock, it.lead, t, t).first();
+    id = r.id;
+    if (b.pic) {
+      const pic = await photo(db, "si-" + id, b.pic, steps);
+      steps.push(db.prepare("UPDATE seller_items SET pic = ? WHERE id = ?").bind(pic, id));
+      await db.batch(steps);
+    }
+  }
+  const row = await db.prepare("SELECT * FROM seller_items WHERE id = ?").bind(id).first();
+  return json({ ok: true, item: itemOut(row) });
+}
+
+async function deleteItem(db, sellerId, b, admin) {
+  const id = int(b.id, 1, 1e15);
+  const old = id && await db.prepare("SELECT seller FROM seller_items WHERE id = ?").bind(id).first();
+  if (!old || (!admin && old.seller !== sellerId)) return gone();
+  await db.batch([
+    db.prepare("DELETE FROM seller_items WHERE id = ?").bind(id),
+    db.prepare("DELETE FROM pics WHERE k = ?").bind("si-" + id)
+  ]);
+  return json({ ok: true });
+}
+
+async function myItems(db, s) {
+  const r = await db.prepare("SELECT * FROM seller_items WHERE seller = ? ORDER BY id DESC").bind(s.id).all();
+  return json({ ok: true, items: r.results.map(itemOut) });
+}
+
+// the seller's own page: about, area, logo and cover photo
+async function savePage(db, s, b) {
+  const about = clean(b.about || "", 500), area = clean(b.area || "", 60), steps = [];
+  if (about === null) return fail("The about text is too long (500 letters at most).", 400, { field: "about" });
+  if (area === null) return fail("The area is too long.", 400, { field: "area" });
+  const logo = await photo(db, "sl-" + s.id, b.logo, steps), cover = await photo(db, "sc-" + s.id, b.cover, steps);
+  if (logo === null) return fail("This logo could not be used. Please choose another photo.", 400, { field: "logo" });
+  if (cover === null) return fail("This cover photo could not be used. Please choose another photo.", 400, { field: "cover" });
+  steps.unshift(db.prepare("UPDATE sellers SET about = ?, area = ?, logo = ?, cover = ? WHERE id = ?").bind(about, area, logo, cover, s.id));
+  await db.batch(steps);
+  return json({ ok: true, seller: selOut({ ...s, about, area, logo, cover }) });
+}
+
+// ---------- admin ----------
+async function adminSellers(db) {
+  const s = await db.prepare("SELECT * FROM sellers ORDER BY id").all();
+  const it = await db.prepare("SELECT * FROM seller_items ORDER BY seller, id DESC").all();
+  const n = {};
+  for (const r of it.results) n[r.seller] = (n[r.seller] || 0) + 1;
+  return json({ ok: true, sellers: s.results.map(x => selAdm(x, n[x.id])), items: it.results.map(itemOut), min: await getMin(db) });
+}
+
+async function saveSeller(db, b) {
+  const name = clean(b.name, 60), ph = key(b.phone);
+  const email = String(b.email || "").trim().toLowerCase();
+  const ctype = b.ctype === "fix" ? "fix" : "pct";
+  const cval = ctype === "fix" ? int(b.cval, 0, 100000) : int(b.cval, 0, 100);
+  if (!name || name.length < 2) return fail("Enter the seller's name or shop name.", 400, { field: "name" });
+  if (!ph) return fail("Enter a phone number like 077 123 4567.", 400, { field: "phone" });
+  if (!EMAIL.test(email)) return fail("Enter the seller's Google email.", 400, { field: "email" });
+  if (cval === null) return fail(ctype === "fix" ? "Enter the commission in rupees, like 100." : "Enter the commission as a % from 0 to 100.", 400, { field: "cval" });
+  const id = b.id === undefined || b.id === null || b.id === "" ? null : int(b.id, 1, 1e15);
+  let s;
+  if (id) {
+    const old = await db.prepare("SELECT email FROM sellers WHERE id = ?").bind(id).first();
+    if (!old) return fail("This seller was not found.", 404);
+    const taken = await db.prepare("SELECT id FROM sellers WHERE email = ? AND id <> ?").bind(email, id).first();
+    if (taken) return fail("This email is already a seller.", 409, { field: "email" });
+    const steps = [db.prepare("UPDATE sellers SET name = ?, phone = ?, email = ?, ctype = ?, cval = ? WHERE id = ?")
+      .bind(name, fmt(ph), email, ctype, cval, id)];
+    // a new email: the old Google account is logged out
+    if (old.email !== email) steps.push(db.prepare("DELETE FROM seller_sessions WHERE seller = ?").bind(id));
+    await db.batch(steps);
+    s = await db.prepare("SELECT * FROM sellers WHERE id = ?").bind(id).first();
+  } else {
+    const c = await db.prepare("SELECT COUNT(*) AS n FROM sellers").first();
+    if (c.n >= MAX_SELLERS) return fail(`You can have up to ${MAX_SELLERS} sellers.`);
+    s = await db.prepare("INSERT OR IGNORE INTO sellers (name, phone, email, ctype, cval, hidden, about, area, logo, cover, created) VALUES (?, ?, ?, ?, ?, 0, '', '', '', '', ?) RETURNING *")
+      .bind(name, fmt(ph), email, ctype, cval, Date.now()).first();
+    if (!s) return fail("This email is already a seller.", 409, { field: "email" });
+  }
+  const n = await db.prepare("SELECT COUNT(*) AS n FROM seller_items WHERE seller = ?").bind(s.id).first();
+  return json({ ok: true, seller: selAdm(s, n.n) });
+}
+
+async function deleteSeller(db, b) {
+  const id = int(b.id, 1, 1e15);
+  if (!id) return fail("This seller was not found.", 404);
+  const it = await db.prepare("SELECT id FROM seller_items WHERE seller = ?").bind(id).all();
+  const keys = ["sl-" + id, "sc-" + id, ...it.results.map(r => "si-" + r.id)];
+  const steps = [
+    db.prepare("DELETE FROM sellers WHERE id = ?").bind(id),
+    db.prepare("DELETE FROM seller_sessions WHERE seller = ?").bind(id),
+    db.prepare("DELETE FROM seller_items WHERE seller = ?").bind(id)
+  ];
+  for (let i = 0; i < keys.length; i += 50) {
+    const g = keys.slice(i, i + 50);
+    steps.push(db.prepare(`DELETE FROM pics WHERE k IN (${g.map(() => "?").join(",")})`).bind(...g));
+  }
+  await db.batch(steps);
+  return json({ ok: true });
+}
+
+async function setHidden(db, table, b) {
+  const id = int(b.id, 1, 1e15);
+  const r = id && await db.prepare(`UPDATE ${table} SET hidden = ? WHERE id = ?`).bind(b.hidden ? 1 : 0, id).run();
+  if (!r || !r.meta.changes) return table === "sellers" ? fail("This seller was not found.", 404) : gone();
+  return json({ ok: true, hidden: !!b.hidden });
+}
+
+async function setMin(db, b) {
+  const min = int(b.min, 0, 1000000);
+  if (min === null) return fail("Enter the amount in rupees, like 5000.", 400, { field: "min" });
+  await db.prepare("INSERT INTO kv (k, v) VALUES (?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v").bind(MIN_KEY, JSON.stringify(min)).run();
+  return json({ ok: true, min });
+}
+
+// ---------- routes ----------
+export async function sellerGet(req, env, url) {
+  const p = url.pathname, db = env.DB;
+  if (p === "/api/admin/sellers") {
+    if (!await currentAdmin(req, env)) return notAdmin();
+    return adminSellers(db);
+  }
+  if (p === "/api/seller/me") {
+    const s = await currentSeller(req, env);
+    return json({ ok: true, seller: s ? selOut(s) : null, google: googleId(env) });
+  }
+  if (p === "/api/seller/items") {
+    const s = await currentSeller(req, env);
+    return s ? myItems(db, s) : again();
+  }
+  return null;
+}
+
+export async function sellerPost(req, env, url, body) {
+  const p = url.pathname, db = env.DB;
+  if (p.startsWith("/api/admin/seller")) {
+    if (!await currentAdmin(req, env)) return notAdmin();
+    if (p === "/api/admin/seller") return saveSeller(db, body);
+    if (p === "/api/admin/seller/delete") return deleteSeller(db, body);
+    if (p === "/api/admin/seller/hide") return setHidden(db, "sellers", body);
+    if (p === "/api/admin/seller/min") return setMin(db, body);
+    if (p === "/api/admin/seller/item") return saveItem(db, null, body, true);
+    if (p === "/api/admin/seller/item/hide") return setHidden(db, "seller_items", body);
+    if (p === "/api/admin/seller/item/delete") return deleteItem(db, null, body, true);
+    return null;
+  }
+  if (!p.startsWith("/api/seller/")) return null;
+  if (p === "/api/seller/login") return login(env, body);
+  if (p === "/api/seller/logout") return logout(req, env);
+  const s = await currentSeller(req, env);
+  if (!s) return again();
+  if (p === "/api/seller/item") return saveItem(db, s.id, body, false);
+  if (p === "/api/seller/item/delete") return deleteItem(db, s.id, body, false);
+  if (p === "/api/seller/page") return savePage(db, s, body);
+  return null;
+}
