@@ -1142,6 +1142,7 @@ div.dal .order{justify-self:start}
 .bahd{margin:0;font-size:15px;line-height:1.35;overflow-wrap:anywhere}
 .bachip{display:inline-block;margin-left:4px;padding:1px 7px;border-radius:8px;background:var(--pill);font-size:12px;font-weight:700;white-space:nowrap}
 .bachip.t{background:var(--sky);color:var(--skyt)}
+.bachip.nw{background:light-dark(#e2f3e6,#1c3824);color:var(--green)}   /* a new category or kind from the list */
 .bamt{margin:2px 0 0;font-size:13px;color:var(--mute);overflow-wrap:anywhere}
 .bamt.bad{color:var(--red);font-weight:600}
 .bamt.warn{color:#9a6a00;font-weight:600}

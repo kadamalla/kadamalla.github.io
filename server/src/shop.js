@@ -577,18 +577,21 @@ async function saveShare(env, b) {
 
 // Bulk add: many products at once from a pasted list (Products & prices → Bulk add).
 // items: new ones {name, size, cat, type, brand, flav, cost, old, loose, pkt}, or {id, cost, old} to change
-// the buying and shop price of one that is there. A new kind is added to its category.
+// the buying and shop price of one that is there. A new kind is added to its category; with no cat, catN is the
+// name of a category to use or make (a new category from the list).
 // learn: [[words, cat, kind]] the admin picked for a name it could not read, used next time ("bulkLearn").
 // Every new product gets the auto price (the shop price when there is none, or the share is off). A few statements for all,
 // because the free plan allows about 50 queries in one request. {get: true} only sends back what was learned.
 const BULK_MAX = 500, LEARN_MAX = 600;
+// colours for a category made by bulk add (the admin can change it under Categories)
+const NEW_COLS = ["#3a7bbf", "#2f7a45", "#b08a4e", "#c2452d", "#6b3a26", "#e39a2d", "#9a5b2f", "#7a4fb0", "#1f8a8a", "#c03a78"];
 async function bulkProducts(env, b) {
   const db = env.DB;
   if (b.get) return json({ ok: true, learn: await getKv(db, "bulkLearn", {}) });
   const L = b.items;
   if (!Array.isArray(L) || !L.length || L.length > BULK_MAX) return fail(`Add from 1 to ${BULK_MAX} items at a time.`);
-  const [cats, sh, all] = await Promise.all([getCats(db), getShare(db), allProducts(db)]);
-  const byId = new Map(all.map(p => [p.id, p]));
+  const [cats0, sh, all] = await Promise.all([getCats(db), getShare(db), allProducts(db)]);
+  const cats = cats0.map(c => ({ ...c })), byId = new Map(all.map(p => [p.id, p]));
   const key = p => fullN(p).toLowerCase() + "|" + p.size.toLowerCase() + "|" + (p.loose ? 1 : 0);
   const taken = new Set(all.map(key));
   let catsChanged = false;
@@ -612,7 +615,19 @@ async function bulkProducts(env, b) {
     if (!size) return row("size");
     if (brand === null) return row("brand");
     if (flav === null) return row("flavour");
-    const c = cats.find(y => y.k === x.cat);
+    let c = cats.find(y => y.k === x.cat);
+    // a category the shop does not have yet (from the list): the one with that name, or a new one
+    const catN = !c && typeof x.catN === "string" ? clean(x.catN, 30) : null;
+    if (catN && catN.length >= 2) {
+      c = cats.find(y => y.n.toLowerCase() === catN.toLowerCase());
+      if (!c) {
+        if (cats.length >= MAX_CATS) return fail(`Row ${i + 1}: the shop has ${MAX_CATS} categories already.`, 400, { row: i, field: "category" });
+        const base = catN.toLowerCase().replace(/[^a-z0-9]+/g, "").slice(0, 16) || "cat";
+        let k = base; for (let j = 2; cats.some(y => y.k === k); j++) k = base + j;
+        const col = NEW_COLS.find(h => !cats.some(y => y.c === h)) || NEW_COLS[cats.length % NEW_COLS.length];
+        c = { k, n: catN, c: col, t: [], i: "" }; cats.push(c); catsChanged = true;
+      }
+    }
     if (!c || type === null) return row("category");
     let ty = "";
     if (type) {
