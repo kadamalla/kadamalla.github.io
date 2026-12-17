@@ -215,12 +215,13 @@ const baTop=r=>{
   const c=r.cat&&catList().find(x=>x.k===r.cat);
   let h=`<span class="badot" aria-hidden="true"></span><div class="bamain"><p class="bahd"><b>${esc(r.name||r.raw.name||"No name")}</b> <span class="bachip">${esc(r.size||"No size")}</span>${r.loose?'<span class="bachip t">Loose</span>':r.pkt?'<span class="bachip t">Packet</span>':""}</p>`;
   if(r.st==="err")h+=`<p class="bamt bad">Row ${r.line}: ${esc(r.err)}. Not added.</p>`;
-  else{
+  else h+=baMeta(r)+`<p class="bamt">${baPr(r)}</p>`;
+  return h+"</div>"};
+const baMeta=(r,h="")=>{const c=r.cat&&catList().find(x=>x.k===r.cat);
     if(r.st==="maybe")h+=`<p class="bamt warn">${r.ask&&(c||r.catN)?`Choose a kind in ${esc(r.catN||c.n)}.`:"Please choose a kind."}</p>`;
     else if(r.cur)h+=`<p class="bamt">${r.st==="same"?"Already in the shop, no change":"Already in the shop · new prices"}</p>`;
     else h+=`<p class="bamt">${esc(r.catN||(c?c.n:""))}${r.catN?'<span class="bachip nw">New category</span>':""} › ${esc(r.type||"No kind")}${r.newK&&r.type?'<span class="bachip nw">New kind</span>':""} ·${r.brand?esc(r.brand)+(r.newB?" (new brand)":""):"No brand"}${r.flav?" · "+esc(r.flav):""}</p>`;
-    h+=`<p class="bamt">${baPr(r)}</p>`}
-  return h+"</div>"};
+    return h};
 // a category key, or "~" and the name of a new category from the list
 const baCk=r=>r.catN?"~"+r.catN:r.cat;
 const baOpts=r=>{const v=r.ask&&!r.picked?"":r.newK?baCk(r)+"|"+(r.type||"+"):baCk(r)?baCk(r)+"|"+r.type:"",o=(val,t)=>`<option value="${esc(val)}"${v===val?" selected":""}>${esc(t)}</option>`;
@@ -240,11 +241,38 @@ const baEd=(r,i)=>{if(!baCanEd(r)||!(r.open||r.picked||r.st==="maybe"))return"";
 const baLi=(r,i)=>`<li class="barow s-${r.st}" data-bi="${i}"><div class="batop">${baTop(r)}</div><div class="baact">`+
   (baCanEd(r)?`<button type="button" class="baib" data-be="${i}" aria-expanded="${!!r.open}" aria-label="Change ${esc(r.name)}">✎</button>`:"")+
   `<button type="button" class="baib" data-bx="${i}" aria-label="Take ${esc(r.name||"this row")} off the list">×</button></div>${baEd(r,i)}</li>`;
-const baDraw=()=>{$("baList").innerHTML=baRows.map(baLi).join("");baSumDraw()};
-const baRow=i=>{const li=$("baList").querySelector(`[data-bi="${i}"]`);if(li)li.outerHTML=baLi(baRows[i],i)};
+// the sizes of one item (same category, kind, brand or name, flavour) sit together in one card, like in the shop
+const baGk=r=>r.st==="err"?null:[baCk(r),r.type,r.brand||r.name,r.flav,!r.brand&&r.loose?"l":""].map(x=>String(x||"").toLowerCase()).join("|");
+const baGroups=()=>{const m=new Map(),o=[];baRows.forEach((r,i)=>{const k=baGk(r);if(k===null){o.push([i]);return}
+  if(!m.has(k)){m.set(k,[]);o.push(m.get(k))}m.get(k).push(i)});return o};
+const baLead=g=>g.find(i=>baCanEd(baRows[i]))??g[0];
+// a change made on the group card goes to every size of the item
+const baSync=(i,nm)=>{const r=baRows[i];if(r.g===undefined)return;
+  baRows.forEach(x=>{if(x===r||x.g!==r.g||!baCanEd(x))return;
+    for(const k of ["cat","catN","type","newK","picked","brand","newB","flav","nameSet"])x[k]=r[k];
+    if(nm||r.nameSet)x.name=r.name;else if(x.how==="kind"&&!x.nameSet&&x.type)x.name=baName(x)})};
+const baSub=r=>`<span class="badot" aria-hidden="true"></span><div class="bamain"><p class="bahd"><span class="bachip szc">${esc(r.size||"No size")}</span>${r.loose?'<span class="bachip t">Loose</span>':r.pkt?'<span class="bachip t">Packet</span>':""} <span class="bast">${{new:"New",upd:"In the shop · new prices",same:"In the shop · no change",maybe:""}[r.st]||""}</span></p><p class="bamt">${baPr(r)}</p></div>`;
+const baGh=g=>{const r=baRows[baLead(g)];
+  return`<div class="bamain"><p class="bahd"><b>${esc(r.name||r.raw.name||"No name")}</b> <span class="bachip n">${g.length} sizes</span></p>${g.every(i=>baRows[i].cur)?'<p class="bamt">Already in the shop</p>':baMeta(r)}</div>`};
+const baGli=g=>{const L=baLead(g),r=baRows[L];
+  return`<li class="bagrp" data-bg="${L}"><div class="batop bagh">${baGh(g)}</div><div class="baact">`+
+  (baCanEd(r)?`<button type="button" class="baib" data-be="${L}" aria-expanded="${!!r.open}" aria-label="Change all sizes of ${esc(r.name)}">✎</button>`:"")+
+  `</div>${baEd(r,L)}<ul class="basub">${g.map(i=>`<li class="barow sub s-${baRows[i].st}" data-bi="${i}"><div class="batop">${baSub(baRows[i])}</div><div class="baact"><button type="button" class="baib" data-bx="${i}" aria-label="Take ${esc(baRows[i].size||"this size")} off the list">×</button></div></li>`).join("")}</ul></li>`};
+let baG=[];
+const baDraw=()=>{baG=baGroups();baRows.forEach(r=>{delete r.g});
+  $("baList").innerHTML=baG.map((g,n)=>{if(g.length<2)return baLi(baRows[g[0]],g[0]);
+    const L=baRows[baLead(g)];if(g.some(i=>baRows[i].open))L.open=true;g.forEach(i=>{baRows[i].g=n;if(baRows[i]!==L)baRows[i].open=false});return baGli(g)}).join("");baSumDraw()};
+// draw again, keeping the box that was being typed in
+const baRedraw=()=>{const a=document.activeElement,d=a&&$("baList").contains(a)?a.dataset:null;baDraw();if(!d)return;
+  const q=d.bk!==undefined?`[data-bk="${d.bk}"]`:d.bn!==undefined?`[data-bn="${d.bn}"]`:d.bf?`[data-bf="${d.bf}"][data-i="${d.i}"]`:d.be!==undefined?`[data-be="${d.be}"]`:"";
+  if(q)$("baList").querySelector(q)?.focus()};
+const baRow=i=>{const r=baRows[i];if(r.g!==undefined){baRedraw();return}
+  const li=$("baList").querySelector(`[data-bi="${i}"]`);if(li)li.outerHTML=baLi(r,i)};
 // after a change: every row again (a change can make two rows the same), without losing the box being typed in
-const baRefresh=()=>{baEvalAll();$("baList").querySelectorAll(".barow").forEach(li=>{const r=baRows[+li.dataset.bi];if(!r)return;
-  li.className="barow s-"+r.st;li.querySelector(".batop").innerHTML=baTop(r)});baSumDraw()};
+const baRefresh=()=>{baEvalAll();if(JSON.stringify(baGroups())!==JSON.stringify(baG)){baRedraw();return}
+  $("baList").querySelectorAll(".barow").forEach(li=>{const r=baRows[+li.dataset.bi];if(!r)return;const sub=li.classList.contains("sub");
+    li.className="barow"+(sub?" sub":"")+" s-"+r.st;li.querySelector(".batop").innerHTML=sub?baSub(r):baTop(r)});
+  $("baList").querySelectorAll(".bagrp").forEach(li=>{const g=baG.find(x=>x.includes(+li.dataset.bg));if(g)li.querySelector(".bagh").innerHTML=baGh(g)});baSumDraw()};
 const BA_ST=[["new","new"],["upd","new prices"],["maybe","choose a kind"],["err","not added"],["same","no change"]];
 const baSumDraw=()=>{
   const n=s=>baRows.filter(r=>r.st===s).length;
@@ -423,13 +451,13 @@ $("baList").addEventListener("change",e=>{
     else if(k==="+"){r.newK=true;   // the new kind's name starts as the typed name without the brand ("Kurakkan")
       r.type=r.aboutK||baUp(r.brand&&r.name.startsWith(r.brand+" ")?r.name.slice(r.brand.length):r.name).slice(0,30)}
     else{const cc=!nc&&catList().find(y=>y.k===c);r.type=k;r.newK=!!k&&!(cc&&cc.t.includes(k));if(r.how==="kind"&&!r.nameSet&&k)r.name=baName(r)}
-    r.picked=true;baEvalAll();baRow(i);baRefresh();
+    r.picked=true;baSync(i);baEvalAll();baRow(i);baRefresh();
     $("baList").querySelector(r.newK?`[data-bn="${i}"]`:`[data-bk="${i}"]`)?.focus();return}
   if(t.dataset.bn!==undefined){const i=+t.dataset.bn,r=baRows[i];r.type=t.value.replace(/\s+/g," ").trim().slice(0,30);
     if(r.how==="kind"&&!r.nameSet&&r.type){r.name=baName(r);const n=$("baList").querySelector(`[data-bf="name"][data-i="${i}"]`);if(n)n.value=r.name}
-    baRefresh();return}
+    baSync(i);baRefresh();return}
   if(t.dataset.bf){const i=+t.dataset.i,r=baRows[i],f=t.dataset.bf,v=t.value.replace(/\s+/g," ").trim();
     if(f==="name"){r.name=v;r.nameSet=true}
     else{r[f]=v;if(f==="brand")r.newB=false;
       if(r.how==="kind"&&!r.nameSet){r.name=baName(r);const n=$("baList").querySelector(`[data-bf="name"][data-i="${i}"]`);if(n)n.value=r.name}}
-    baRefresh()}});
+    baSync(i,f==="name");baRefresh()}});
