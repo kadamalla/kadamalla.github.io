@@ -3,9 +3,21 @@
 <head>
 <meta charset="utf-8">
 <!-- kadamalla.github.io was only a demo: send visitors to the real shop -->
-<script>if(location.hostname==="kadamalla.github.io")location.replace("https://kadamallastores.lk/"+location.hash)</script>
+<!-- kadamalla.github.io and www. go to the main address, so Google sees one shop -->
+<script>if(location.hostname==="kadamalla.github.io"||location.hostname==="www.kadamallastores.lk")location.replace("https://kadamallastores.lk/"+location.search+location.hash)</script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Kadamalla – Groceries delivered</title>
+<title>Kadamalla Stores – Groceries delivered to your door</title>
+<meta name="description" content="Kadamalla Stores: order rice, spices, sugar, noodles, biscuits and more groceries online. We pack your order and deliver it to your door. Pay on delivery.">
+<link rel="canonical" href="https://kadamallastores.lk/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Kadamalla Stores">
+<meta property="og:title" content="Kadamalla Stores – Groceries delivered to your door">
+<meta property="og:description" content="Kadamalla Stores: order rice, spices, sugar, noodles, biscuits and more groceries online. We pack your order and deliver it to your door. Pay on delivery.">
+<meta property="og:url" content="https://kadamallastores.lk/">
+<meta property="og:image" content="https://kadamallastores.lk/img/icon-512.png">
+<meta property="og:locale" content="en_LK">
+<meta name="twitter:card" content="summary">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebSite","name":"Kadamalla Stores","alternateName":"Kadamalla","url":"https://kadamallastores.lk/"},{"@type":"GroceryStore","name":"Kadamalla Stores","alternateName":"Kadamalla","url":"https://kadamallastores.lk/","logo":"https://kadamallastores.lk/img/icon-512.png","image":"https://kadamallastores.lk/img/icon-512.png","description":"Groceries delivered to your door.","address":{"@type":"PostalAddress","addressCountry":"LK"},"currenciesAccepted":"LKR","paymentAccepted":"Cash"}]}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Noto+Sans+Sinhala:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
