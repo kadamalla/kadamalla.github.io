@@ -249,13 +249,14 @@ selFormWire($("slItems"),()=>selAS(selAOpen));
 
 // ================= seller panel (#seller) =================
 let selSrv;                         // real shop: undefined = not checked yet, null = not logged in, else the seller
-let selChk=null,selErr="",selGOn=false,selHtml="",selIt=null,selItBusy=null,selPE=null;   // selPE: item being added ("new") or changed (id)
+let selChk=null,selErr="",selGOn=false,selHtml="",selIt=null,selItBusy=null,selPE=null,selOrd=null,selOrdBusy=null,selOk=null;   // selOk: order waiting for a second tap
+let selOrdGen=0,selSum=null;   // selPE: item being added ("new") or changed (id)
 const selWho=()=>LIVE?selSrv:selD.sellers.find(s=>s.id===selMe)||null;
 const onSel=()=>!$("vSel").hidden;
-const selSub=()=>location.hash==="#seller/page"?"page":"items";
+const selSub=()=>({"#seller/page":"page","#seller/orders":"orders"})[location.hash]||"items";
 const selShow=()=>{if(onSel()){selHtml="";drawSel()}};
 // a seller call answered "not logged in" (or the admin removed this seller)
-const selGone=j=>{if(j.http===401&&j.seller){selSrv=null;selIt=null;selPE=null;if(!LIVE){selMe=null;store("selMe",null)}toast("Please log in again.");selShow();return true}return false};
+const selGone=j=>{if(j.http===401&&j.seller){selSrv=null;selIt=null;selOrd=null;selOk=null;selOrdGen++;selOrdBusy=null;selPE=null;if(!LIVE){selMe=null;store("selMe",null)}toast("Please log in again.");selShow();return true}return false};
 const selCheck=()=>selChk||(selChk=(async()=>{
   const j=await sapi("/seller/me");selChk=null;
   if(j.ok){selSrv=j.seller||null;selErr=""}else selErr=j.err;
@@ -279,9 +280,53 @@ const selLogin=B=>{
     if(!cred){m.textContent="Google sign-in did not work. Please try again.";m.className="msg bad";return}
     m.textContent="Checking…";m.className="msg";
     const j=await sapi("/seller/login",{credential:cred});
-    if(j.ok){selSrv=j.seller;selIt=null;toast("Logged in as "+j.seller.name);selShow();scrollTo(0,0)}
+    if(j.ok){selSrv=j.seller;selIt=null;selOrd=null;selOk=null;selOrdGen++;selOrdBusy=null;toast("Logged in as "+j.seller.name);selShow();scrollTo(0,0)}
     else{m.textContent=j.err;m.className="msg bad"}
   },"sel").then(ok=>{if(!ok){selGOn=false;const m=$("sLMsg");if(m){m.textContent="Google sign-in is not ready. Please check your internet and reload the page.";m.className="msg bad"}}});
+};
+
+// ---------- seller: my orders ----------
+// a load that was started before a log in/out is thrown away
+const selOrdLoad=()=>{if(selOrdBusy)return selOrdBusy;const g=selOrdGen;const p=selOrdBusy=(async()=>{const j=await scApi("/seller/orders");if(selOrdBusy===p)selOrdBusy=null;if(g!==selOrdGen)return;
+  if(j.ok){selOrd=j.orders||[];selSum=j.month||null}else if(selGone(j))return;else selOrd={err:j.err};
+  // redraw only the Orders tab; other tabs may have a form being filled in, so only the red count changes there
+  if(onSel()&&selSub()==="orders")selShow();else selBadge()})();return p};
+const selBadge=()=>{const a=document.querySelector('.sltabs a[href="#seller/orders"]');if(a)a.innerHTML="Orders"+(selNew()?` <span class="new">${selNew()}</span>`:"")};
+const selNew=()=>Array.isArray(selOrd)?selOrd.filter(o=>o.status===0).length:0;
+// the next step the seller can tap: [status, button text]
+const selNext=o=>o.status>=3?null:o.deliver==="shop"?(o.status===0?[1,"Start making it"]:null)
+  :[[1,"Start making it"],[2,"On the way"],[3,"Delivered"]][o.status];
+const selOrdCard=o=>{const shop=o.deliver==="shop",nx=selNext(o);
+  return`<article class="box ocard">
+  <div class="ohead"><div><b>${o.no}</b><small>${fmtT(o.date)}</small></div><span class="ost s${o.status}">${SO_ST[o.status]}</span></div>
+  <p class="odel">${shop?`<b>The shop delivers it</b> on ${fmtDay(o.day)} · ${esc(o.area)}<br>Bring it to the shop before that day.`:`<b>You deliver it</b> on ${fmtDay(o.day)} · ${esc(o.area)}`}</p>
+  ${shop?"":`<p class="odel"><b>Customer:</b> ${esc(o.name)} · <a href="tel:${esc(o.phone)}">${esc(o.phone)}</a><br>${esc(o.addr)}${o.note?`<br><i>${esc(o.note)}</i>`:""}<br><a href="${mapGo(o)}" target="_blank" rel="noopener">Open in maps</a></p>`}
+  <div class="mini its">${o.items.map(([nm,sz,q,sp,msg])=>`<div><span>${q} × ${esc(nm)} <small>${esc(sz||"")}</small>${msg?`<small class="somsg">“${esc(msg)}”</small>`:""}</span><span>${rs(q*sp)}</span></div>`).join("")}
+    ${shop?`<div><b>The shop pays you</b><b>${rs(o.due)}</b></div>`
+      :`<div><span>Collect from the customer</span><span>${rs(o.total)}</span></div><div><b>You pay the shop</b><b>${rs(o.com)}</b></div>`}</div>
+  ${nx&&o.status!==4?`<div class="btns"><button type="button" class="order${selOk===o.no?" sure":""}" data-selst="${o.no}" data-st="${nx[0]}">${selOk===o.no?"Tap again: "+nx[1]:nx[1]}</button></div>`
+    :shop&&o.status===1?`<p class="hint">When it is ready, bring it to the shop.</p>`:""}
+  ${o.status===4?`<p class="odel">This order was cancelled.</p>`:""}
+</article>`};
+const selOrdHtml=()=>{
+  if(!selOrd)return`<div class="box"><p class="hint">Loading your orders…</p></div>`;
+  if(selOrd.err)return`<div class="box"><p class="msg bad">${esc(selOrd.err)}</p><div class="btns"><button type="button" class="ghost" data-oreload>Try again</button></div></div>`;
+  const ms=selSum||{shopN:0,pay:0,selfN:0,owe:0};
+  const open=selOrd.filter(o=>o.status<3),done=selOrd.filter(o=>o.status>=3);
+  return`<div class="box slsum"><h2>This month</h2><div class="mini its">
+    <div><span>Shop delivered (${ms.shopN})</span><span>The shop pays you ${rs(ms.pay)}</span></div>
+    <div><span>You delivered (${ms.selfN})</span><span>You pay the shop ${rs(ms.owe)}</span></div></div></div>
+  <div class="box"><div class="ahead"><h2>Orders to do</h2><button type="button" class="ghost" data-oreload>Refresh</button></div>
+    <div class="olist">${open.map(selOrdCard).join("")||`<p class="hint">No new orders now.</p>`}</div></div>
+  ${done.length?`<details class="box"><summary>Done and cancelled (${done.length})</summary><div class="olist">${done.map(selOrdCard).join("")}</div></details>`:""}`;
+};
+const selSetSt=async b=>{
+  const no=b.dataset.selst,st=+b.dataset.st;
+  if(st===3&&selOk!==no){selOk=no;selShow();return}
+  selOk=null;b.disabled=true;const j=await scApi("/seller/order/status",{no,status:st});
+  if(!j.ok){if(selGone(j))return;toast(j.err||"Something went wrong.");if(j.reload)selOrd=null;selShow();return}
+  if(Array.isArray(selOrd)){const i=selOrd.findIndex(o=>o.no===j.order.no);if(i>=0)selOrd[i]=j.order}
+  toast("Saved");selShow();if(st===3&&Array.isArray(selOrd))selOrdLoad();   // fresh month totals
 };
 
 const drawSel=()=>{
@@ -290,9 +335,11 @@ const drawSel=()=>{
   if(LIVE&&selSrv===undefined){if(!selChk&&!livePending())selCheck();B.innerHTML=`<div class="box"><p class="hint">${selErr?esc(selErr):"Loading…"}</p></div>`;selHtml="";$("sWho").textContent="";$("sOut").hidden=true;return}
   const me=selWho();$("sWho").textContent=me?me.name:"";$("sOut").hidden=!me;
   if(!me){selLogin(B);return}
+  if(!selOrd&&!selOrdBusy)selOrdLoad();
   if(!selIt){if(!selItBusy)selLoad();B.innerHTML=`<div class="box"><p class="hint">${selErr?esc(selErr):"Loading your items…"}</p></div>`;selHtml="";return}
-  const sub=selSub(),tabs=`<nav class="sltabs" aria-label="Seller panel"><a href="#seller"${sub==="items"?' aria-current="page"':""}>My items <span>${selIt.length}</span></a><a href="#seller/page"${sub==="page"?' aria-current="page"':""}>My page</a></nav>`;
+  const sub=selSub(),tabs=`<nav class="sltabs" aria-label="Seller panel"><a href="#seller"${sub==="items"?' aria-current="page"':""}>My items <span>${selIt.length}</span></a><a href="#seller/orders"${sub==="orders"?' aria-current="page"':""}>Orders${selNew()?` <span class="new">${selNew()}</span>`:""}</a><a href="#seller/page"${sub==="page"?' aria-current="page"':""}>My page</a></nav>`;
   const warn=me.hidden?`<p class="slwarn">The shop has hidden your page for now. Customers can't see your items.</p>`:"";
+  if(sub==="orders"){B.innerHTML=tabs+warn+selOrdHtml();selHtml="";return}
   if(sub==="page"){
     B.innerHTML=tabs+warn+`<form class="box slpage" novalidate><h2>My page</h2><p class="hint">Customers see this on your page in the shop.</p>
       <p class="sllab">Cover photo</p>${selPicBtn("cover",me.cover,"+ Cover photo",true)}
@@ -309,9 +356,11 @@ const drawSel=()=>{
 };
 
 $("sBody").addEventListener("click",async e=>{
-  const pick=e.target.closest("[data-me]");if(pick){selMe=+pick.dataset.me;store("selMe",selMe);selIt=null;selPE=null;selShow();return}
+  const pick=e.target.closest("[data-me]");if(pick){selMe=+pick.dataset.me;store("selMe",selMe);selIt=null;selOrd=null;selOk=null;selOrdGen++;selOrdBusy=null;selPE=null;selShow();return}
   if(e.target.closest("[data-new]")){selPE="new";selShow();$("sBody").querySelector("form.slform")?.elements.name.focus();return}
   if(e.target.closest("[data-cancel]")){selPE=null;selShow();return}
+  const so=e.target.closest("[data-selst]");if(so){selSetSt(so);return}
+  if(e.target.closest("[data-oreload]")){selOrd=null;selShow();return}
   const r=e.target.closest("[data-iid]");if(!r||!selIt)return;const it=selIt.find(i=>i.id===+r.dataset.iid);if(!it)return;
   if(e.target.closest("[data-iedit]")){selPE=it.id;selShow();$("sBody").querySelector("form.slform")?.elements.name.focus();return}
   const b=e.target.closest("[data-idel]");if(!b||b.disabled||!confirm("Delete "+it.name+"? This can't be undone."))return;
@@ -342,5 +391,5 @@ $("sBody").addEventListener("submit",async e=>{
 selFormWire($("sBody"));
 $("sOut").addEventListener("click",async()=>{
   if(LIVE){await sapi("/seller/logout",{});selSrv=null}else{selMe=null;store("selMe",null)}
-  selIt=null;selPE=null;toast("Logged out");selShow();
+  selIt=null;selOrd=null;selOk=null;selOrdGen++;selOrdBusy=null;selPE=null;toast("Logged out");selShow();
 });

@@ -23,6 +23,8 @@
      POST /api/seller/item                 {id?, name, size, about, price, mode, stock, lead, pic}
      POST /api/seller/item/delete          {id}
      POST /api/seller/page                 {about, area, logo, cover}
+     GET  /api/seller/orders               -> {ok, orders} (seller price; customer details only when the seller delivers)
+     POST /api/seller/order/status         {no, status}  1 ready; when the seller delivers also 2 on the way, 3 delivered
 
    Customer (logged in, see index.js):
      GET  /api/sellers                     -> {ok, sellers (each with its items, customer prices), min}
@@ -31,6 +33,7 @@
      POST /api/sorder/cancel               {no}  only before the shop starts on it
 
    Shop admin: GET /api/admin/sorders, POST /api/admin/sorder/status {no, status}
+   Money report: GET /api/admin/seller/report?month=YYYY-MM  (delivered orders, per seller)
    One seller order is only that seller's items. Over the "min" amount the seller
    brings it to the shop and the shop delivers; below it the seller delivers. */
 
@@ -378,6 +381,74 @@ export function forgetSorders(db, phone) {
   return db.prepare("UPDATE sorders SET phone = 'deleted', data = json_remove(json_set(data, '$.name', 'Deleted', '$.phone', '', '$.addr', '', '$.note', ''), '$.pin') WHERE phone = ?").bind(phone);
 }
 
+// ---------- the seller's own orders ----------
+// Seller items keep the seller's own price. The customer's name, number and address
+// are shown only when the seller delivers the order.
+const soDone = o => { if (o.status !== 3) return null; const h = (o.hist || []).filter(x => x[0] === 3).pop(); return h ? h[1] : null; };
+const soDue = o => (o.items || []).reduce((a, i) => a + (+i[3] || 0) * (+i[7] || 0), 0);
+const soSel = o => {
+  const v = { no: o.no, date: o.date, day: o.day, area: o.area, deliver: o.deliver, status: o.status, cby: o.cby || "", done: soDone(o),
+    items: (o.items || []).map(i => [i[1], i[2], i[3], i[7], i[5] || "", i[6]]), due: soDue(o) };
+  if (o.deliver !== "shop") Object.assign(v, { name: o.name, phone: o.phone, addr: o.addr, pin: o.pin || null, note: o.note || "", fee: o.fee || 0, total: o.total, com: o.com || 0 });
+  return v;
+};
+// the seller may set: Getting it ready, and when they deliver it themselves On the way and Delivered
+const SEL_ST = { shop: [1], seller: [1, 2, 3] };
+async function sellerOrderStatus(db, s, b) {
+  const no = String(b.no || ""), st = int(b.status, 0, 4);
+  const row = /^SL\d{6}$/.test(no) && await db.prepare("SELECT no, status, data FROM sorders WHERE no = ? AND seller = ?").bind(no, s.id).first();
+  const o = row && soOut(row);
+  if (!o) return fail("This order was not found.", 404);
+  const shop = o.deliver === "shop";
+  if (st === null || !SEL_ST[shop ? "shop" : "seller"].includes(st)) return fail("Choose a status.");
+  if (row.status === st) return json({ ok: true, order: soSel(o) });
+  if (row.status === 3 || row.status === 4) return fail(row.status === 3 ? "This order is already delivered." : "This order was cancelled.", 409, { reload: true });
+  if (shop && row.status >= 2) return fail("The shop has this order now.", 409, { reload: true });
+  if (st < row.status) return fail("This order has moved on already.", 409, { reload: true });
+  o.hist.push([st, Date.now()]); o.status = st;
+  const r = await db.prepare("UPDATE sorders SET status = ?, data = ? WHERE no = ? AND seller = ? AND data = ?").bind(st, JSON.stringify(o), no, s.id, row.data).run();
+  if (!r.meta.changes) return fail("This order was just changed. Please try again.", 409, { reload: true });
+  return json({ ok: true, order: soSel(o) });
+}
+// Sri Lanka month [from, to) as times
+const slMonth = (y, mo) => { const SL = 5.5 * 3600000; return [Date.UTC(y, mo - 1, 1) - SL, Date.UTC(y, mo, 1) - SL]; };
+async function sellerOrders(db, s) {
+  const rows = (await db.prepare("SELECT no, status, data FROM sorders WHERE seller = ? ORDER BY created DESC LIMIT 100").bind(s.id).all()).results;
+  // this month's totals from all delivered orders, not only the latest 100
+  const d = new Date(Date.now() + 5.5 * 3600000), [from, to] = slMonth(d.getUTCFullYear(), d.getUTCMonth() + 1);
+  const month = { shopN: 0, pay: 0, selfN: 0, owe: 0 };
+  for (const r of (await db.prepare("SELECT status, data FROM sorders WHERE seller = ? AND status = 3 AND created < ?").bind(s.id, to).all()).results) {
+    const o = soOut(r), t = o && soDone(o);
+    if (t == null || t < from || t >= to) continue;
+    if (o.deliver === "shop") { month.shopN++; month.pay += soDue(o); } else { month.selfN++; month.owe += +o.com || 0; }
+  }
+  return json({ ok: true, orders: rows.map(soOut).filter(Boolean).map(soSel), month });
+}
+
+// ---------- money report: delivered seller orders in one month (Sri Lanka time) ----------
+// The shop delivered it: the shop got the money and pays the seller their price.
+// The seller delivered it: the seller got the money and pays the shop the commission.
+async function moneyReport(db, url) {
+  const m = /^(\d{4})-(\d{2})$/.exec(url.searchParams.get("month") || "");
+  if (!m || +m[2] < 1 || +m[2] > 12) return fail("Choose a month.");
+  const [from, to] = slMonth(+m[1], +m[2]);
+  // counted by the day it was delivered, however long ago it was placed
+  const rows = (await db.prepare("SELECT seller, status, data FROM sorders WHERE status = 3 AND created < ?").bind(to).all()).results;
+  const per = new Map();
+  for (const r of rows) {
+    const o = soOut(r), t = o && soDone(o);
+    if (t == null || t < from || t >= to) continue;
+    let x = per.get(r.seller);
+    if (!x) per.set(r.seller, x = { id: r.seller, name: o.sname || "", shopN: 0, shopSales: 0, pay: 0, selfN: 0, selfSales: 0, owe: 0, com: 0 });
+    const com = +o.com || 0;
+    x.com += com;
+    if (o.deliver === "shop") { x.shopN++; x.shopSales += +o.sub || 0; x.pay += soDue(o); }
+    else { x.selfN++; x.selfSales += +o.sub || 0; x.owe += com; }
+  }
+  if (per.size) for (const s of (await db.prepare("SELECT id, name FROM sellers").all()).results) if (per.has(s.id)) per.get(s.id).name = s.name;
+  return json({ ok: true, month: m[0], sellers: [...per.values()].sort((a, b) => a.name.localeCompare(b.name)) });
+}
+
 // ---------- routes ----------
 export async function sellerGet(req, env, url, me) {
   const p = url.pathname, db = env.DB;
@@ -397,6 +468,10 @@ export async function sellerGet(req, env, url, me) {
     if (!await currentAdmin(req, env)) return notAdmin();
     return adminSellers(db);
   }
+  if (p === "/api/admin/seller/report") {
+    if (!await currentAdmin(req, env)) return notAdmin();
+    return moneyReport(db, url);
+  }
   if (p === "/api/seller/me") {
     const s = await currentSeller(req, env);
     return json({ ok: true, seller: s ? selOut(s) : null, google: googleId(env) });
@@ -404,6 +479,10 @@ export async function sellerGet(req, env, url, me) {
   if (p === "/api/seller/items") {
     const s = await currentSeller(req, env);
     return s ? myItems(db, s) : again();
+  }
+  if (p === "/api/seller/orders") {
+    const s = await currentSeller(req, env);
+    return s ? sellerOrders(db, s) : again();
   }
   return null;
 }
@@ -438,5 +517,6 @@ export async function sellerPost(req, env, url, body, me) {
   if (p === "/api/seller/item") return saveItem(db, s.id, body, false);
   if (p === "/api/seller/item/delete") return deleteItem(db, s.id, body, false);
   if (p === "/api/seller/page") return savePage(db, s, body);
+  if (p === "/api/seller/order/status") return sellerOrderStatus(db, s, body);
   return null;
 }
