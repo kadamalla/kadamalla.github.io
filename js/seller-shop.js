@@ -249,8 +249,29 @@ $("slOrders").addEventListener("change",async e=>{
   const s=e.target.closest("[data-sost]");if(!s)return;s.disabled=true;
   const j=await scApi("/admin/sorder/status",{no:s.dataset.sost,status:+s.value});
   if(j.ok){const i=soAdm.findIndex(o=>o.no===j.order.no);if(i>=0)soAdm[i]=j.order;toast("Saved")}else{toast(j.err||"Something went wrong.");soAdm=null}
-  drawSOAdm();
+  drawSOAdm();smRep=null;drawSMRep();
 });
+
+// ---------- admin: money report, one month (on the Sellers page) ----------
+let smRep=null,smGen=0;
+const drawSMRep=()=>{
+  const b=$("smRep"),mi=$("smMonth");if(!b||!mi)return;
+  const now=selMonth(Date.now());mi.max=now;if(!/^\d{4}-\d{2}$/.test(mi.value))mi.value=now;
+  const m=mi.value;
+  if(!smRep||smRep.month!==m){b.innerHTML=`<p class="hint">Loading…</p>`;const g=++smGen;
+    scApi("/admin/seller/report?month="+m).then(j=>{if(g!==smGen)return;smRep=j.ok?j:{month:m,err:j.err||"Something went wrong."};drawSMRep()});return}
+  if(smRep.err){b.innerHTML=`<p class="msg bad">${esc(smRep.err)}</p>`;return}
+  const L=smRep.sellers;
+  if(!L.length){b.innerHTML=`<p class="hint">No delivered seller orders in this month.</p>`;return}
+  const sum=k=>L.reduce((a,x)=>a+x[k],0),row=(a,v,c="")=>`<div${c?` class="${c}"`:""}><span>${a}</span><b>${v}</b></div>`;
+  b.innerHTML=`<div class="mini smtot">${row("Our commission, all sellers",rs(sum("com")))}${row("We pay sellers",rs(sum("pay")))}${row("Sellers pay us",rs(sum("owe")))}</div>`+
+  L.map(x=>{const net=x.pay-x.owe;return`<div class="smcard"><h3>${esc(x.name||"Seller")}</h3><div class="mini">
+    ${row(`Shop delivered (${x.shopN})`,rs(x.shopSales))}${row("We pay the seller",rs(x.pay))}
+    ${row(`Seller delivered (${x.selfN})`,rs(x.selfSales))}${row("Seller pays us",rs(x.owe))}
+    ${row("Our commission",rs(x.com))}
+    ${row(net>0?"To settle: we pay":net<0?"To settle: seller pays":"To settle",net?rs(Math.abs(net)):"Nothing","smnet")}</div></div>`}).join("");
+};
+$("smMonth").addEventListener("change",drawSMRep);
 
 // ---------- the router calls this ----------
 const scView=h=>{
@@ -262,7 +283,7 @@ const scView=h=>{
   if(isCo)scCo(h.slice(4));
   if(h==="pack")drawSPack();
   if(h==="orders")drawSOrd();
-  if(h==="admin/sellers"&&!$("vAdmS").hidden){soAdm=null;drawSOAdm()}
+  if(h==="admin/sellers"&&!$("vAdmS").hidden){soAdm=null;drawSOAdm();smRep=null;drawSMRep()}
   if(h==="home"||h==="")scHome();
 };
 const scDrawAll=()=>{scHome();drawCart();const h=location.hash.slice(1)||"home";
@@ -278,6 +299,33 @@ const scDemo=(p,b)=>{
   if(p==="/admin/sorders")return{ok:true,orders:clone(soD)};
   if(p==="/admin/sorder/status"){const o=soD.find(x=>x.no===b.no);if(!o)return no("This order was not found.",null,404);
     if(o.status!==b.status){o.status=b.status;o.hist.push([b.status,Date.now()]);if(b.status===4)o.cby="shop";else delete o.cby;soDSave()}return{ok:true,order:clone(o)}}
+  // seller panel orders and the admin money report (same rules as the server)
+  const sDone=o=>{if(o.status!==3)return null;const h=(o.hist||[]).filter(x=>x[0]===3).pop();return h?h[1]:null};
+  const sDue=o=>(o.items||[]).reduce((a,i)=>a+(+i[3]||0)*(+i[7]||0),0);
+  const sSel=o=>{const v={no:o.no,date:o.date,day:o.day,area:o.area,deliver:o.deliver,status:o.status,cby:o.cby||"",done:sDone(o),
+    items:(o.items||[]).map(i=>[i[1],i[2],i[3],i[7],i[5]||"",i[6]]),due:sDue(o)};
+    if(o.deliver!=="shop")Object.assign(v,{name:o.name,phone:o.phone,addr:o.addr,pin:o.pin||null,note:o.note||"",fee:o.fee||0,total:o.total,com:o.com||0});return v};
+  if(p.startsWith("/admin/seller/report")){const m=/^(\d{4})-(\d{2})$/.exec(new URLSearchParams(p.split("?")[1]||"").get("month")||"");
+    if(!m||+m[2]<1||+m[2]>12)return no("Choose a month.");
+    const SL=5.5*3600000,from=Date.UTC(+m[1],+m[2]-1,1)-SL,to=Date.UTC(+m[1],+m[2],1)-SL,per=new Map();
+    for(const o of soD){const t=sDone(o);if(t==null||t<from||t>=to)continue;let x=per.get(o.seller);
+      if(!x)per.set(o.seller,x={id:o.seller,name:(selD.sellers.find(z=>z.id===o.seller)||{}).name||o.sname||"",shopN:0,shopSales:0,pay:0,selfN:0,selfSales:0,owe:0,com:0});
+      const com=+o.com||0;x.com+=com;
+      if(o.deliver==="shop"){x.shopN++;x.shopSales+=+o.sub||0;x.pay+=sDue(o)}else{x.selfN++;x.selfSales+=+o.sub||0;x.owe+=com}}
+    return{ok:true,month:m[0],sellers:[...per.values()].sort((a,b)=>a.name.localeCompare(b.name))}}
+  if(p==="/seller/orders"||p==="/seller/order/status"){const sm=selD.sellers.find(x=>x.id===selMe);
+    if(!sm)return no("Please log in again.",null,401,{seller:true});
+    if(p==="/seller/orders"){const d=new Date(Date.now()+5.5*3600000),SL=5.5*3600000,from=Date.UTC(d.getUTCFullYear(),d.getUTCMonth(),1)-SL,to=Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+1,1)-SL,month={shopN:0,pay:0,selfN:0,owe:0};
+      for(const o of soD){const t=o.seller===sm.id&&sDone(o);if(!t||t<from||t>=to)continue;if(o.deliver==="shop"){month.shopN++;month.pay+=sDue(o)}else{month.selfN++;month.owe+=+o.com||0}}
+      return{ok:true,orders:soD.filter(o=>o.seller===sm.id).slice(0,100).map(sSel),month}}
+    const o=soD.find(x=>x.no===b.no&&x.seller===sm.id);if(!o)return no("This order was not found.",null,404);
+    const shop=o.deliver==="shop",st=b.status;
+    if(!(shop?[1]:[1,2,3]).includes(st))return no("Choose a status.");
+    if(o.status===st)return{ok:true,order:sSel(o)};
+    if(o.status===3||o.status===4)return no(o.status===3?"This order is already delivered.":"This order was cancelled.",null,409,{reload:true});
+    if(shop&&o.status>=2)return no("The shop has this order now.",null,409,{reload:true});
+    if(st<o.status)return no("This order has moved on already.",null,409,{reload:true});
+    o.hist.push([st,Date.now()]);o.status=st;soDSave();return{ok:true,order:sSel(o)}}
   if(!me)return no("Please log in again.",null,401,{restart:true});
   if(p==="/sorders/mine")return{ok:true,orders:soD.filter(o=>o.ph===me).map(pub)};
   if(p==="/sorder/cancel"){const o=soD.find(x=>x.no===b.no&&x.ph===me);if(!o)return no("This order was not found.",null,404);

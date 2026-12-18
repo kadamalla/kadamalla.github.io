@@ -1410,3 +1410,17 @@ div.dal .order{justify-self:start}
 .its .sopr{white-space:nowrap}
 .soset{margin-top:10px;max-width:260px}
 #soList .shead{margin-top:22px}
+/* seller panel orders and the money report */
+.sltabs span.new{background:var(--red);color:#fff}
+.slsum .mini{max-height:none}
+details.box>summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center;color:var(--green)}
+details.box[open]>summary{margin-bottom:8px}
+.btns .order.sure{background:var(--red);border-color:var(--red);color:#fff}
+.smmon{width:auto;max-width:180px;min-height:44px;font:inherit;font-size:15px;padding:6px 10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)}
+.smtot{max-height:none;padding-bottom:12px;margin-bottom:4px;border-bottom:1px solid var(--line)}
+.smcard{padding:12px 0;border-bottom:1px solid var(--line)}
+.smcard:last-child{border-bottom:0}
+.smcard h3{margin:0 0 8px;font-size:16px}
+.smcard .mini{max-height:none}
+.smnet{padding-top:6px;border-top:1px dashed var(--line)}
+.smnet span:first-child{color:var(--ink);font-weight:700}
