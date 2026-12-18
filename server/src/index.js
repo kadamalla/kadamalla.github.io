@@ -11,6 +11,7 @@
      POST /api/login/check     {phone, code, fb?}      -> {ok, isNew, user, linked} + login cookie
      POST /api/login/facebook  {token}                 -> {ok, user} (linked before) + login cookie
                                                           or {ok, link:true, name} (add the number once)
+     POST /api/login/facebook/phone {phone, name}      -> {ok, user} + login cookie
      POST /api/login/google    {credential}            -> {ok, user} (number added before) + login cookie
                                                           or {ok, link:true, name} (add the number once)
      POST /api/login/google/phone {phone, name}        -> {ok, user} + login cookie
@@ -22,8 +23,10 @@
      /api/driver/.., /api/admin/drivers, /api/admin/driver.., /api/admin/order/send -> see drivers.js
 
    Facebook: Facebook does not give us the phone number. The first time, the
-   customer also checks the WhatsApp number with a code, and we keep the link
-   (Facebook id -> number). After that "Continue with Facebook" logs in at once.
+   customer types the number (and name) once, like Google below, and we keep the
+   link (Facebook id -> number). After that "Continue with Facebook" logs in at once.
+   (/api/login/check with fb:true can still link Facebook to a number checked by a
+   WhatsApp code, once WhatsApp codes are on.)
 
    Google: Google does not give the phone number either. Until WhatsApp
    messages work (Meta needs a registered business for that), the customer
@@ -130,7 +133,7 @@ async function api(req, env, url) {
     //     (Facebook needs a WhatsApp code for the number, so only with wa)
     // google: the Google client ID (public) when Google login is set up, else ""
     const wa = !!env.WA_TOKEN || env.DEV_SHOW_CODE === "1";
-    const fb = wa && env.FB_APP_ID && env.FB_APP_SECRET ? String(env.FB_APP_ID) : "";
+    const fb = env.FB_APP_ID && env.FB_APP_SECRET ? String(env.FB_APP_ID) : "";
     return json({ ok: true, user: await currentUser(req, env), wa, sms: false, fb, google: googleId(env) });
   }
   const me = () => currentUser(req, env);
@@ -159,6 +162,7 @@ async function api(req, env, url) {
   if (p === "/api/login/send") return send(req, env, body);
   if (p === "/api/login/check") return check(req, env, body);
   if (p === "/api/login/facebook") return facebook(env, body);
+  if (p === "/api/login/facebook/phone") return facebookPhone(req, env, body);
   if (p === "/api/login/google") return google(env, body);
   if (p === "/api/login/google/phone") return googlePhone(req, env, body);
   if (p === "/api/profile") return profile(req, env, body);
@@ -272,17 +276,17 @@ async function check(req, env, body) {
 
 // "Continue with Facebook": the page sends the Facebook access token
 async function facebook(env, body) {
-  if (!env.FB_APP_ID || !env.FB_APP_SECRET) return fail("Facebook login is not ready yet. Please use WhatsApp.");
+  if (!env.FB_APP_ID || !env.FB_APP_SECRET) return fail("Facebook login is not ready yet.");
   const fb = await checkFacebookToken(env, String(body.token || ""));
-  if (!fb) return fail("We couldn't log you in with Facebook. Please try again or use WhatsApp.");
+  if (!fb) return fail("We couldn't log you in with Facebook. Please try again.");
   const db = env.DB, t = now();
 
   const row = await db.prepare(
     "SELECT l.phone, u.name, u.lang FROM fb_links l JOIN users u ON u.phone = l.phone WHERE l.fb_id = ?"
   ).bind(fb.id).first();
   if (!row) {
-    // first time: the customer adds the WhatsApp number once (checked with a code)
-    return json({ ok: true, link: true, name: fb.name }, 200, { "set-cookie": setFbCookie(await makeFbCookie(env, fb), FB_LIFE) });
+    // first time: the customer adds the phone number (and checks the name) once
+    return json({ ok: true, link: true, name: cleanName(fb.name) }, 200, { "set-cookie": setFbCookie(await makeFbCookie(env, fb), FB_LIFE) });
   }
 
   // linked before: log in now
@@ -340,6 +344,29 @@ async function googlePhone(req, env, body) {
   ], true);
 }
 
+// step 2 of the first Facebook login: the phone number and the name (same as Google)
+async function facebookPhone(req, env, body) {
+  if (!env.FB_APP_ID || !env.FB_APP_SECRET) return fail("Facebook login is not ready yet.");
+  // when WhatsApp codes work, the number must be checked with a code (login/check with fb)
+  if (env.WA_TOKEN || env.DEV_SHOW_CODE === "1") return fail("Please tap Continue with Facebook again.", 400, { restart: true });
+  const fb = await readFbCookie(req, env);
+  if (!fb) return fail("Please tap Continue with Facebook again.", 400, { restart: true });
+  const k = key(body.phone), name = cleanName(body.name), db = env.DB, t = now();
+  if (!name) return fail("Enter your name.", 400, { field: "name" });
+  if (!k) return fail("Enter a valid phone number, like 077 123 4567.", 400, { field: "phone" });
+
+  const linked = await db.prepare("SELECT phone FROM fb_links WHERE fb_id = ?").bind(fb.id).first();
+  if (linked) return fail("Please tap Continue with Facebook again.", 400, { restart: true });
+  // this number is not checked with a code, so it must be a number with no account yet
+  const used = await db.prepare("SELECT phone FROM users WHERE phone = ?").bind(k).first();
+  if (used) return fail("This number already has an account. Please use another number.", 400, { field: "phone" });
+
+  return logIn(env, k, name, [
+    db.prepare("INSERT INTO users (phone, name, created) VALUES (?, ?, ?)").bind(k, name, t),
+    db.prepare("INSERT INTO fb_links (fb_id, phone, created) VALUES (?, ?, ?)").bind(fb.id, k, t)
+  ], true);
+}
+
 // make a login (session) for this number and send the login cookie
 async function logIn(env, phone, name, before = [], clearG = false, lang = "") {
   const db = env.DB, t = now(), token = randomToken();
@@ -352,7 +379,10 @@ async function logIn(env, phone, name, before = [], clearG = false, lang = "") {
   const user = userOut(phone, name, lang);
   const headers = new Headers();
   headers.append("set-cookie", setCookie(token, SESSION_LIFE));
-  if (clearG) headers.append("set-cookie", setGCookie("", 0));
+  if (clearG) {
+    headers.append("set-cookie", setGCookie("", 0));
+    headers.append("set-cookie", setFbCookie("", 0));
+  }
   return json({ ok: true, isNew: !user.name, user }, 200, headers);
 }
 
