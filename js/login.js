@@ -43,28 +43,29 @@ const lgModes=()=>{
   const srv=Auth.isServer(),wa=Auth.canWa(),sms=wa&&Auth.canSms(),can=Auth.canFacebook(),g=Auth.canGoogle();
   $("lgSms").hidden=!sms;$("lgSw").hidden=!sms;
   if(srv&&can)Auth.fbPrep();   // load Facebook's script before the tap
-  const fb=Auth.fromFacebook(),n=Auth.facebookName().split(" ")[0];
   $("lgF1").hidden=!wa;$("lgNone").hidden=wa||can||g;
-  $("lgFbNote").hidden=!fb;$("lgAlt").hidden=fb||!(can||g);
+  $("lgAlt").hidden=!(can||g)||wa&&Auth.fromFacebook();   // Facebook waits for the WhatsApp code
   $("lgOr").hidden=!wa;$("lgFb").hidden=!can;
   $("lgGDemo").hidden=!g||srv;$("lgG").hidden=!g||!srv;
-  if(srv&&g&&!fb)Auth.googleButton($("lgG"),lgGoogle).then(on=>{
+  if(srv&&g)Auth.googleButton($("lgG"),lgGoogle).then(on=>{
     if(!on&&lgStep===1&&!$("lgE0").textContent)lgErr0("Google login could not load. Check your internet, then reload the page.");
   });
-  if(fb)$("lgFbT").textContent=(srv?(n?`Hi ${n}, your Facebook is connected.`:"Your Facebook is connected.")
-    :"Facebook is connected (demo).")+" Facebook does not share your phone number, so please add your WhatsApp number once.";
 };
+
+// Facebook is connected and the WhatsApp code will link it
+const lgFbLead=()=>{$("lgLead").textContent="Your Facebook is connected."};
 
 // called by view() in app.js when #login opens
 const drawLogin=()=>{
   lgModes();
   $("lgLead").textContent=(LG_LEAD[lgNext]||"Log in to order and follow your orders.")
     +(Auth.canWa()?" We send a 6-digit code to your WhatsApp.":"");
+  if(Auth.canWa()&&Auth.fromFacebook())lgFbLead();
   const nk=Auth.needName();   // code was right, but the name was not saved yet
   if(nk&&!lgNewKey){lgNewKey=nk;$("lgNum").textContent=Auth.fmt(nk);$("lgName").value=""}
   if(lgStep===3&&lgNewKey||nk){lgShow(3);return}
   if(lgStep===2&&Auth.pending()){lgShow(2);return}
-  if(lgStep===4&&Auth.fromGoogle()){lgShow(4);return}
+  if(lgStep===4&&(Auth.fromGoogle()||Auth.fromFacebook())){lgShow(4);return}
   lgErr1("");lgErr0("");lgShow(1);
 };
 
@@ -90,10 +91,12 @@ $("lgFb").addEventListener("click",async()=>{
   if(lgWorking)return;
   const wait=Auth.facebook();   // first, straight from the tap (opens the Facebook window)
   lgBusy(true);const r=await wait;lgBusy(false);
-  if(!r.ok){if(!r.cancel)lgErr1(r.err);return}
+  if(!r.ok){if(!r.cancel)lgErr0(r.err);return}
   if(r.in){lgDone("Welcome back, "+r.name.split(" ")[0]+"!");return}
   if(r.needName){lgNewKey=r.key;$("lgNum").textContent=r.phone;$("lgName").value="";lgShow(3);$("lgName").focus();return}
-  lgErr1("");lgModes();$("lgPhone").focus();   // first time: add the WhatsApp number
+  lgErr0("");
+  if(Auth.canWa()){lgModes();lgFbLead();$("lgPhone").focus();return}   // WhatsApp on: the number is checked with a code
+  lgAskPhone(r,"fb");   // first time: add the phone number once
 });
 
 // "Continue with Google": Google's button (server) or the demo button
@@ -104,9 +107,16 @@ const lgGoogle=r=>{
   lgErr0("");
   if(r.in){lgDone("Welcome back, "+r.name.split(" ")[0]+"!");return}
   if(r.needName){lgNewKey=r.key;$("lgNum").textContent=r.phone;$("lgName").value="";lgShow(3);$("lgName").focus();return}
-  // first time: add the phone number (and check the name) once
-  const first=String(r.name||"").split(" ")[0];
-  $("lgGHi").textContent=first?`Hi ${first}, your Google account is connected.`:"Your Google account is connected.";
+  lgAskPhone(r,"g");   // first time: add the phone number (and check the name) once
+};
+// step 4: Google or Facebook does not give the phone number, so ask for it once
+const lgAskPhone=(r,kind)=>{
+  const fb=kind==="fb",first=String(r.name||"").split(" ")[0];
+  if(fb)Auth.cancelGoogle();else Auth.cancelFacebook();   // only one of them waits for the number
+  $("lgS4G").toggleAttribute("hidden",fb);$("lgS4F").toggleAttribute("hidden",!fb);   // svg has no .hidden
+  $("lgGHi").textContent=fb?(first?`Hi ${first}, your Facebook is connected.`:"Your Facebook is connected.")
+    :(first?`Hi ${first}, your Google account is connected.`:"Your Google account is connected.");
+  $("lgGHint").textContent=(fb?"Facebook":"Google")+" does not share your phone number, so please add it once. We use it for your orders.";
   $("lgGName").value=r.name||"";$("lgGPhone").value="";lgErr4("","");
   lgShow(4);($("lgGName").value?$("lgGPhone"):$("lgGName")).focus();
 };
@@ -114,7 +124,8 @@ $("lgGDemo").addEventListener("click",()=>{if(!lgWorking)lgGoogle(Auth.googleDem
 $("lgF4").addEventListener("submit",async e=>{
   e.preventDefault();
   if(lgWorking)return;
-  lgBusy(true);const r=await Auth.googlePhone($("lgGPhone").value,$("lgGName").value);lgBusy(false);
+  const add=Auth.fromFacebook()?Auth.facebookPhone:Auth.googlePhone;
+  lgBusy(true);const r=await add($("lgGPhone").value,$("lgGName").value);lgBusy(false);
   if(!r.ok){
     if(r.restart){lgShow(1);lgErr0(r.err);return}
     const id=r.field==="name"?"lgGName":"lgGPhone";lgErr4(id,r.err);$(id).focus();return}
@@ -122,7 +133,7 @@ $("lgF4").addEventListener("submit",async e=>{
   lgDone("Welcome, "+r.name.split(" ")[0]+"!");
 });
 ["lgGName","lgGPhone"].forEach(id=>$(id).addEventListener("input",()=>{if($(id).closest(".f.bad"))lgErr4(id,"")}));
-$("lgGBack").addEventListener("click",()=>{Auth.cancelGoogle();lgErr0("");lgShow(1)});
+$("lgGBack").addEventListener("click",()=>{Auth.cancelGoogle();Auth.cancelFacebook();lgErr0("");lgShow(1)});
 
 // step 2: the code boxes (type, paste or let the phone fill it)
 const lgFillFrom=(i,txt)=>{

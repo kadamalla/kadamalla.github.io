@@ -162,6 +162,29 @@ const Auth=(()=>{
     cb(gAnswer(r));
   };
 
+  // shared step 2 of the first Google ("g") or Facebook ("fb") login
+  const linkPhone=async(kind,phone,name)=>{
+    await ready;
+    const fb=kind==="fb",who=fb?"Facebook":"Google";
+    name=String(name||"").trim().replace(/\s+/g," ");
+    if(name.length<2)return{ok:false,err:"Enter your name.",field:"name"};
+    if(name.length>60)return{ok:false,err:"Please use a shorter name.",field:"name"};
+    const k=key(phone);
+    if(!k)return{ok:false,err:"Enter a valid phone number, like 077 123 4567.",field:"phone"};
+    const off=()=>{if(fb){fbOn=false;fbName=""}else{gOn=false;gName=""}};
+    if(!(fb?fbOn:gOn))return{ok:false,err:`Please tap Continue with ${who} again.`,restart:true};
+    if(srv()){
+      const r=await api(API+(fb?"/login/facebook/phone":"/login/google/phone"),{phone:k,name});
+      if(!r.ok){if(r.restart)off();return r}
+      off();setMe(r.user);
+      return{ok:true,name:srvMe?srvMe.name:name};
+    }
+    if(users[k])return{ok:false,err:"This number already has an account. Please use another number.",field:"phone"};
+    users[k]={name,phone:fmt(k)};saveUsers();wr(fb?"fbDemo":"gDemo",k);
+    ses={key:k,at:Date.now(),exp:Date.now()+SESSION_LIFE};wr("auth",ses);off();
+    return{ok:true,name};
+  };
+
   const srv=()=>mode==="server";
   const pic=k=>rd("pic:"+k,"");
 
@@ -239,6 +262,7 @@ const Auth=(()=>{
           :{ok:false,err:"Too many wrong codes. Please ask for a new code.",expired:true};
       }
       const k=wait.key,isNew=!users[k];
+      if(fbOn)wr("fbDemo",k);   // like the server: the code links Facebook to this number
       wait=null;fbOn=false;
       if(isNew)return{ok:true,isNew:true,key:k,phone:fmt(k)};   // ask the name next (finish)
       ses={key:k,at:Date.now(),exp:Date.now()+SESSION_LIFE};wr("auth",ses);
@@ -264,15 +288,22 @@ const Auth=(()=>{
     },
 
     // "Continue with Facebook". Facebook does not give us the phone number,
-    // so the first time the customer still checks the number with a code.
-    // Server mode answers:
+    // so the first time the customer types the number (and name) once, like Google.
+    // Answers:
     //   {ok, in:true, name}   linked before, logged in now
-    //   {ok, link:true, name} first time: add the WhatsApp number once
+    //   {ok, link:true, name} first time: add the phone number once (facebookPhone)
     //   {ok:false, err} / {ok:false, cancel:true} (closed the Facebook window)
     // Call it straight from the tap (no await before it), see fbPrep.
     facebook(){
-      if(!srv()){fbOn=true;return Promise.resolve({ok:true,link:true,name:""})}
-      if(!srvFb)return Promise.resolve({ok:false,err:"Facebook login is not ready yet. Please use WhatsApp."});
+      if(!srv()){
+        const k=rd("fbDemo","");
+        if(k&&users[k]){
+          fbOn=false;fbName="";ses={key:k,at:Date.now(),exp:Date.now()+SESSION_LIFE};wr("auth",ses);
+          return Promise.resolve({ok:true,in:true,name:users[k].name});
+        }
+        fbOn=true;fbName="";return Promise.resolve({ok:true,link:true,name:""});
+      }
+      if(!srvFb)return Promise.resolve({ok:false,err:"Facebook login is not ready yet."});
       if(!fbReady()){fbPrep();return Promise.resolve({ok:false,err:"Facebook is still loading. Please try again in a moment."})}
       return new Promise(done=>{
         FB.login(res=>{
@@ -323,27 +354,10 @@ const Auth=(()=>{
       }
       gOn=true;gName="";return{ok:true,link:true,name:""};
     },
-    // first Google login: the phone number (typed, not checked) and the name.
+    // first Google / Facebook login: the phone number (typed, not checked) and the name.
     // The number must not have an account yet. Answers {ok,name} or {ok:false,err,field?,restart?}
-    async googlePhone(phone,name){
-      await ready;
-      name=String(name||"").trim().replace(/\s+/g," ");
-      if(name.length<2)return{ok:false,err:"Enter your name.",field:"name"};
-      if(name.length>60)return{ok:false,err:"Please use a shorter name.",field:"name"};
-      const k=key(phone);
-      if(!k)return{ok:false,err:"Enter a valid phone number, like 077 123 4567.",field:"phone"};
-      if(!gOn)return{ok:false,err:"Please tap Continue with Google again.",restart:true};
-      if(srv()){
-        const r=await api(API+"/login/google/phone",{phone:k,name});
-        if(!r.ok){if(r.restart){gOn=false;gName=""}return r}
-        gOn=false;gName="";setMe(r.user);
-        return{ok:true,name:srvMe?srvMe.name:name};
-      }
-      if(users[k])return{ok:false,err:"This number already has an account. Please use another number.",field:"phone"};
-      users[k]={name,phone:fmt(k)};saveUsers();wr("gDemo",k);
-      ses={key:k,at:Date.now(),exp:Date.now()+SESSION_LIFE};wr("auth",ses);gOn=false;gName="";
-      return{ok:true,name};
-    },
+    googlePhone:(phone,name)=>linkPhone("g",phone,name),
+    facebookPhone:(phone,name)=>linkPhone("fb",phone,name),
     fromGoogle:()=>gOn,
     cancelGoogle(){gOn=false;gName=""},
 
@@ -406,6 +420,7 @@ const Auth=(()=>{
       if(!ses)return{ok:false,err:"Please log in again."};
       const k=ses.key;delete users[k];saveUsers();ses=null;rm("auth");wait=null;fbOn=false;gOn=false;
       if(rd("gDemo","")===k)rm("gDemo");
+      if(rd("fbDemo","")===k)rm("fbDemo");
       return{ok:true,key:k};
     }
   };
