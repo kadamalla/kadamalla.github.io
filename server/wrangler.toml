@@ -5,6 +5,11 @@ name = "kadamalla"
 main = "src/index.js"
 compatibility_date = "2025-09-01"
 workers_dev = true                # keep the kadamalla.<account>.workers.dev address on
+# Our own domain. Cloudflare makes the DNS record and HTTPS certificate on deploy.
+routes = [
+  { pattern = "kadamallastores.lk", custom_domain = true },
+  { pattern = "www.kadamallastores.lk", custom_domain = true },
+]
 
 [assets]
 directory = ".."                  # index.html, css, js, img (see ../.assetsignore)
