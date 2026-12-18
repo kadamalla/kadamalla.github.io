@@ -412,14 +412,19 @@ async function sellerOrderStatus(db, s, b) {
 }
 // Sri Lanka month [from, to) as times
 const slMonth = (y, mo) => { const SL = 5.5 * 3600000; return [Date.UTC(y, mo - 1, 1) - SL, Date.UTC(y, mo, 1) - SL]; };
-async function sellerOrders(db, s) {
+async function sellerOrders(db, s, url) {
   const rows = (await db.prepare("SELECT no, status, data FROM sorders WHERE seller = ? ORDER BY created DESC LIMIT 100").bind(s.id).all()).results;
-  // this month's totals from all delivered orders, not only the latest 100
-  const d = new Date(Date.now() + 5.5 * 3600000), [from, to] = slMonth(d.getUTCFullYear(), d.getUTCMonth() + 1);
-  const month = { shopN: 0, pay: 0, selfN: 0, owe: 0 };
+  // one month's money from all delivered orders, not only the latest 100 (this month if none is chosen)
+  const d = new Date(Date.now() + 5.5 * 3600000);
+  let y = d.getUTCFullYear(), mo = d.getUTCMonth() + 1;
+  const q = /^(\d{4})-(\d{2})$/.exec((url && url.searchParams.get("month")) || "");
+  if (q && +q[2] >= 1 && +q[2] <= 12) { y = +q[1]; mo = +q[2]; }
+  const [from, to] = slMonth(y, mo);
+  const month = { m: y + "-" + String(mo).padStart(2, "0"), shopN: 0, pay: 0, selfN: 0, owe: 0, sold: 0 };
   for (const r of (await db.prepare("SELECT status, data FROM sorders WHERE seller = ? AND status = 3 AND created < ?").bind(s.id, to).all()).results) {
     const o = soOut(r), t = o && soDone(o);
     if (t == null || t < from || t >= to) continue;
+    month.sold += soDue(o);
     if (o.deliver === "shop") { month.shopN++; month.pay += soDue(o); } else { month.selfN++; month.owe += +o.com || 0; }
   }
   return json({ ok: true, orders: rows.map(soOut).filter(Boolean).map(soSel), month });
@@ -482,7 +487,7 @@ export async function sellerGet(req, env, url, me) {
   }
   if (p === "/api/seller/orders") {
     const s = await currentSeller(req, env);
-    return s ? sellerOrders(db, s) : again();
+    return s ? sellerOrders(db, s, url) : again();
   }
   return null;
 }

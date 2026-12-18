@@ -51,9 +51,10 @@ const scSetQ=(id,q)=>{
 };
 const scRedraw=()=>{drawCart();const h=location.hash.slice(1);if(h.startsWith("s/"))scPage(h.slice(2));if(h==="pack")drawSPack()};
 
-// the green bar at the bottom also shows seller items when the shop pack is empty
-const scBar=n=>{
-  const k=scCount();if(n||!k)return;
+// the green bar at the bottom also counts seller items (alone, or added to the shop pack)
+const scBar=(n,t)=>{
+  const k=scCount();if(!k)return;
+  if(n){$("cbTotal").textContent=rs(t+scSub());$("cbItems").textContent+=" + "+k+" from bakers";return}
   $("cartbar").hidden=false;document.body.classList.add("has-cart");
   $("cbTotal").textContent=rs(scSub());$("cbItems").textContent=k+(k===1?" item":" items")+" from home bakers";$("cbMeter").style.width="0";
 };
@@ -282,7 +283,7 @@ const scView=h=>{
   if(isS)scPage(h.slice(2));
   if(isCo)scCo(h.slice(4));
   if(h==="pack")drawSPack();
-  if(h==="orders")drawSOrd();
+  if(h==="orders"){if(Array.isArray(soMine)){soCx=null;loadSOMine()}drawSOrd()}
   if(h==="admin/sellers"&&!$("vAdmS").hidden){soAdm=null;drawSOAdm();smRep=null;drawSMRep()}
   if(h==="home"||h==="")scHome();
 };
@@ -313,10 +314,12 @@ const scDemo=(p,b)=>{
       const com=+o.com||0;x.com+=com;
       if(o.deliver==="shop"){x.shopN++;x.shopSales+=+o.sub||0;x.pay+=sDue(o)}else{x.selfN++;x.selfSales+=+o.sub||0;x.owe+=com}}
     return{ok:true,month:m[0],sellers:[...per.values()].sort((a,b)=>a.name.localeCompare(b.name))}}
-  if(p==="/seller/orders"||p==="/seller/order/status"){const sm=selD.sellers.find(x=>x.id===selMe);
+  if(p.startsWith("/seller/orders")||p==="/seller/order/status"){const sm=selD.sellers.find(x=>x.id===selMe);
     if(!sm)return no("Please log in again.",null,401,{seller:true});
-    if(p==="/seller/orders"){const d=new Date(Date.now()+5.5*3600000),SL=5.5*3600000,from=Date.UTC(d.getUTCFullYear(),d.getUTCMonth(),1)-SL,to=Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+1,1)-SL,month={shopN:0,pay:0,selfN:0,owe:0};
-      for(const o of soD){const t=o.seller===sm.id&&sDone(o);if(!t||t<from||t>=to)continue;if(o.deliver==="shop"){month.shopN++;month.pay+=sDue(o)}else{month.selfN++;month.owe+=+o.com||0}}
+    if(p.startsWith("/seller/orders")){const d=new Date(Date.now()+5.5*3600000),SL=5.5*3600000,q=/^(\d{4})-(\d{2})$/.exec(new URLSearchParams(p.split("?")[1]||"").get("month")||"");
+      let y=d.getUTCFullYear(),mo=d.getUTCMonth()+1;if(q&&+q[2]>=1&&+q[2]<=12){y=+q[1];mo=+q[2]}
+      const from=Date.UTC(y,mo-1,1)-SL,to=Date.UTC(y,mo,1)-SL,month={m:y+"-"+String(mo).padStart(2,"0"),shopN:0,pay:0,selfN:0,owe:0,sold:0};
+      for(const o of soD){const t=o.seller===sm.id&&sDone(o);if(!t||t<from||t>=to)continue;month.sold+=sDue(o);if(o.deliver==="shop"){month.shopN++;month.pay+=sDue(o)}else{month.selfN++;month.owe+=+o.com||0}}
       return{ok:true,orders:soD.filter(o=>o.seller===sm.id).slice(0,100).map(sSel),month}}
     const o=soD.find(x=>x.no===b.no&&x.seller===sm.id);if(!o)return no("This order was not found.",null,404);
     const shop=o.deliver==="shop",st=b.status;
