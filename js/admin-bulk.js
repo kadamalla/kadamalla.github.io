@@ -50,6 +50,10 @@ let baRows=[],baLearn={},baLP=null,baBusy=false;
 // one word for matching: small letters and numbers only, and "beans" = "bean"
 const baNorm=w=>{w=w.toLowerCase().replace(/[^a-z0-9]/g,"");return w.length>3&&w.endsWith("s")&&!w.endsWith("ss")?w.slice(0,-1):w};
 const baToks=s=>String(s).split(/[\s\/,+&()\-]+/).map(w=>[w,baNorm(w)]).filter(x=>x[1]);
+// "Household Items", "Grocery products": the shop's category "Household" when no category has the whole name
+const BA_CATW=new Set(["and","item","product","good","essential","need","supply","stuff","thing"]);
+const baCatLoose=W=>{const T=W.filter(w=>!BA_CATW.has(w)).join(" ");
+  return T?catList().find(c=>baToks(c.n).map(x=>x[1]).filter(w=>!BA_CATW.has(w)).join(" ")===T):null};
 const baCap=w=>w&&w===w.toLowerCase()?w[0].toUpperCase()+w.slice(1):w;
 const baUp=s=>(s=String(s).replace(/\s+/g," ").trim())&&s[0].toUpperCase()+s.slice(1);
 // a size in a name or a cell: 1kg, 500 g, 1 L, 10 pcs
@@ -157,7 +161,7 @@ const baRead=(r,D,B)=>{
   // "Category: Frozen foods" (a PDF heading the shop does not know): a kind the name has wins, else a new kind there
   const cm=ab.match(/^categor(?:y|ies)\s*[:\-–]\s*(.+)$/i);
   if(cm){if(k)return;const cn=baUp(cm[1].toLowerCase()).slice(0,30),ct=baToks(cn).map(x=>x[1]).join(" "),
-    c=catList().find(y=>baToks(y.n).map(x=>x[1]).join(" ")===ct);
+    c=catList().find(y=>baToks(y.n).map(x=>x[1]).join(" ")===ct)||baCatLoose(ct.split(" "));
     r.how="cat";r.ask=true;if(c)r.cat=c.k;else{r.cat="";r.catN=cn}r.type="";r.flav="";return}
   const A=baToks(ab).map(x=>x[1]),ak=baLong(A,D),aj=A.join(" ");
   const ac=catList().find(c=>baToks(c.n).map(x=>x[1]).join(" ")===aj||c.k.toLowerCase()===ab.toLowerCase());
@@ -364,7 +368,7 @@ const BA_SZ1=new RegExp(BA_SZ.source,"i");
 const baSect=(t,D)=>{
   const tk=s=>baToks(s).map(x=>x[1]),T=tk(t).filter(w=>w!=="and");if(!T.length)return"";
   const cl=catList(),ct=c=>tk(c.n).filter(w=>w!=="and");
-  let c=cl.find(c=>ct(c).join(" ")===T.join(" ")||c.k.toLowerCase()===t.toLowerCase());if(c)return c.n;
+  let c=cl.find(c=>ct(c).join(" ")===T.join(" ")||c.k.toLowerCase()===t.toLowerCase())||baCatLoose(T);if(c)return c.n;
   const d=D.get(tk(t).join(" "));if(d)return d.kind||(cl.find(y=>y.k===d.cat)||{}).n||"";
   c=cl.find(c=>T.every(w=>ct(c).includes(w)));return c?c.n:""};
 const baBrandOf=(t,B)=>{const T=baToks(t).map(x=>x[1]).join(" "),b=T&&B.find(x=>x.t.join(" ")===T);return b?b.b:""};
