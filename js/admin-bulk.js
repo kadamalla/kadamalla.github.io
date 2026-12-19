@@ -40,6 +40,8 @@ const BA_GEN0=/^(?:multiple|multi|assorted|various|mixed|other|many|different)\s
 // words that are a scent or flavour, not a kind ("Diva Rose" = brand Diva, flavour Rose)
 const BA_FLV=new Set(["rose","jasmine","lavender","lemon","lime","sandalwood","sandal","neem","aloe","vera","herbal","honey","vanilla",
   "strawberry","mint","lotu","saffron","turmeric","cucumber","menthol","charcoal","peach","berry","cherry","pineapple","grape","original","classic"]);
+// a scent: after a brand it is the flavour, even when the shop has a kind with that name ("Diva Rose" is not the kind Rose)
+const BA_SCENT=new Set(["rose","jasmine","lavender","sandalwood","sandal","neem","aloe","vera","herbal","lotu","saffron","cucumber","menthol","charcoal"]);
 // a brand made of these words is read only at the start of a name ("Red sugar" is a kind, not the brand Red)
 const BA_STOP=new Set(["red","white","green","brown","black","gold","golden","daily","fresh","special","super"]);
 const baRank={syn:1,kind:2,learn:3};
@@ -52,7 +54,7 @@ const baCap=w=>w&&w===w.toLowerCase()?w[0].toUpperCase()+w.slice(1):w;
 const baUp=s=>(s=String(s).replace(/\s+/g," ").trim())&&s[0].toUpperCase()+s.slice(1);
 // a size in a name or a cell: 1kg, 500 g, 1 L, 10 pcs
 const BA_SZ=/(?<![\d.])(\d+(?:\.\d+)?)\s*(kilograms?|kilos?|kgs?|grams?|gms?|gr|g|mls?|ltrs?|litres?|liters?|l|pieces?|pcs?|packs?)(?![a-z])/gi;
-const baSize=(n,u)=>{u=u.toLowerCase();return n+(/^k/.test(u)?"KG":/^m/.test(u)?"ml":/^l/.test(u)?"L":/^pa/.test(u)?" pack":/^p/.test(u)?" pcs":"g")};
+const baSize=(n,u)=>{u=u.toLowerCase();return n+(/^k/.test(u)?"kg":/^m/.test(u)?"ml":/^l/.test(u)?"L":/^pa/.test(u)?" pack":/^p/.test(u)?" pcs":"g")};
 const baSz=s=>String(s).toLowerCase().replace(/\s+/g,"");
 // "Rs 1,250.00" -> 1250 (null = empty, NaN = not a number)
 const baNum=s=>{s=String(s??"").replace(/rs\.?|lkr|\/=|\/-|\s|,/gi,"");if(!s)return null;const v=Number(s);return Number.isFinite(v)?Math.round(v):NaN};
@@ -123,7 +125,7 @@ const baRead=(r,D,B)=>{
   r.size=sz;r.typed=nm;
   const W=baToks(nm),T=W.map(x=>x[1]),n=T.length,at=(t,i)=>t.every((x,k)=>T[i+k]===x);
   // the longest kind phrase in the name
-  const k=baLong(T,D);
+  let k=baLong(T,D);
   const inK=i=>k&&i>=k.i&&i<k.j;
   // the brand: at the start, then a long one anywhere else
   let b=null;
@@ -132,8 +134,10 @@ const baRead=(r,D,B)=>{
   if(!b)for(const x of B){if(x.t.join("").length<4||BA_STOP.has(x.t.join(" ")))continue;
     for(let i=0;i+x.t.length<=n;i++)if(at(x.t,i)&&!x.t.some((_,q)=>inK(i+q))&&(!b||x.t.length>b.t.length))b={...x,i}}
   let brand=b?b.b:"",bi=b?b.i:-1,bj=b?b.i+b.t.length:-1;r.newB=!!(b&&b.pdf);
+  if(b&&k&&k.i>=bj&&T.slice(k.i,k.j).every(t=>BA_SCENT.has(t)))k=null;
   // no shop brand, but words before the kind: they are the brand (names are brand + kind + flavour)
-  if(!b&&k&&k.d.src!=="learn"&&k.i>0&&!T.slice(0,k.i).every(t=>BA_STOP.has(t))){brand=W.slice(0,k.i).map(x=>baCap(x[0])).join(" ");bi=0;bj=k.i;r.newB=true}
+  if(!b&&k&&k.d.src!=="learn"&&k.i>0&&!T.slice(0,k.i).every(t=>BA_STOP.has(t))){let e=k.i;for(let q=1;q<k.i;q++)if(BA_STOP.has(T[q])||BA_FLV.has(T[q])){e=q;break}
+    brand=W.slice(0,e).map(x=>baCap(x[0])).join(" ");bi=0;bj=e;r.newB=true}
   const inB=i=>i>=bi&&i<bj,rest=W.map((x,i)=>i).filter(i=>!inB(i));
   r.brand=brand.slice(0,40);r.words=(rest.length?rest:W.map((x,i)=>i)).map(i=>T[i]).join(" ");r.nameSet=false;r.picked=false;r.newK=false;r.catN="";
   r.kw=(rest.length?rest:W.map((x,i)=>i)).map(i=>W[i][0]).join(" ");
