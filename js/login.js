@@ -44,7 +44,7 @@ const lgModes=()=>{
   $("lgSms").hidden=!sms;$("lgSw").hidden=!sms;
   if(srv&&can)Auth.fbPrep();   // load Facebook's script before the tap
   $("lgF1").hidden=!wa;$("lgNone").hidden=wa||can||g;
-  $("lgAlt").hidden=!(can||g)||wa&&Auth.fromFacebook();   // Facebook waits for the WhatsApp code
+  $("lgAlt").hidden=!(can||g)||wa&&(Auth.fromFacebook()||Auth.fromGoogle());   // Facebook / Google waits for the WhatsApp code
   $("lgOr").hidden=!wa;$("lgFb").hidden=!can;
   $("lgGDemo").hidden=!g||srv;$("lgG").hidden=!g||!srv;
   if(srv&&g)Auth.googleButton($("lgG"),lgGoogle).then(on=>{
@@ -52,15 +52,15 @@ const lgModes=()=>{
   });
 };
 
-// Facebook is connected and the WhatsApp code will link it
-const lgFbLead=()=>{$("lgLead").textContent="Your Facebook is connected."};
+// Facebook / Google is connected and the WhatsApp code will link it
+const lgFbLead=()=>{$("lgLead").textContent=Auth.fromFacebook()?"Your Facebook is connected.":"Your Google account is connected."};
 
 // called by view() in app.js when #login opens
 const drawLogin=()=>{
   lgModes();
   $("lgLead").textContent=(LG_LEAD[lgNext]||"Log in to order and follow your orders.")
     +(Auth.canWa()?" We send a 6-digit code to your WhatsApp.":"");
-  if(Auth.canWa()&&Auth.fromFacebook())lgFbLead();
+  if(Auth.canWa()&&(Auth.fromFacebook()||Auth.fromGoogle()))lgFbLead();
   const nk=Auth.needName();   // code was right, but the name was not saved yet
   if(nk&&!lgNewKey){lgNewKey=nk;$("lgNum").textContent=Auth.fmt(nk);$("lgName").value=""}
   if(lgStep===3&&lgNewKey||nk){lgShow(3);return}
@@ -95,7 +95,7 @@ $("lgFb").addEventListener("click",async()=>{
   if(r.in){lgDone("Welcome back, "+r.name.split(" ")[0]+"!");return}
   if(r.needName){lgNewKey=r.key;$("lgNum").textContent=r.phone;$("lgName").value="";lgShow(3);$("lgName").focus();return}
   lgErr0("");
-  if(Auth.canWa()){lgModes();lgFbLead();$("lgPhone").focus();return}   // WhatsApp on: the number is checked with a code
+  if(Auth.canWa()){Auth.cancelGoogle();lgModes();lgFbLead();$("lgPhone").focus();return}   // WhatsApp on: the number is checked with a code
   lgAskPhone(r,"fb");   // first time: add the phone number once
 });
 
@@ -107,6 +107,7 @@ const lgGoogle=r=>{
   lgErr0("");
   if(r.in){lgDone("Welcome back, "+r.name.split(" ")[0]+"!");return}
   if(r.needName){lgNewKey=r.key;$("lgNum").textContent=r.phone;$("lgName").value="";lgShow(3);$("lgName").focus();return}
+  if(Auth.canWa()){Auth.cancelFacebook();lgShow(1);lgModes();lgFbLead();$("lgPhone").focus();return}   // WhatsApp on: the number is checked with a code
   lgAskPhone(r,"g");   // first time: add the phone number (and check the name) once
 };
 // step 4: Google or Facebook does not give the phone number, so ask for it once
@@ -173,7 +174,8 @@ $("lgF2").addEventListener("submit",async e=>{
     if(r.expired)$("lgDemo").hidden=true;else lgBoxes()[0].focus();
     return}
   if(r.isNew){lgNewKey=r.key;$("lgNum").textContent=r.phone;$("lgName").value="";lgShow(3);$("lgName").focus();return}
-  lgDone((r.linked?"Facebook is linked. ":"")+"Welcome"+(r.linked?", ":" back, ")+r.name.split(" ")[0]+"!");
+  const who=r.linked==="fb"?"Facebook":r.linked==="g"?"Google":"";
+  lgDone((who?who+" is linked. ":"")+"Welcome"+(who?", ":" back, ")+r.name.split(" ")[0]+"!");
 });
 $("lgRe").addEventListener("click",()=>lgSend(Auth.pending()?.via||"wa"));
 $("lgSw").addEventListener("click",()=>lgSend(Auth.pending()?.via==="sms"?"wa":"sms"));

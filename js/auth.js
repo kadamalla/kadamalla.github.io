@@ -248,10 +248,11 @@ const Auth=(()=>{
       if(code.length!==CODE_LEN)return{ok:false,err:`Enter all ${CODE_LEN} numbers of the code.`};
 
       if(srv()){
-        const r=await api(API+"/login/check",{phone:wait.key,code,...(fbOn?{fb:true}:{})});
+        const r=await api(API+"/login/check",{phone:wait.key,code,...(fbOn?{fb:true}:gOn?{g:true}:{})});
         if(!r.ok){if(r.restart)wait=null;return r}
-        const k=wait.key;wait=null;fbOn=false;fbName="";setMe(r.user);
-        return r.isNew?{ok:true,isNew:true,key:k,phone:fmt(k)}:{ok:true,isNew:false,name:srvMe.name,linked:!!r.linked};
+        const k=wait.key,via=fbOn?"fb":"g";wait=null;fbOn=false;fbName="";gOn=false;gName="";setMe(r.user);
+        const linked=r.linked===true?via:r.linked==="fb"||r.linked==="g"?r.linked:"";   // "fb", "g" or ""
+        return r.isNew?{ok:true,isNew:true,key:k,phone:fmt(k)}:{ok:true,isNew:false,name:srvMe.name,linked};
       }
 
       if(Date.now()>wait.exp)return{ok:false,err:"This code has expired. Please ask for a new code.",expired:true};
@@ -262,8 +263,9 @@ const Auth=(()=>{
           :{ok:false,err:"Too many wrong codes. Please ask for a new code.",expired:true};
       }
       const k=wait.key,isNew=!users[k];
-      if(fbOn)wr("fbDemo",k);   // like the server: the code links Facebook to this number
-      wait=null;fbOn=false;
+      if(fbOn)wr("fbDemo",k);   // like the server: the code links Facebook / Google to this number
+      else if(gOn)wr("gDemo",k);
+      wait=null;fbOn=false;gOn=false;gName="";
       if(isNew)return{ok:true,isNew:true,key:k,phone:fmt(k)};   // ask the name next (finish)
       ses={key:k,at:Date.now(),exp:Date.now()+SESSION_LIFE};wr("auth",ses);
       return{ok:true,isNew:false,name:users[k].name};

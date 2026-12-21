@@ -210,6 +210,7 @@ const Lang=(()=>{
   const PAT=[
     [/^Welcome(?: back)?, (.+)!$/,m=>`ආයුබෝවන් ${m[1]}!`],
     [/^Facebook is linked\. Welcome, (.+)!$/,m=>`Facebook සම්බන්ධ කළා. ආයුබෝවන් ${m[1]}!`],
+    [/^Google is linked\. Welcome, (.+)!$/,m=>`Google සම්බන්ධ කළා. ආයුබෝවන් ${m[1]}!`],
     [/^Hi (.+), your Facebook is connected\.$/,m=>`ආයුබෝවන් ${m[1]}, ඔබේ Facebook එක සම්බන්ධ කළා.`],
     [/^Hi (.+), your Google account is connected\.$/,m=>`ආයුබෝවන් ${m[1]}, ඔබේ Google ගිණුම සම්බන්ධ කළා.`],
     [/^Hi (.+)$/,m=>`ආයුබෝවන් ${m[1]}`],

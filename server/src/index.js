@@ -256,6 +256,18 @@ async function check(req, env, body) {
   // The page must ask for it (fb:true) AND have the signed cookie, so a cookie
   // left behind on a shared phone cannot link someone else's Facebook.
   const fb = body.fb === true ? await readFbCookie(req, env) : null;
+  // the same for "Continue with Google" (g:true and the signed Google cookie)
+  const g = !fb && body.g === true ? await readLinkCookie(req, env, "g", G_COOKIE) : null;
+  if (g) {
+    steps.push(
+      db.prepare("DELETE FROM google_links WHERE phone = ? OR g_id = ?").bind(k, g.id),
+      db.prepare("INSERT INTO google_links (g_id, phone, created) VALUES (?, ?, ?)").bind(g.id, k, t)
+    );
+    if (!name && g.name) {         // new customer: use the name from Google
+      name = cleanName(g.name);
+      if (name) steps.push(db.prepare("UPDATE users SET name = ? WHERE phone = ? AND name = ''").bind(name, k));
+    }
+  }
   if (fb) {
     steps.push(
       db.prepare("DELETE FROM fb_links WHERE phone = ? OR fb_id = ?").bind(k, fb.id),
@@ -271,7 +283,8 @@ async function check(req, env, body) {
   const headers = new Headers();
   headers.append("set-cookie", setCookie(token, SESSION_LIFE));
   if (fb) headers.append("set-cookie", setFbCookie("", 0));
-  return json({ ok: true, isNew: !user.name, user, linked: !!fb }, 200, headers);
+  if (g) headers.append("set-cookie", setGCookie("", 0));
+  return json({ ok: true, isNew: !user.name, user, linked: fb ? "fb" : g ? "g" : "" }, 200, headers);
 }
 
 // "Continue with Facebook": the page sends the Facebook access token
@@ -326,6 +339,8 @@ async function google(env, body) {
 // step 2 of the first Google login: the phone number and the name
 async function googlePhone(req, env, body) {
   if (!googleId(env)) return fail("Google login is not ready yet.");
+  // when WhatsApp codes work, the number must be checked with a code (login/check with g)
+  if (env.WA_TOKEN || env.DEV_SHOW_CODE === "1") return fail("Please tap Continue with Google again.", 400, { restart: true });
   const g = await readLinkCookie(req, env, "g", G_COOKIE);
   if (!g) return fail("Please tap Continue with Google again.", 400, { restart: true });
   const k = key(body.phone), name = cleanName(body.name), db = env.DB, t = now();
