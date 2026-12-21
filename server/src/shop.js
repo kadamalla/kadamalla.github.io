@@ -880,6 +880,14 @@ async function evPost(db, x, i, steps) {
   if (a.on && !img) return fail(N + "add a poster photo, or turn it off.", 400, { field: k + "Img" });
   return { on: !!a.on, img, h, go, link, from, to };
 }
+// a Sri Lankan mobile number as 07XXXXXXXX; "" when empty, null when it is not a mobile number
+function waNum(v) {
+  let d = String(v ?? "").replace(/\D/g, "");
+  if (!d) return "";
+  if (d.startsWith("94")) d = "0" + d.slice(2);
+  else if (d.length === 9) d = "0" + d;
+  return /^07\d{8}$/.test(d) ? d : null;
+}
 async function saveSite(env, b) {
   const db = env.DB, s = b.site || {}, steps = [];
   const heroH = clean(s.heroH, 120), heroP = clean(s.heroP || "", 300), freeOver = int(s.freeOver, 0, 1e6);
@@ -889,6 +897,9 @@ async function saveSite(env, b) {
   if (heroP === null) return fail("Please use a shorter text.", 400, { field: "heroP" });
   if (freeOver === null) return fail("Free delivery amount: 0 to 1,000,000.", 400, { field: "freeOver" });
   if (minOrder === null) return fail("Minimum order: 0 to 1,000,000.", 400, { field: "minOrder" });
+  // WhatsApp chat number for the green button. A page from before this setting does not send it: keep the saved one
+  const wa = s.wa === undefined ? ((await getKv(db, "site", SITE)).wa || "") : waNum(s.wa);
+  if (wa === null) return fail("Enter a Sri Lankan mobile number, like 077 123 4567, or leave it empty.", 400, { field: "wa" });
   const heroImg = await picField(db, "hero", s.heroImg, steps);
   if (heroImg === false) return fail("This photo could not be saved. Please try another photo.", 400, { field: "heroImg" });
   // the shop ad (under the big green box)
@@ -904,7 +915,7 @@ async function saveSite(env, b) {
     evs.push(e);
   }
   steps.push(db.prepare("DELETE FROM pics WHERE k = ?").bind("ev")); // the photo of the old single event post
-  const site = { heroH, heroP, heroImg, freeOver, minOrder, ad, evs };
+  const site = { heroH, heroP, heroImg, freeOver, minOrder, wa, ad, evs };
   steps.push(putKv(db, "site", site));
   await db.batch(steps);
   return json({ ok: true, site });
