@@ -14,12 +14,14 @@ const lgBoxes=()=>[...$("lgOtp").querySelectorAll("input")];
 
 const lgShow=n=>{
   lgStep=n;["lgS1","lgS2","lgS3","lgS4"].forEach((id,i)=>$(id).hidden=i+1!==n);
+  document.querySelector(".lgcard")?.classList.toggle("s2",n===2);
   clearInterval(lgTick);if(n===2){lgTimer();lgTick=setInterval(lgTimer,1000)}
 };
 const lgTimer=()=>{
   if(location.hash!=="#login"){clearInterval(lgTick);return}
   const s=Auth.left(),b=$("lgRe");
-  b.disabled=s>0||lgWorking;b.textContent=s>0?`Resend code in ${s}s`:"Resend code";$("lgSw").disabled=s>0||lgWorking;
+  b.disabled=s>0||lgWorking;$("lgReT").textContent=s>0?`Resend code in ${s}s`:"Resend code";$("lgSw").disabled=s>0||lgWorking;
+  b.classList.toggle("wait",s>0);b.style.setProperty("--p",Math.min(1,s/30));
 };
 const lgErr1=t=>{const f=$("lgPhone").closest(".f");f.classList.toggle("bad",!!t);if(t)$("lgE1").textContent=t;$("lgPhone").setAttribute("aria-invalid",!!t)};
 const lgErr0=t=>{$("lgE0").textContent=t||""};   // Google / Facebook problems
@@ -27,16 +29,22 @@ const lgErr4=(id,t)=>{
   ["lgGName","lgGPhone"].forEach(x=>{const on=x===id&&!!t;$(x).closest(".f").classList.toggle("bad",on);$(x).setAttribute("aria-invalid",on)});
   if(t)$(id==="lgGName"?"lgE4n":"lgE4p").textContent=t;
 };
-const lgErr2=t=>{$("lgE2").textContent=t||"";$("lgOtp").classList.toggle("bad",!!t)};
-const lgClear=()=>{lgBoxes().forEach(i=>i.value="");lgErr2("")};
+const lgErr2=t=>{
+  const o=$("lgOtp");$("lgE2").textContent=t||"";o.classList.remove("bad");
+  if(t){void o.offsetWidth;o.classList.add("bad")}   // shake again on every wrong code
+};
+// Log in stays faded until all 6 boxes have a number
+const lgReady=()=>{$("lgGo").disabled=lgWorking||!lgBoxes().every(b=>b.value)};
+const lgClear=()=>{lgBoxes().forEach(i=>i.value="");lgErr2("");$("lgOtp").classList.remove("good");lgReady()};
 // while we wait for the server: lock the buttons so nobody taps twice
 const lgBusy=on=>{
   lgWorking=on;
   document.querySelectorAll("#lgS1 button,#lgS2 button,#lgS3 button,#lgS4 button").forEach(b=>{
-    if(on){b.dataset.was=b.disabled?"1":"";b.disabled=true}else if(b.id!=="lgRe"&&b.id!=="lgSw")b.disabled=b.dataset.was==="1";
+    if(on){b.dataset.was=b.disabled?"1":"";b.disabled=true}else if(b.id!=="lgRe"&&b.id!=="lgSw"&&b.id!=="lgGo")b.disabled=b.dataset.was==="1";
   });
   document.querySelector(".lgcard")?.setAttribute("aria-busy",on);
   if(!on&&lgStep===2)lgTimer();
+  if(!on)lgReady();
 };
 // WhatsApp, SMS, Google and Facebook show only when they work (the demo has all)
 const lgModes=()=>{
@@ -79,7 +87,9 @@ const lgSend=async via=>{
     if(onCode){lgErr2(r.err);return}
     lgErr1(r.err);$("lgPhone").focus();return}
   lgErr1("");lgClear();
-  $("lgSent").innerHTML=`We sent a 6-digit code to <b>${esc(r.phone)}</b> by ${r.via==="sms"?"SMS":"WhatsApp"}. It works for 5 minutes.`;
+  $("lgTo").textContent=r.phone;
+  $("lgViaT").textContent=r.via==="sms"?"By SMS":"On WhatsApp";$("lgVia").classList.toggle("sms",r.via==="sms");
+  $("lgPaste").hidden=!navigator.clipboard?.readText;
   $("lgDC").textContent=r.demoCode||"";$("lgDemo").hidden=!r.demoCode;
   $("lgSw").textContent=r.via==="sms"?"Send on WhatsApp instead":"Send by SMS instead";
   lgShow(2);lgBoxes()[0].focus();
@@ -141,7 +151,7 @@ const lgFillFrom=(i,txt)=>{
   const d=txt.replace(/\D/g,"").split(""),bx=lgBoxes();
   d.forEach((c,j)=>{if(bx[i+j])bx[i+j].value=c});
   const nx=Math.min(i+d.length,bx.length-1);bx[nx].focus();
-  if(bx.every(b=>b.value))$("lgF2").requestSubmit();
+  lgReady();if(bx.every(b=>b.value))$("lgF2").requestSubmit();
 };
 $("lgOtp").addEventListener("input",e=>{
   const bx=lgBoxes(),i=bx.indexOf(e.target);if(i<0)return;
@@ -149,7 +159,7 @@ $("lgOtp").addEventListener("input",e=>{
   if(v.length>1){e.target.value="";lgFillFrom(i,v);return}
   e.target.value=v;
   if(v&&i<bx.length-1)bx[i+1].focus();
-  if(bx.every(b=>b.value))$("lgF2").requestSubmit();
+  lgReady();if(bx.every(b=>b.value))$("lgF2").requestSubmit();
 });
 $("lgOtp").addEventListener("keydown",e=>{
   const bx=lgBoxes(),i=bx.indexOf(e.target);if(i<0)return;
@@ -163,14 +173,26 @@ $("lgOtp").addEventListener("paste",e=>{
 });
 $("lgOtp").addEventListener("focusin",e=>e.target.select?.());
 $("lgFill").addEventListener("click",()=>{lgClear();lgFillFrom(0,$("lgDC").textContent)});
+$("lgPaste").addEventListener("click",async()=>{
+  try{
+    const d=(await navigator.clipboard.readText()).replace(/\D/g,"");
+    if(d.length!==6){lgErr2("No code to paste. Copy the 6-digit code first.");return}
+    lgClear();lgFillFrom(0,d);
+  }catch{lgErr2("Could not read the copied code. Type it in the boxes.")}
+});
 
 $("lgF2").addEventListener("submit",async e=>{
   e.preventDefault();
   if(lgWorking)return;
-  lgBusy(true);const r=await Auth.check(lgBoxes().map(b=>b.value).join(""));lgBusy(false);
+  if(!lgBoxes().every(b=>b.value))return;
+  const go=$("lgGo");go.classList.add("busy");if($("lgOtp").contains(document.activeElement))document.activeElement.blur();
+  lgBusy(true);const r=await Auth.check(lgBoxes().map(b=>b.value).join(""));
+  go.classList.remove("busy");
+  if(r.ok){$("lgOtp").classList.add("good");await new Promise(k=>setTimeout(k,matchMedia("(prefers-reduced-motion:reduce)").matches?0:500))}
+  lgBusy(false);
   if(!r.ok){
     if(r.restart){lgShow(1);lgErr1(r.err);return}
-    lgErr2(r.err);lgBoxes().forEach(b=>b.value="");
+    lgErr2(r.err);lgBoxes().forEach(b=>b.value="");lgReady();
     if(r.expired)$("lgDemo").hidden=true;else lgBoxes()[0].focus();
     return}
   if(r.isNew){lgNewKey=r.key;$("lgNum").textContent=r.phone;$("lgName").value="";lgShow(3);$("lgName").focus();return}
