@@ -21,7 +21,7 @@ const Lang=(()=>{
     "Dark mode":"අඳුරු තිරය","My pack":"මගේ බඩු මල්ල","My profile":"මගේ විස්තර","Log in":"ඇතුළු වන්න","Log out":"ඉවත් වන්න",
     "Home":"ගෙදර","All products":"සියලු බඩු","Products":"බඩු","Offers":"දීමනා","My orders":"මගේ ඇණවුම්","Help":"උදව්",
     "My profile & addresses":"මගේ විස්තර සහ ලිපින","We deliver around Marandagahamula":"මරඳගහමුල අවට ප්‍රදේශවලට අපි බඩු ගෙනැවිත් දෙනවා",
-    "Orders":"ඇණවුම්","Pack":"බඩු මල්ල","Account":"මගේ විස්තර","Bottom":"පහළ","Main":"ප්‍රධාන","Home page":"මුල් පිටුව",
+    "Chat with us on WhatsApp":"WhatsApp එකෙන් අපිත් එක්ක කතා කරන්න","Orders":"ඇණවුම්","Pack":"බඩු මල්ල","Account":"මගේ විස්තර","Bottom":"පහළ","Main":"ප්‍රධාන","Home page":"මුල් පිටුව",
 
     // ----- home -----
     "Groceries delivered to your door.":"ඔබේ ගෙදරටම බඩු ගෙනැවිත් දෙනවා.",

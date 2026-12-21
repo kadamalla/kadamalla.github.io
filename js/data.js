@@ -42,8 +42,10 @@ const svj=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
 // light mode is the default; the customer can switch to dark mode (saved in this browser)
 {const th=localStorage.getItem("theme");if(th==="dark"||th==="light")document.documentElement.dataset.theme=th}
 // home page settings (the admin changes them on the "Home page" admin tab)
-const SITE_DEF={heroH:"Groceries delivered to your door.",heroP:"Spices, rice, sugar, noodles and more. You order, we deliver.",heroImg:"",freeOver:15000,minOrder:5000,ad:{on:false,img:"",h:"",p:"",go:"products",col:"lime",from:"",to:""},
+const SITE_DEF={heroH:"Groceries delivered to your door.",heroP:"Spices, rice, sugar, noodles and more. You order, we deliver.",heroImg:"",freeOver:15000,minOrder:5000,wa:"",ad:{on:false,img:"",h:"",p:"",go:"products",col:"lime",from:"",to:""},
   evs:[]};
+// a Sri Lankan mobile number as 07XXXXXXXX; "" when empty, null when it is not a mobile number
+const waNum=v=>{let d=String(v??"").replace(/\D/g,"");if(!d)return"";if(d.startsWith("94"))d="0"+d.slice(2);else if(d.length===9)d="0"+d;return/^07\d{8}$/.test(d)?d:null};
 let site=Object.assign({},SITE_DEF,ldj("site",{}));delete site.ann;
 let pchg=ldj("pchg",{}),pold=ldj("pold",{}),pshw=ldj("pshw",{}),pfav=ldj("pfav",[]),pout=ldj("pout",[]),pnew=ldj("pnew",[]);
 // stock count: pstk = {id: how many are left} (a product not in the list is not counted)

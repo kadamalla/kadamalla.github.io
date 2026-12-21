@@ -214,12 +214,17 @@ const evWatch=el=>{
   evSeen=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add("in");evSeen.disconnect()}}),{threshold:.25});
   evSeen.observe(el);
 };
+// the chat opens with a short hello in the language the customer picked
+const shopWaLink=()=>{const wn=waNum(site.wa);if(wn)$("waChat").href="https://wa.me/94"+wn.slice(1)+"?text="+encodeURIComponent(Lang.lang==="si"?"ආයුබෝවන් කඩමල්ල! ":"Hi Kadamalla Stores! ")};
+$("waChat").addEventListener("click",shopWaLink);
 const drawSite=()=>{
   const ad=$("homeAd"),on=adState(site.ad)==="on";ad.hidden=!on;ad.innerHTML=on?adHtml(site.ad):"";
   // the event posters are only drawn again when they change, so they do not slide in again on every shop update
   const ev=$("homeEv"),eh=evsHtml(site.evs);ev.hidden=!eh;
   if(ev.dataset.h!==eh){ev.dataset.h=eh;ev.innerHTML=eh;if(eh)evWatch(ev.firstElementChild)}
   $("heroH").textContent=site.heroH||SITE_DEF.heroH;$("heroP").textContent=site.heroP||"";$("heroP").hidden=!site.heroP;
+  // the round green WhatsApp chat button: only when the admin added a number
+  const wn=waNum(site.wa),wc=$("waChat");wc.hidden=!wn;if(wn)shopWaLink();
   $("hMin").textContent=minO()?"Min. order "+rs(minO()):"No minimum order";
   const im=$("heroImg");im.hidden=!site.heroImg;$("heroSvg").style.display=site.heroImg?"none":"";if(site.heroImg)im.src=site.heroImg;else im.removeAttribute("src");
   const maxOff=P.filter(p=>p.old&&!isOut(p.id)).reduce((m,p)=>Math.max(m,offTag(p)),0);

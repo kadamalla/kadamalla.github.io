@@ -1482,3 +1482,19 @@ details.box[open]>summary{margin-bottom:8px}
 .smcard .mini{max-height:none}
 .smnet{padding-top:6px;border-top:1px dashed var(--line)}
 .smnet span:first-child{color:var(--ink);font-weight:700}
+
+/* the round green WhatsApp chat button (Admin → Home → WhatsApp chat button) */
+.wachat{position:fixed;right:14px;bottom:calc(76px + env(safe-area-inset-bottom,0px));z-index:28;width:54px;height:54px;border-radius:50%;background:#25D366;color:#fff;display:flex;align-items:center;justify-content:center;box-shadow:0 6px 18px rgb(0 0 0/.22);transition:transform .15s,bottom .2s}
+.wachat[hidden]{display:none}
+.wachat svg{width:30px;height:30px}
+.wachat:hover{transform:scale(1.06)}
+.wachat:active{transform:scale(.95)}
+.wachat:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
+body.has-cart .wachat{bottom:calc(138px + env(safe-area-inset-bottom,0px))}
+body.is-admin .wachat,body.is-driver .wachat,body.is-seller .wachat,.on-pack .wachat,.on-co .wachat{display:none}
+@media(min-width:900px){
+ .wachat{width:58px;height:58px;right:max(24px,calc((100vw - 1200px) / 2));bottom:24px}
+ .wachat svg{width:32px;height:32px}
+ body.has-cart .wachat{bottom:100px}
+}
+@media(prefers-reduced-motion:reduce){.wachat{transition:none}}
