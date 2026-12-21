@@ -177,6 +177,8 @@ const Lang=(()=>{
     "Send code on WhatsApp":"WhatsApp එකට කේතය එවන්න","No WhatsApp? Get the code by SMS":"WhatsApp නැද්ද? SMS මගින් කේතය ගන්න",
     "Send by SMS instead":"SMS මගින් එවන්න","Send on WhatsApp instead":"WhatsApp එකට එවන්න",
     "Enter the code":"කේතය ලියන්න","We sent a 6-digit code to":"ඉලක්කම් 6ක කේතයක් එව්වා:","6-digit code":"ඉලක්කම් 6ක කේතය",
+    "Didn't get the code?":"කේතය ආවේ නැද්ද?","Paste code":"කේතය අලවන්න","On WhatsApp":"WhatsApp එකට","By SMS":"SMS මගින්","It works for 5 minutes.":"විනාඩි 5ක් වැඩ කරනවා.",
+    "No code to paste. Copy the 6-digit code first.":"අලවන්න කේතයක් නැහැ. මුලින්ම ඉලක්කම් 6ක කේතය පිටපත් කරන්න.","Could not read the copied code. Type it in the boxes.":"පිටපත් කළ කේතය කියවන්න බැරි වුණා. කොටු වල ලියන්න.",
     "Number {0} of {1}":"ඉලක්කම {0} ({1}න්)","Resend code":"කේතය නැවත එවන්න","Resend code in {0}s":"තත්පර {0}කින් කේතය නැවත එවන්න",
     "Demo only, no message is sent. Your code is":"මෙය පරීක්ෂණයක් පමණයි, පණිවිඩයක් යවන්නේ නැහැ. ඔබේ කේතය:",
     "Add your phone number":"ඔබේ දුරකථන අංකය දමන්න","Enter a valid number (07XXXXXXXX)":"නිවැරදි අංකයක් දමන්න (07XXXXXXXX)",
@@ -210,6 +212,7 @@ const Lang=(()=>{
   const PAT=[
     [/^Welcome(?: back)?, (.+)!$/,m=>`ආයුබෝවන් ${m[1]}!`],
     [/^Facebook is linked\. Welcome, (.+)!$/,m=>`Facebook සම්බන්ධ කළා. ආයුබෝවන් ${m[1]}!`],
+    [/^Google is linked\. Welcome, (.+)!$/,m=>`Google සම්බන්ධ කළා. ආයුබෝවන් ${m[1]}!`],
     [/^Hi (.+), your Facebook is connected\.$/,m=>`ආයුබෝවන් ${m[1]}, ඔබේ Facebook එක සම්බන්ධ කළා.`],
     [/^Hi (.+), your Google account is connected\.$/,m=>`ආයුබෝවන් ${m[1]}, ඔබේ Google ගිණුම සම්බන්ධ කළා.`],
     [/^Hi (.+)$/,m=>`ආයුබෝවන් ${m[1]}`],
