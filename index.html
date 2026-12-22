@@ -301,6 +301,7 @@
       <div id="lgS1">
         <h1>Log in or sign up</h1>
         <p class="hint" id="lgLead">We will send a 6-digit code to your WhatsApp.</p>
+        <button class="order wa" type="button" id="lgWf" hidden><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 20.5l1.3-4.2A8.5 8.5 0 1 1 8 19.4z"/><path d="M9 8.6c0 3.2 2.9 6.2 6.2 6.4l1.2-1.4-2-1-1 .8c-1-.4-2.2-1.6-2.6-2.6l.8-1-1-2z" fill="currentColor" stroke="none"/></svg>Log in with WhatsApp</button>
         <form id="lgF1" novalidate>
           <label class="f">WhatsApp number<input id="lgPhone" type="tel" inputmode="tel" autocomplete="tel" placeholder="07X XXX XXXX" maxlength="16"><span class="err" id="lgE1">Enter a valid WhatsApp number, like 077 123 4567.</span></label>
           <button class="order wa" type="submit"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 20.5l1.3-4.2A8.5 8.5 0 1 1 8 19.4z"/><path d="M9 8.6c0 3.2 2.9 6.2 6.2 6.4l1.2-1.4-2-1-1 .8c-1-.4-2.2-1.6-2.6-2.6l.8-1-1-2z" fill="currentColor" stroke="none"/></svg>Send code on WhatsApp</button>
@@ -359,7 +360,27 @@
           <label class="f">Phone number<input id="lgGPhone" type="tel" inputmode="tel" autocomplete="tel" placeholder="07X XXX XXXX" maxlength="16"><span class="err" id="lgE4p">Enter a valid phone number, like 077 123 4567.</span></label>
           <button class="order" type="submit">Continue</button>
         </form>
+        <button class="lglink" type="button" id="lgWaUse" hidden>Is this your number? Check it with WhatsApp</button>
         <button class="lglink" type="button" id="lgGBack">&larr; Back</button>
+      </div>
+      <div id="lgS5" hidden>
+        <h1>Send us the code</h1>
+        <p class="hint">Send it from your own WhatsApp. That is how we know your number.</p>
+        <ol class="lgsteps">
+          <li>Tap Open WhatsApp.</li>
+          <li>Press Send in WhatsApp. The message is already written.</li>
+          <li>Come back to this page. You will be logged in by itself.</li>
+        </ol>
+        <a class="order wa" id="lgWaGo" target="_blank" rel="noopener" href="#login"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 20.5l1.3-4.2A8.5 8.5 0 1 1 8 19.4z"/><path d="M9 8.6c0 3.2 2.9 6.2 6.2 6.4l1.2-1.4-2-1-1 .8c-1-.4-2.2-1.6-2.6-2.6l.8-1-1-2z" fill="currentColor" stroke="none"/></svg>Open WhatsApp</a>
+        <p class="lgwait" role="status"><i aria-hidden="true"></i><span>Waiting for your message</span></p>
+        <p class="msg bad" id="lgE5" role="alert"></p>
+        <details class="lgmore">
+          <summary>WhatsApp is on another phone?</summary>
+          <p>Send this code to this number with WhatsApp:</p>
+          <p class="lgcode"><b id="lgWaCode" translate="no"></b><span id="lgWaNum" translate="no"></span></p>
+        </details>
+        <p class="lgwarn">Send it only if you are logging in yourself. If someone else asked you to send it, do not send it.</p>
+        <button class="lglink" type="button" id="lgWaBack">&larr; Back</button>
       </div>
       <small class="lgsmall">We use your number only for your orders and order updates. <a href="privacy.html">Privacy policy</a></small>
     </div>

@@ -13,9 +13,10 @@ const LG_LEAD={
 const lgBoxes=()=>[...$("lgOtp").querySelectorAll("input")];
 
 const lgShow=n=>{
-  lgStep=n;["lgS1","lgS2","lgS3","lgS4"].forEach((id,i)=>$(id).hidden=i+1!==n);
+  lgStep=n;["lgS1","lgS2","lgS3","lgS4","lgS5"].forEach((id,i)=>$(id).hidden=i+1!==n);
   document.querySelector(".lgcard")?.classList.toggle("s2",n===2);
   clearInterval(lgTick);if(n===2){lgTimer();lgTick=setInterval(lgTimer,1000)}
+  if(n===5)lgWaStart();else clearTimeout(lgWaT);
 };
 const lgTimer=()=>{
   if(location.hash!=="#login"){clearInterval(lgTick);return}
@@ -39,7 +40,7 @@ const lgClear=()=>{lgBoxes().forEach(i=>i.value="");lgErr2("");$("lgOtp").classL
 // while we wait for the server: lock the buttons so nobody taps twice
 const lgBusy=on=>{
   lgWorking=on;
-  document.querySelectorAll("#lgS1 button,#lgS2 button,#lgS3 button,#lgS4 button").forEach(b=>{
+  document.querySelectorAll("#lgS1 button,#lgS2 button,#lgS3 button,#lgS4 button,#lgS5 button").forEach(b=>{
     if(on){b.dataset.was=b.disabled?"1":"";b.disabled=true}else if(b.id!=="lgRe"&&b.id!=="lgSw"&&b.id!=="lgGo")b.disabled=b.dataset.was==="1";
   });
   document.querySelector(".lgcard")?.setAttribute("aria-busy",on);
@@ -48,12 +49,12 @@ const lgBusy=on=>{
 };
 // WhatsApp, SMS, Google and Facebook show only when they work (the demo has all)
 const lgModes=()=>{
-  const srv=Auth.isServer(),wa=Auth.canWa(),sms=wa&&Auth.canSms(),can=Auth.canFacebook(),g=Auth.canGoogle();
+  const srv=Auth.isServer(),wa=Auth.canWa(),sms=wa&&Auth.canSms(),free=Auth.canWaFree(),can=Auth.canFacebook(),g=Auth.canGoogle();
   $("lgSms").hidden=!sms;$("lgSw").hidden=!sms;
   if(srv&&can)Auth.fbPrep();   // load Facebook's script before the tap
-  $("lgF1").hidden=!wa;$("lgNone").hidden=wa||can||g;
+  $("lgF1").hidden=!wa;$("lgWf").hidden=!free;$("lgNone").hidden=wa||free||can||g;
   $("lgAlt").hidden=!(can||g)||wa&&(Auth.fromFacebook()||Auth.fromGoogle());   // Facebook / Google waits for the WhatsApp code
-  $("lgOr").hidden=!wa;$("lgFb").hidden=!can;
+  $("lgOr").hidden=!(wa||free);$("lgFb").hidden=!can;
   $("lgGDemo").hidden=!g||srv;$("lgG").hidden=!g||!srv;
   if(srv&&g)Auth.googleButton($("lgG"),lgGoogle).then(on=>{
     if(!on&&lgStep===1&&!$("lgE0").textContent)lgErr0("Google login could not load. Check your internet, then reload the page.");
@@ -74,6 +75,8 @@ const drawLogin=()=>{
   if(lgStep===3&&lgNewKey||nk){lgShow(3);return}
   if(lgStep===2&&Auth.pending()){lgShow(2);return}
   if(lgStep===4&&(Auth.fromGoogle()||Auth.fromFacebook())){lgShow(4);return}
+  const wp=Auth.waPending();   // also after a reload: go on waiting for the WhatsApp message
+  if(wp&&(lgStep===5||lgStep===1)){lgWaFill(wp);lgShow(5);return}
   lgErr1("");lgErr0("");lgShow(1);
 };
 
@@ -128,7 +131,7 @@ const lgAskPhone=(r,kind)=>{
   $("lgGHi").textContent=fb?(first?`Hi ${first}, your Facebook is connected.`:"Your Facebook is connected.")
     :(first?`Hi ${first}, your Google account is connected.`:"Your Google account is connected.");
   $("lgGHint").textContent=(fb?"Facebook":"Google")+" does not share your phone number, so please add it once. We use it for your orders.";
-  $("lgGName").value=r.name||"";$("lgGPhone").value="";lgErr4("","");
+  $("lgGName").value=r.name||"";$("lgGPhone").value="";lgErr4("","");$("lgWaUse").hidden=true;
   lgShow(4);($("lgGName").value?$("lgGPhone"):$("lgGName")).focus();
 };
 $("lgGDemo").addEventListener("click",()=>{if(!lgWorking)lgGoogle(Auth.googleDemo())});
@@ -139,12 +142,54 @@ $("lgF4").addEventListener("submit",async e=>{
   lgBusy(true);const r=await add($("lgGPhone").value,$("lgGName").value);lgBusy(false);
   if(!r.ok){
     if(r.restart){lgShow(1);lgErr0(r.err);return}
+    $("lgWaUse").hidden=!(r.used&&Auth.canWaFree());   // their own number: WhatsApp can prove it
     const id=r.field==="name"?"lgGName":"lgGPhone";lgErr4(id,r.err);$(id).focus();return}
   lgErr4("","");
   lgDone("Welcome, "+r.name.split(" ")[0]+"!");
 });
 ["lgGName","lgGPhone"].forEach(id=>$(id).addEventListener("input",()=>{if($(id).closest(".f.bad"))lgErr4(id,"")}));
+$("lgGPhone").addEventListener("input",()=>{$("lgWaUse").hidden=true});
 $("lgGBack").addEventListener("click",()=>{Auth.cancelGoogle();Auth.cancelFacebook();lgErr0("");lgShow(1)});
+
+// step 5: free WhatsApp login. The customer sends us a ready message with a code,
+// and this page asks the server every few seconds if it has arrived.
+let lgWaT=null,lgWaBusy=false,lgWaFrom=0,lgWaNow=null;   // lgWaNow: {code,number}
+const lgWaOn=()=>lgStep===5&&location.hash==="#login"&&!document.hidden;
+const lgWaPlan=()=>{clearTimeout(lgWaT);if(lgWaOn())lgWaT=setTimeout(lgWaLook,Date.now()-lgWaFrom<60000?2500:5000)};
+const lgWaStart=()=>{lgWaFrom=Date.now();lgWaPlan()};
+// the message is in the language of the page
+const lgWaLink=()=>{
+  if(!lgWaNow)return;
+  const t=Lang.lang==="si"
+    ?`කඩමල්ල ඇතුළු වීමේ කේතය: ${lgWaNow.code}\n\nkadamallastores.lk එකට ඇතුළු වන්න මේක එවන්න. වෙන කෙනෙක් මේක එවන්න කිව්වා නම් එවන්න එපා.`
+    :`Kadamalla login code: ${lgWaNow.code}\n\nPress Send to log in to kadamallastores.lk. Do not send this if someone else asked you to.`;
+  $("lgWaGo").href="https://wa.me/"+lgWaNow.number+"?text="+encodeURIComponent(t);
+};
+const lgWaFill=w=>{
+  lgWaNow={code:w.code,number:w.number};lgWaLink();
+  $("lgWaCode").textContent=w.code;$("lgWaNum").textContent=Auth.fmt(w.number)||"+"+w.number;
+};
+const lgWaLook=async()=>{
+  if(lgWaBusy||!lgWaOn())return;
+  lgWaBusy=true;const r=await Auth.waCheck();lgWaBusy=false;
+  if(r.ok&&!r.wait){lgIn(r);return}
+  if(lgStep!==5)return;   // they went back while we asked
+  if(r.restart){lgShow(1);lgErr0(r.err);return}
+  $("lgE5").textContent=r.ok?"":r.err;   // no internet: say it and go on asking
+  lgWaPlan();
+};
+const lgWaBegin=async()=>{
+  if(lgWorking)return;
+  lgBusy(true);const r=await Auth.waStart();lgBusy(false);
+  if(!r.ok){if(lgStep===4)lgErr4("lgGPhone",r.err);else lgErr0(r.err);return}
+  lgErr0("");lgErr4("","");$("lgE5").textContent="";lgWaFill(r);lgShow(5);$("lgWaGo").focus();
+};
+$("lgWf").addEventListener("click",()=>{Auth.cancelGoogle();Auth.cancelFacebook();lgWaBegin()});
+$("lgWaUse").addEventListener("click",lgWaBegin);   // keeps Google / Facebook waiting, to link it
+$("lgWaGo").addEventListener("click",lgWaLink);     // the language may have changed
+$("lgWaBack").addEventListener("click",()=>{Auth.waStop();Auth.cancelGoogle();Auth.cancelFacebook();lgErr0("");lgShow(1)});
+// back from WhatsApp: ask at once
+document.addEventListener("visibilitychange",()=>{if(lgWaOn()){lgWaFrom=Date.now();clearTimeout(lgWaT);lgWaLook()}});
 
 // step 2: the code boxes (type, paste or let the phone fill it)
 const lgFillFrom=(i,txt)=>{
@@ -195,10 +240,14 @@ $("lgF2").addEventListener("submit",async e=>{
     lgErr2(r.err);lgBoxes().forEach(b=>b.value="");lgReady();
     if(r.expired)$("lgDemo").hidden=true;else lgBoxes()[0].focus();
     return}
+  lgIn(r);
+});
+// the number is checked: ask a new customer for the name, or log in
+const lgIn=r=>{
   if(r.isNew){lgNewKey=r.key;$("lgNum").textContent=r.phone;$("lgName").value="";lgShow(3);$("lgName").focus();return}
   const who=r.linked==="fb"?"Facebook":r.linked==="g"?"Google":"";
   lgDone((who?who+" is linked. ":"")+"Welcome"+(who?", ":" back, ")+r.name.split(" ")[0]+"!");
-});
+};
 $("lgRe").addEventListener("click",()=>lgSend(Auth.pending()?.via||"wa"));
 $("lgSw").addEventListener("click",()=>lgSend(Auth.pending()?.via==="sms"?"wa":"sms"));
 $("lgBack").addEventListener("click",()=>{Auth.reset();lgClear();lgShow(1);$("lgPhone").focus()});

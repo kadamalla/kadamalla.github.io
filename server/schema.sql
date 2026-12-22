@@ -9,6 +9,7 @@ CREATE TABLE IF NOT EXISTS users (
   phone   TEXT PRIMARY KEY,          -- "0771234567"
   name    TEXT NOT NULL DEFAULT '',  -- empty until the new customer types a name
   created INTEGER NOT NULL           -- unix seconds
+  -- the server also adds: lang (site language) and checked (1 = WhatsApp proved the number)
 );
 
 -- the code we are waiting for, one per number (only a hash of the code is kept)
@@ -23,10 +24,20 @@ CREATE TABLE IF NOT EXISTS codes (
 
 -- every code sent, for the limits (per number and per network)
 CREATE TABLE IF NOT EXISTS sends (
-  who TEXT NOT NULL,                 -- "0771234567" or "ip:1.2.3.4"
+  who TEXT NOT NULL,                 -- "0771234567", "ip:1.2.3.4" or "wa:1.2.3.4" (free WhatsApp login)
   at  INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS sends_who ON sends (who, at);
+
+-- free WhatsApp login: the customer sends us a code (src/walogin.js)
+CREATE TABLE IF NOT EXISTS wa_logins (
+  id      TEXT PRIMARY KEY,          -- a hash of the secret cookie of the browser that logs in
+  code    TEXT NOT NULL UNIQUE,      -- a hash of the code in the message
+  phone   TEXT NOT NULL DEFAULT '',  -- who sent it (from WhatsApp)
+  state   TEXT NOT NULL DEFAULT '',  -- '' waiting, 'ok', 'nonum' number hidden, 'bad' not a Sri Lankan number
+  exp     INTEGER NOT NULL,
+  created INTEGER NOT NULL
+);
 
 -- logged-in browsers (the cookie holds a random token, we keep only its hash)
 CREATE TABLE IF NOT EXISTS sessions (

@@ -6,9 +6,12 @@
    - anything else: the shop files (index.html, css, js, img) from the folder above
 
    API (all answers are JSON: {ok:true,...} or {ok:false, err:"text for the customer"})
-     GET  /api/me              who is logged in        -> {ok, user|null, wa, sms, fb, google}
+     GET  /api/me              who is logged in        -> {ok, user|null, wa, waFree, sms, fb, google}
      POST /api/login/send      {phone, via:"wa"|"sms"} -> {ok, phone, via, isNew, wait}
      POST /api/login/check     {phone, code, fb?}      -> {ok, isNew, user, linked} + login cookie
+     POST /api/login/wa/start  {}                      -> {ok, number, code, life} (free WhatsApp login)
+     POST /api/login/wa/check  {fb?, g?}               -> {ok, wait:true} or the same as login/check
+     GET, POST /api/wa/webhook                         -> only for Meta (see walogin.js)
      POST /api/login/facebook  {token}                 -> {ok, user} (linked before) + login cookie
                                                           or {ok, link:true, name} (add the number once)
      POST /api/login/facebook/phone {phone, name}      -> {ok, user} + login cookie
@@ -34,11 +37,18 @@
    NOT checked, so it can never take over a number that already has an account.
    (When WhatsApp works, a WhatsApp code for a number logs in to that account.)
 
+   WhatsApp, two ways: the shop sends a code (login/send, Meta charges for each one)
+   or the customer sends a code to the shop (login/wa, free, see walogin.js).
+   Both prove the number. The first time a number is proven, the Google and Facebook
+   links and logins made with only a typed number are removed (see finishLogin).
+
    Settings: see wrangler.toml and SETUP.md.
    Secrets: WA_TOKEN, OTP_SECRET, FB_APP_SECRET (Google needs no secret),
+   WA_APP_SECRET and WA_VERIFY_TOKEN (free WhatsApp login),
    ADMIN_EMAILS (the Google email(s) of the shop admin). */
 
 import { sendWhatsAppCode } from "./whatsapp.js";
+import { waFree, waStart, waCheck, waHook, waHookCheck, clearWaCookie } from "./walogin.js";
 import { checkFacebookToken } from "./facebook.js";
 import { checkGoogleToken } from "./google.js";
 import { ensureTables } from "./tables.js";
@@ -46,6 +56,9 @@ import { now, key, fmt, json, fail, enc, sha256, hmac, randomToken, sameText, go
 import { shopGet, shopPost, forgetOrders } from "./shop.js";
 import { driverGet, driverPost } from "./drivers.js";
 import { sellerGet, sellerPost, forgetSorders } from "./sellers.js";
+
+// we send WhatsApp codes ourselves (they cost money): only while the free way is off
+const paidWa = env => !waFree(env) && (!!env.WA_TOKEN || env.DEV_SHOW_CODE === "1");
 
 // limits (js/auth.js shows the same numbers to the customer)
 const CODE_LEN = 6;
@@ -128,13 +141,19 @@ async function api(req, env, url) {
   await ensureTables(env.DB);
 
   if (p === "/api/me" && m === "GET") {
-    // wa: WhatsApp codes can be sent (the token is set)
+    // wa: we send WhatsApp codes (the token is set, and the free way below is off)
+    // waFree: the customer can send us a code with WhatsApp (free, walogin.js)
     // fb: the Facebook App ID (public) when Facebook login is set up, else ""
     //     (Facebook needs a WhatsApp code for the number, so only with wa)
     // google: the Google client ID (public) when Google login is set up, else ""
-    const wa = !!env.WA_TOKEN || env.DEV_SHOW_CODE === "1";
+    const wa = paidWa(env);
     const fb = env.FB_APP_ID && env.FB_APP_SECRET ? String(env.FB_APP_ID) : "";
-    return json({ ok: true, user: await currentUser(req, env), wa, sms: false, fb, google: googleId(env) });
+    return json({ ok: true, user: await currentUser(req, env), wa, waFree: waFree(env), sms: false, fb, google: googleId(env) });
+  }
+  // Meta tells us about WhatsApp messages here (no cookie and no origin: it is signed instead)
+  if (p === "/api/wa/webhook") {
+    if (m === "GET") return waHookCheck(env, url);
+    if (m === "POST") return waHook(req, env);
   }
   const me = () => currentUser(req, env);
   if (m === "GET") {
@@ -161,6 +180,8 @@ async function api(req, env, url) {
 
   if (p === "/api/login/send") return send(req, env, body);
   if (p === "/api/login/check") return check(req, env, body);
+  if (p === "/api/login/wa/start") return waStart(req, env);
+  if (p === "/api/login/wa/check") return waCheck(req, env, k => finishLogin(req, env, body, k));
   if (p === "/api/login/facebook") return facebook(env, body);
   if (p === "/api/login/facebook/phone") return facebookPhone(req, env, body);
   if (p === "/api/login/google") return google(env, body);
@@ -177,6 +198,8 @@ async function send(req, env, body) {
   const k = key(body.phone), via = body.via === "sms" ? "sms" : "wa", t = now();
   if (!k) return fail("Enter a valid WhatsApp number, like 077 123 4567.");
   if (via === "sms") return fail("SMS is not ready yet. Please use WhatsApp.");
+  // the free way is on: never send a code that costs money
+  if (waFree(env)) return fail("Something went wrong. Please start again.", 400, { restart: true });
   const ip = "ip:" + (req.headers.get("cf-connecting-ip") || "local");
   const db = env.DB;
 
@@ -241,17 +264,31 @@ async function check(req, env, body) {
       : fail("Too many wrong codes. Please ask for a new code.", 400, { expired: true });
   }
 
-  // right code: log in (a new customer gets an account with no name yet)
-  const token = randomToken();
-  const u = await db.prepare("SELECT name, lang FROM users WHERE phone = ?").bind(k).first();
+  return finishLogin(req, env, body, k);   // right code
+}
+
+// WhatsApp proved that this number belongs to the customer: log in
+// (a new customer gets an account with no name yet)
+async function finishLogin(req, env, body, k) {
+  const db = env.DB, t = now(), token = randomToken();
+  const u = await db.prepare("SELECT name, lang, checked FROM users WHERE phone = ?").bind(k).first();
   let name = (u && u.name) || "";
-  const steps = [
+  const steps = [];
+  // the account was made with a typed number (Google or Facebook login), maybe by someone
+  // else: from now on only the owner of the number gets in, so the old ways in are removed
+  if (u && !u.checked) steps.push(
+    db.prepare("DELETE FROM sessions WHERE phone = ?").bind(k),
+    db.prepare("DELETE FROM google_links WHERE phone = ?").bind(k),
+    db.prepare("DELETE FROM fb_links WHERE phone = ?").bind(k)
+  );
+  steps.push(
     db.prepare("DELETE FROM codes WHERE phone = ?").bind(k),
     db.prepare("DELETE FROM sessions WHERE exp < ?").bind(t),
     db.prepare("INSERT OR IGNORE INTO users (phone, name, created) VALUES (?, '', ?)").bind(k, t),
+    db.prepare("UPDATE users SET checked = 1 WHERE phone = ?").bind(k),
     db.prepare("INSERT INTO sessions (token, phone, exp, created) VALUES (?, ?, ?, ?)")
       .bind(await sha256(token), k, t + SESSION_LIFE, t)
-  ];
+  );
   // came from "Continue with Facebook": link that Facebook account to this number.
   // The page must ask for it (fb:true) AND have the signed cookie, so a cookie
   // left behind on a shared phone cannot link someone else's Facebook.
@@ -284,6 +321,7 @@ async function check(req, env, body) {
   headers.append("set-cookie", setCookie(token, SESSION_LIFE));
   if (fb) headers.append("set-cookie", setFbCookie("", 0));
   if (g) headers.append("set-cookie", setGCookie("", 0));
+  if (waFree(env)) headers.append("set-cookie", clearWaCookie());
   return json({ ok: true, isNew: !user.name, user, linked: fb ? "fb" : g ? "g" : "" }, 200, headers);
 }
 
@@ -340,7 +378,7 @@ async function google(env, body) {
 async function googlePhone(req, env, body) {
   if (!googleId(env)) return fail("Google login is not ready yet.");
   // when WhatsApp codes work, the number must be checked with a code (login/check with g)
-  if (env.WA_TOKEN || env.DEV_SHOW_CODE === "1") return fail("Please tap Continue with Google again.", 400, { restart: true });
+  if (paidWa(env)) return fail("Please tap Continue with Google again.", 400, { restart: true });
   const g = await readLinkCookie(req, env, "g", G_COOKIE);
   if (!g) return fail("Please tap Continue with Google again.", 400, { restart: true });
   const k = key(body.phone), name = cleanName(body.name), db = env.DB, t = now();
@@ -351,7 +389,7 @@ async function googlePhone(req, env, body) {
   if (linked) return fail("Please tap Continue with Google again.", 400, { restart: true });
   // this number is not checked with a code, so it must be a number with no account yet
   const used = await db.prepare("SELECT phone FROM users WHERE phone = ?").bind(k).first();
-  if (used) return fail("This number already has an account. Please use another number.", 400, { field: "phone" });
+  if (used) return fail("This number already has an account. Please use another number.", 400, { field: "phone", used: true });
 
   return logIn(env, k, name, [
     db.prepare("INSERT INTO users (phone, name, created) VALUES (?, ?, ?)").bind(k, name, t),
@@ -363,7 +401,7 @@ async function googlePhone(req, env, body) {
 async function facebookPhone(req, env, body) {
   if (!env.FB_APP_ID || !env.FB_APP_SECRET) return fail("Facebook login is not ready yet.");
   // when WhatsApp codes work, the number must be checked with a code (login/check with fb)
-  if (env.WA_TOKEN || env.DEV_SHOW_CODE === "1") return fail("Please tap Continue with Facebook again.", 400, { restart: true });
+  if (paidWa(env)) return fail("Please tap Continue with Facebook again.", 400, { restart: true });
   const fb = await readFbCookie(req, env);
   if (!fb) return fail("Please tap Continue with Facebook again.", 400, { restart: true });
   const k = key(body.phone), name = cleanName(body.name), db = env.DB, t = now();
@@ -374,7 +412,7 @@ async function facebookPhone(req, env, body) {
   if (linked) return fail("Please tap Continue with Facebook again.", 400, { restart: true });
   // this number is not checked with a code, so it must be a number with no account yet
   const used = await db.prepare("SELECT phone FROM users WHERE phone = ?").bind(k).first();
-  if (used) return fail("This number already has an account. Please use another number.", 400, { field: "phone" });
+  if (used) return fail("This number already has an account. Please use another number.", 400, { field: "phone", used: true });
 
   return logIn(env, k, name, [
     db.prepare("INSERT INTO users (phone, name, created) VALUES (?, ?, ?)").bind(k, name, t),
@@ -437,6 +475,7 @@ const clearCookies = () => {
   h.append("set-cookie", setCookie("", 0));
   h.append("set-cookie", setFbCookie("", 0));
   h.append("set-cookie", setGCookie("", 0));
+  h.append("set-cookie", clearWaCookie());
   return h;
 };
 
@@ -452,6 +491,7 @@ async function deleteAccount(req, env) {
     db.prepare("DELETE FROM fb_links WHERE phone = ?").bind(me.key),
     db.prepare("DELETE FROM google_links WHERE phone = ?").bind(me.key),
     db.prepare("DELETE FROM codes WHERE phone = ?").bind(me.key),
+    db.prepare("DELETE FROM wa_logins WHERE phone = ?").bind(me.key),
     db.prepare("DELETE FROM users WHERE phone = ?").bind(me.key),
     forgetOrders(db, me.key),
     forgetSorders(db, me.key),
