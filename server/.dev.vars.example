@@ -11,6 +11,11 @@ DEV_SHOW_CODE=1
 # your WhatsApp access token (from Meta). Leave empty until you have one.
 WA_TOKEN=
 
+# Free WhatsApp login (the customer sends the code): needs both of these and
+# WA_LOGIN_NUMBER in wrangler.toml. Leave empty to hide it.
+WA_APP_SECRET=
+WA_VERIFY_TOKEN=
+
 # Facebook login: the Meta "App secret". Leave empty to hide the Facebook button.
 # (Also set FB_APP_ID in wrangler.toml.)
 FB_APP_SECRET=

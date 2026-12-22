@@ -850,6 +850,7 @@ a.evi:hover .evcard{animation-play-state:paused}
 .lgcard .hint{text-align:center;margin-bottom:16px}
 .lgcard form{display:grid;gap:12px}
 .order.wa{display:flex;align-items:center;justify-content:center;gap:10px}
+a.order.wa{text-decoration:none}
 .lglink{color:var(--green);font-weight:700;font-size:14px;padding:8px 4px;min-height:44px;text-align:left}
 .lglink:disabled{color:var(--mute);cursor:default}
 #lgSms{justify-self:center;text-align:center}
@@ -864,6 +865,18 @@ a.evi:hover .evcard{animation-play-state:paused}
 #lgGBack{margin-top:6px}
 .lgfb{display:flex;gap:10px;align-items:flex-start;background:var(--soft);border-radius:12px;padding:10px 12px;font-size:14px;margin:0 0 14px}
 .lgfb svg{flex:none;margin-top:1px}
+/* free WhatsApp login: the customer sends us the code */
+.lgsteps{margin:0 0 16px;padding-left:22px;display:grid;gap:6px;font-size:15px}
+.lgsteps li::marker{font-weight:800;color:var(--green)}
+.lgwait{display:flex;align-items:center;justify-content:center;gap:10px;margin:14px 0 6px;font-size:14px;font-weight:600}
+.lgwait i{flex:none;width:18px;height:18px;border-radius:50%;border:3px solid var(--line);border-top-color:var(--green);animation:lgSpin .9s linear infinite}
+#lgE5:empty{display:none}
+.lgmore{border-top:1px solid var(--line);margin-top:10px;font-size:14px}
+.lgmore summary{cursor:pointer;color:var(--green);font-weight:700;padding:12px 4px}
+.lgmore p{margin:0 0 8px}
+.lgcode{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:baseline;background:var(--soft);border-radius:12px;padding:10px 12px}
+.lgcode b{font-size:18px;letter-spacing:.04em}
+.lgwarn{font-size:13px;color:var(--mute);margin:8px 0 4px}
 .lgdemo{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;background:color-mix(in srgb,var(--lime) 32%,transparent);border-radius:12px;padding:10px 12px;font-size:14px;margin:0 0 14px}
 .lgdemo b{font-size:18px;letter-spacing:.14em;white-space:nowrap}
 .lgdemo button{margin-left:auto;font-weight:700;color:var(--green);text-decoration:underline;padding:6px 2px;min-height:36px}
@@ -930,7 +943,7 @@ a.evi:hover .evcard{animation-play-state:paused}
 @keyframes lgIn{from{transform:scale(.86)}}
 @keyframes lgShake{20%,60%{transform:translateX(-7px)}40%,80%{transform:translateX(7px)}}
 @keyframes lgSpin{to{transform:rotate(360deg)}}
-@media(prefers-reduced-motion:reduce){.lgill *,.otp,.otp input,#lgGo,#lgRe .rp{animation:none!important;transition:none!important}#lgGo.busy::after{animation:lgSpin 1.6s linear infinite!important}}
+@media(prefers-reduced-motion:reduce){.lgill *,.otp,.otp input,#lgGo,#lgRe .rp{animation:none!important;transition:none!important}#lgGo.busy::after{animation:lgSpin 1.6s linear infinite!important}.lgwait i{animation-duration:2.4s}}
 @media(min-width:900px){.lgill{width:200px;height:160px}}
 .lgsmall{display:block;text-align:center;color:var(--mute);font-size:12px;margin-top:14px}
 .lgout{display:block;margin:14px auto 0;color:var(--red);font-weight:700;padding:8px 16px;min-height:44px}

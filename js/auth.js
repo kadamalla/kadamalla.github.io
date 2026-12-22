@@ -12,6 +12,8 @@
      Google's own button gives a sign-in token, the server checks it. Google
      does not give the phone number, so the customer types it once.
      WhatsApp codes show only when the server can send them (wa).
+     "Log in with WhatsApp" (waFree) is the free way: the customer sends us a
+     code with WhatsApp, and this page asks the server if it has arrived.
    - DEMO: no server (python http.server, the claude.ai preview). The code is
      made here in the browser and shown on the screen. Nothing is sent.
 
@@ -46,7 +48,7 @@ const Auth=(()=>{
   let mode=rd("authMode","demo")==="server"?"server":"demo";
   let srvMe=mode==="server"?rd("authMe",null):null;   // {key,name,phone} from the server
   let srvSms=false,srvFb="";   // srvFb: Facebook App ID from the server ("" = no Facebook)
-  let srvWa=true,srvGoogle=""; // srvWa: WhatsApp codes work; srvGoogle: Google client ID ("" = no Google)
+  let srvWa=true,srvWaFree=false,srvGoogle=""; // srvWa: WhatsApp codes work; srvGoogle: Google client ID ("" = no Google)
   const subs=[];
   const changed=()=>subs.forEach(f=>{try{f()}catch(e){console.error(e)}});
   const setMe=u=>{srvMe=u&&key(u.key)?{key:key(u.key),name:u.name||"",phone:fmt(u.key),lang:u.lang||""}:null;srvMe?wr("authMe",srvMe):rm("authMe")};
@@ -68,10 +70,11 @@ const Auth=(()=>{
     let res=null;
     try{res=await fetch(API+"/me",{credentials:"same-origin",cache:"no-store"})}catch(e){}
     const j=res&&(res.headers.get("content-type")||"").includes("json")?await res.json().catch(()=>null):null;
-    const state=()=>JSON.stringify([mode,srvMe,srvSms,srvFb,srvWa,srvGoogle]),before=state();   // the login options count too
+    const state=()=>JSON.stringify([mode,srvMe,srvSms,srvFb,srvWa,srvWaFree,srvGoogle]),before=state();   // the login options count too
     if(j&&j.ok){
       mode="server";srvSms=!!j.sms;srvFb=/^\d{5,20}$/.test(j.fb||"")?j.fb:"";
       srvWa=j.wa!==false;   // older servers do not say: they always had WhatsApp
+      srvWaFree=j.waFree===true;
       srvGoogle=/^[\w.-]{10,120}\.apps\.googleusercontent\.com$/.test(j.google||"")?j.google:"";
       setMe(j.user);
     }
@@ -186,13 +189,19 @@ const Auth=(()=>{
   };
 
   const srv=()=>mode==="server";
+  // The free WhatsApp login code we wait for: {code,number,exp,via,open}. All tabs share it,
+  // because they share the login cookie too. via: "fb" / "g" links that login. open: the wait screen is on.
+  const wlSet=w=>w?wr("wl",w):rm("wl");
+  // 10 minutes more than its life: the message may already be there (the server decides)
+  const wlGet=()=>{const w=rd("wl",null);return w&&w.code&&w.exp+600000>Date.now()?w:null};
   const pic=k=>rd("pic:"+k,"");
 
   return{
     CODE_LEN,key,fmt,intl,ready,
     isServer:srv,
     canSms:()=>!srv()||srvSms,
-    canWa:()=>!srv()||srvWa,
+    canWa:()=>!srv()||srvWa&&!srvWaFree,   // we send the code
+    canWaFree:()=>srv()&&srvWaFree,        // the customer sends the code (free)
     canFacebook:()=>!srv()||!!srvFb,
     canGoogle:()=>!srv()||!!srvGoogle,
     fbPrep,
@@ -329,7 +338,10 @@ const Auth=(()=>{
       gCb=cb;gHook=null;gOwn="";
       if(!srv()||!srvGoogle||!(await gPrep()))return false;
       if(!el.firstChild){
-        const w=Math.max(200,Math.min(400,Math.round(el.clientWidth||320)));
+        // another login step may be on screen now: then el has no width, so measure the card
+        const card=el.clientWidth?null:el.closest(".lgcard"),cs=card&&card.clientWidth?getComputedStyle(card):null;
+        const inner=cs?card.clientWidth-parseFloat(cs.paddingLeft)-parseFloat(cs.paddingRight):el.clientWidth;
+        const w=Math.max(200,Math.min(400,Math.round(inner||320)));
         google.accounts.id.renderButton(el,{type:"standard",theme:"outline",size:"large",text:"continue_with",shape:"rectangular",logo_alignment:"center",width:w});
       }
       return true;
@@ -362,6 +374,31 @@ const Auth=(()=>{
     facebookPhone:(phone,name)=>linkPhone("fb",phone,name),
     fromGoogle:()=>gOn,
     cancelGoogle(){gOn=false;gName=""},
+
+    // ----- free WhatsApp login (server mode) -----
+    // get a code (or use the one we still have). Answers {ok,code,number} or {ok:false,err}
+    async waStart(){
+      const via=fbOn?"fb":gOn?"g":"",old=wlGet();
+      if(old&&old.exp-Date.now()>180000){wlSet({...old,via,open:true});return{ok:true,code:old.code,number:old.number}}
+      const r=await api(API+"/login/wa/start",{});
+      if(!r.ok)return r;
+      wlSet({code:String(r.code),number:String(r.number).replace(/\D/g,""),exp:Date.now()+r.life*1000,via,open:true});
+      return{ok:true,code:r.code,number:r.number};
+    },
+    // the code we wait for now, or null
+    waPending(){const w=wlGet();return srv()&&srvWaFree&&w&&w.open?{code:w.code,number:w.number}:null},
+    // has the message arrived? {ok,wait:true}, the same answer as check(), or {ok:false,err,restart?}
+    async waCheck(){
+      const w=wlGet(),via=w?w.via:fbOn?"fb":gOn?"g":"";
+      const r=await api(API+"/login/wa/check",via?{[via]:true}:{});
+      if(!r.ok){if(r.restart)wlSet(null);return r}
+      if(r.wait)return r;
+      wlSet(null);wait=null;fbOn=false;fbName="";gOn=false;gName="";setMe(r.user);
+      const k=r.user.key,linked=r.linked===true?via:r.linked==="fb"||r.linked==="g"?r.linked:"";
+      return r.isNew?{ok:true,isNew:true,key:k,phone:fmt(k)}:{ok:true,isNew:false,name:srvMe.name,linked};
+    },
+    // left the wait screen (the code can still be used if they come back to it)
+    waStop(){const w=wlGet();if(w)wlSet({...w,open:false})},
 
     // change number / start again
     reset(){wait=null},
@@ -401,7 +438,7 @@ const Auth=(()=>{
 
     // log out (server: clears the cookie)
     out(){
-      wait=null;fbOn=false;fbName="";gOn=false;gName="";
+      wait=null;fbOn=false;fbName="";gOn=false;gName="";wlSet(null);
       if(window.google&&google.accounts&&google.accounts.id)try{google.accounts.id.disableAutoSelect()}catch(e){}
       if(srv()){setMe(null);return api(API+"/logout",{})}
       ses=null;rm("auth");return Promise.resolve({ok:true});

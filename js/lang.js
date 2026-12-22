@@ -203,6 +203,22 @@ const Lang=(()=>{
     "No connection. Please check your internet and try again.":"අන්තර්ජාලය නැහැ. අන්තර්ජාලය බලලා නැවත උත්සාහ කරන්න.","Please log in again.":"නැවත ඇතුළු වන්න.",
     "← Back":"← ආපසු","← Change number":"← අංකය මාරු කරන්න","or":"නැත්නම්","Fill it":"දමන්න","Back":"ආපසු","Change number":"අංකය මාරු කරන්න",
 
+    // free WhatsApp login (the customer sends the code)
+    "Log in with WhatsApp":"WhatsApp හරහා ඇතුළු වන්න","Open WhatsApp":"WhatsApp විවෘත කරන්න","Send us the code":"අපිට කේතය එවන්න",
+    "Send it from your own WhatsApp. That is how we know your number.":"ඔබේම WhatsApp එකෙන් එවන්න. එතකොට අපිට ඔබේ අංකය දැනගන්න පුළුවන්.",
+    "Tap Open WhatsApp.":"\"WhatsApp විවෘත කරන්න\" ඔබන්න.",
+    "Press Send in WhatsApp. The message is already written.":"WhatsApp එකේ Send ඔබන්න. පණිවිඩය ලියලා තියෙන්නේ.",
+    "Come back to this page. You will be logged in by itself.":"ආපහු මේ පිටුවට එන්න. ඉබේම ඇතුළු වෙනවා.",
+    "Waiting for your message":"ඔබේ පණිවිඩය එනකන් බලාගෙන ඉන්නවා","WhatsApp is on another phone?":"WhatsApp තියෙන්නේ වෙන ෆෝන් එකකද?",
+    "Send this code to this number with WhatsApp:":"මේ කේතය මේ අංකයට WhatsApp කරන්න:",
+    "Send it only if you are logging in yourself. If someone else asked you to send it, do not send it.":"මේක එවන්න ඕන ඔබම ඇතුළු වෙනවා නම් විතරයි. වෙන කෙනෙක් එවන්න කිව්වා නම් එවන්න එපා.",
+    "Is this your number? Check it with WhatsApp":"මේ ඔබේ අංකයද? WhatsApp එකෙන් තහවුරු කරන්න",
+    "This code has expired. Please get a new code.":"මේ කේතය කල් ඉකුත් වුණා. අලුත් කේතයක් ගන්න.",
+    "WhatsApp did not show us your phone number. Please log in with Google.":"WhatsApp එකෙන් ඔබේ අංකය අපිට පෙන්නුවේ නැහැ. Google හරහා ඇතුළු වන්න.",
+    "Please use a Sri Lankan WhatsApp number, or log in with Google.":"ලංකාවේ WhatsApp අංකයක් පාවිච්චි කරන්න, නැත්නම් Google හරහා ඇතුළු වන්න.",
+    "WhatsApp login is not ready yet.":"WhatsApp හරහා ඇතුළු වීම තවම සූදානම් නැහැ.",
+    "Too many codes from this network. Please try again later.":"මේ අන්තර්ජාල සම්බන්ධයෙන් කේත ගොඩක් ඉල්ලලා. පස්සේ නැවත උත්සාහ කරන්න.",
+
     // ----- demo notice -----
     "This is a demo. No data is sent.":"මෙය පරීක්ෂණ අඩවියක්. කිසිම තොරතුරක් යවන්නේ නැහැ.","The products and prices on this page are samples.":"මේ පිටුවේ බඩු සහ මිල උදාහරණ පමණයි.",
   };

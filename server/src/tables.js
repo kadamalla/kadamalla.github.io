@@ -11,6 +11,8 @@ const SQL = [
   // every code sent, for the limits (per number and per network)
   `CREATE TABLE IF NOT EXISTS sends (who TEXT NOT NULL, at INTEGER NOT NULL)`,
   `CREATE INDEX IF NOT EXISTS sends_who ON sends (who, at)`,
+  // free WhatsApp login: codes that customers send to us (walogin.js)
+  `CREATE TABLE IF NOT EXISTS wa_logins (id TEXT PRIMARY KEY, code TEXT NOT NULL UNIQUE, phone TEXT NOT NULL DEFAULT '', state TEXT NOT NULL DEFAULT '', exp INTEGER NOT NULL, created INTEGER NOT NULL)`,
   // logged-in browsers (we keep only a hash of the cookie)
   `CREATE TABLE IF NOT EXISTS sessions (token TEXT PRIMARY KEY, phone TEXT NOT NULL, exp INTEGER NOT NULL, created INTEGER NOT NULL)`,
   `CREATE INDEX IF NOT EXISTS sessions_exp ON sessions (exp)`,
@@ -64,6 +66,7 @@ const SQL = [
 //   products.pkt:   the "Packet" tag on the photo, the same colours. One tag at a time: loose > 0 means pkt = 0.
 //   products.flav:  the flavour ("" = none), e.g. Chicken. The shop shows a Flavour row when a brand has 2 or more.
 //   users.lang:     the site language the customer chose ("en", "si", "" = not chosen yet)
+//   users.checked:  1 = WhatsApp proved the number, 0 = the customer only typed it (Google, Facebook)
 const NEW_COLS = [
   ["products", "stock", "ALTER TABLE products ADD COLUMN stock INTEGER CHECK (stock IS NULL OR stock >= 0)"],
   ["products", "cost", "ALTER TABLE products ADD COLUMN cost INTEGER NOT NULL DEFAULT 0"],
@@ -75,7 +78,8 @@ const NEW_COLS = [
   ["products", "loose", "ALTER TABLE products ADD COLUMN loose INTEGER NOT NULL DEFAULT 0"],
   ["products", "pkt", "ALTER TABLE products ADD COLUMN pkt INTEGER NOT NULL DEFAULT 0"],
   ["products", "flav", "ALTER TABLE products ADD COLUMN flav TEXT NOT NULL DEFAULT ''"],
-  ["users", "lang", "ALTER TABLE users ADD COLUMN lang TEXT NOT NULL DEFAULT ''"]
+  ["users", "lang", "ALTER TABLE users ADD COLUMN lang TEXT NOT NULL DEFAULT ''"],
+  ["users", "checked", "ALTER TABLE users ADD COLUMN checked INTEGER NOT NULL DEFAULT 0"]
 ];
 
 let done = null;   // once per server start

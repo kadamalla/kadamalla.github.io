@@ -239,6 +239,54 @@ If it ever leaks, delete it in Meta and make a new one.
 **Try it:** open your workers.dev address → **Log in** → your WhatsApp
 number → the code arrives on WhatsApp.
 
+### 3.5 Free WhatsApp login (the customer sends the code)
+
+Meta charges for every code the shop sends (3.3, 3.4). It does not charge
+for messages customers send to the shop. So the site can also do it the
+other way round:
+
+1. The customer taps **Log in with WhatsApp**, then **Open WhatsApp**.
+2. Their WhatsApp opens with a message that is already written, with a code in it.
+3. They press **Send** and come back to the shop. They are logged in.
+
+You do **not** need the template (3.3), the token (3.4) or `WA_PHONE_ID`
+for this. You need a login number in WhatsApp Manager: a number that is
+**not** used on the WhatsApp app. Nobody reads the chats of this number, so
+do not give it to customers for questions.
+
+Do the steps in this order. The button stays hidden until the last one.
+
+1. In the Meta app that has WhatsApp: **App settings → Basic → App secret →
+   Show**, copy it. In Cloudflare
+   (**kadamalla → Settings → Variables and Secrets → Add**):
+
+   | Type   | Name              | Value                                       |
+   |--------|-------------------|---------------------------------------------|
+   | Secret | `WA_APP_SECRET`   | the App secret                              |
+   | Secret | `WA_VERIFY_TOKEN` | any long random text (you make it up)       |
+
+2. In the same Meta app: **WhatsApp → Configuration → Webhook**.
+   - Callback URL: `https://kadamallastores.lk/api/wa/webhook`
+   - Verify token: the same text as `WA_VERIFY_TOKEN`
+   - Press **Verify and save**, then turn on the **messages** field.
+3. In `server/wrangler.toml` put the login number and commit:
+   ```
+   WA_LOGIN_NUMBER = "0771234567"
+   ```
+
+**Try it:** Log in → **Log in with WhatsApp** → **Open WhatsApp** → Send →
+back to the shop. If the page keeps waiting, the message did not reach the
+site: check that the **messages** field is on, that the app secret is from
+the same Meta app, and that the number is written correctly. To turn this
+login off, make `WA_LOGIN_NUMBER` empty again.
+
+Good to know:
+
+- It works only with Sri Lankan mobile numbers.
+- A customer who hides their number with a WhatsApp username must use Google.
+- When this is on, the shop does not send codes any more, even if the token
+  from 3.4 is still there.
+
 ---
 
 ## Part 4 – Facebook login
@@ -309,8 +357,8 @@ you are in at once.
   its new **Phone number ID** in `wrangler.toml`.
 - **Verify the business** in Meta Business settings, so you can send to
   more people each day.
-- **Cost**: Meta charges a small fee for each login message once you go
-  live. Add a payment method in WhatsApp Manager. See Meta's
+- **Cost**: Meta charges a small fee for each login message **the shop
+  sends** once you go live (not for the free login in 3.5). Add a payment method in WhatsApp Manager. See Meta's
   "WhatsApp Business Platform pricing" page for the Sri Lanka price.
 - **Your own domain** later (for example kadamalla.lk): Cloudflare →
   **kadamalla → Settings → Domains & Routes**. Then add the new address in
@@ -349,6 +397,7 @@ server/src/index.js        The login server (/api/...)
 server/src/shop.js         The shop: products, packs, home page, delivery, orders, shop admin
 server/src/seed.js         The first products and settings (copied into the database once)
 server/src/whatsapp.js     Sends the code with the WhatsApp Cloud API
+server/src/walogin.js      Free WhatsApp login: the customer sends the code to us
 server/src/facebook.js     Checks the Facebook login with Facebook
 server/src/google.js       Checks the Google login (Google's signature on it)
 server/src/drivers.js      Drivers: the admin list, driver login, their orders, house locations
@@ -372,6 +421,12 @@ delete-data.html           How to delete your data (Meta needs it)
 - A code works for 5 minutes and for 5 tries.
 - Max 5 codes for one number in 15 minutes, 20 codes from one network in an hour,
   and 30 seconds between codes.
+- Free WhatsApp login (3.5): the number comes from WhatsApp, not from what
+  someone types. Every message is checked with Meta's signature. A code works
+  once, for 10 minutes, and only in the browser that asked for it. Forwarded
+  messages do not count. One risk stays: someone could trick a customer into
+  sending **their** code. That is why the message and the page say not to send
+  it if someone else asked. Admin, driver and seller pages do not open with it.
 - The login is an HttpOnly cookie (page scripts cannot read it), kept for 30 days.
 - Other websites cannot call the login server (it checks where the request comes from).
 - Facebook: the server asks Facebook if the login is real and made for

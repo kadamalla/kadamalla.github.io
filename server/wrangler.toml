@@ -26,6 +26,8 @@ WA_PHONE_ID = "1513279781862366"  # WhatsApp > API Setup > "Phone number ID"
 WA_TEMPLATE = "kadamalla_login"   # your approved Authentication template
 WA_LANG = "en"                    # the template language code (en, en_US, ...)
 WA_API_VERSION = "v23.0"
+WA_LOGIN_NUMBER = ""              # free WhatsApp login: the number customers send the code to, like "0771234567"
+                                  # (empty = off. Set it last, after the two secrets below and Meta's webhook, see SETUP.md)
 FB_APP_ID = "1791914728542258"                  # Facebook login: your Meta App ID (empty = no Facebook button)
 GOOGLE_CLIENT_ID = "188631108146-ka74epo9iidmvtk1f6j5rouf632cdmar.apps.googleusercontent.com" # Google login: the OAuth "Client ID" (...apps.googleusercontent.com)
                                   # (empty = no Google button; it is public, no secret needed)
@@ -34,6 +36,8 @@ GOOGLE_CLIENT_ID = "188631108146-ka74epo9iidmvtk1f6j5rouf632cdmar.apps.googleuse
 #   npx wrangler secret put WA_TOKEN      the permanent WhatsApp access token
 #   npx wrangler secret put OTP_SECRET    any long random text
 #   npx wrangler secret put FB_APP_SECRET the Meta "App secret" (for Facebook login)
+#   npx wrangler secret put WA_APP_SECRET   the "App secret" of the Meta app that has WhatsApp (free WhatsApp login)
+#   npx wrangler secret put WA_VERIFY_TOKEN any long random text, the same as on Meta's webhook page (free WhatsApp login)
 # Or add them in the Cloudflare dashboard: Workers > kadamalla > Settings >
 # Variables and Secrets > Add > type "Secret".
 # For testing on your PC, put them in server/.dev.vars instead (see .dev.vars.example).
