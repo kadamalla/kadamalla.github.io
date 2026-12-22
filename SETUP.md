@@ -236,6 +236,21 @@ Make a permanent one:
 
 If it ever leaks, delete it in Meta and make a new one.
 
+**A real number needs one more step, once.** A new number says "Pending" in
+WhatsApp Manager and cannot send until it is registered. Meta has no button
+for this. Pick a 6-digit PIN, write it down somewhere safe (Meta asks for it
+if the number is ever registered again), then run this in PowerShell. It asks
+for the token and the PIN:
+
+```powershell
+$t = Read-Host "Token"; $p = Read-Host "6-digit PIN"
+Invoke-RestMethod -Method Post -Uri "https://graph.facebook.com/v23.0/1579934681859726/register" -Headers @{ Authorization = "Bearer $t" } -ContentType "application/json" -Body (@{ messaging_product = "whatsapp"; pin = $p } | ConvertTo-Json)
+```
+
+The long number is `WA_PHONE_ID` from `server/wrangler.toml`. The answer
+should be `success: True`. Do this before you add `WA_TOKEN` in Cloudflare,
+because the WhatsApp login shows to customers as soon as that secret is there.
+
 **Try it:** open your workers.dev address → **Log in** → your WhatsApp
 number → the code arrives on WhatsApp.
 
