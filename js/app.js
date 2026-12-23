@@ -29,7 +29,7 @@ const view=()=>{
   if(dlg.open)dlg.close();
   if(h==="offers"){st.offers=true;st.cat="all"}
   $("vHome").hidden=isP||isK||isC||isD||isA||isO||adm||isDr||isSel||isL||isSS||isSCo;if(!$("vHome").hidden){if(LIVE&&Auth.isIn()&&(wBal==null||Date.now()-wAt>6e4))loadWal();drawHWal()}$("vAdm").hidden=!isM;if(isM){if(!dirty){draft=clone(packs);mDel=null;$("mMsg").textContent=""}drawAdm()}$("vAcc").hidden=!isA;if(isA){closeForm();drawAcc()}$("vProducts").hidden=!isP;$("vPack").hidden=!isK;$("vCo").hidden=!isC;$("vDone").hidden=!isD;
-  document.body.classList.toggle("on-pack",isK);document.body.classList.toggle("on-co",isC||isD||isA||isO||isL||isSCo);
+  document.body.classList.toggle("on-pack",isK);document.body.classList.toggle("on-co",isC||isD||isA||isO||isL||isSCo);drawFest();
   if(isC){if(!$("cName").value)$("cName").value=prof.name;$("cPhone").value=prof.phone;drawSaved();if(LIVE&&Auth.isIn())loadWal();drawCo()}
   document.querySelectorAll("[data-v]").forEach(a=>a.toggleAttribute("aria-current",a.dataset.v===(isO?"orders":isA||isL?"account":isK||isC||isD||isSCo?"pack":h==="offers"?"offers":isP?"products":"home")));
   $("offerBtn").setAttribute("aria-pressed",st.offers);

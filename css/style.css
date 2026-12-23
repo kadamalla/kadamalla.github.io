@@ -1518,3 +1518,178 @@ body.is-admin .wachat,body.is-driver .wachat,body.is-seller .wachat,.on-pack .wa
 .sitefoot a{color:var(--green);font-weight:600}
 body.is-admin .sitefoot,body.is-driver .sitefoot,body.is-seller .sitefoot{display:none}
 @media(min-width:900px){body.has-cart .sitefoot{padding-bottom:110px}}
+
+/* ===== festival look (body[data-fest]): Christmas or New Year, picked by the admin on the Home page tab ===== */
+#festSky{position:fixed;left:0;top:0;width:100%;height:100vh;height:100lvh;z-index:15;pointer-events:none}
+body[data-fest=xmas]{--page:light-dark(#fbf0ea,#150b0d)}
+/* the big box */
+.hero{position:relative}
+.hero>.htxt,.hero>.hart{position:relative;z-index:1}
+#festFw{display:none;position:absolute;inset:0;width:100%;height:100%}
+.festhi{display:inline-block;margin:0 0 8px;padding:3px 12px;border-radius:999px;font-size:13px;font-weight:800;line-height:1.5}
+/* Christmas: a red night with a big moon, Santa waving in the snow. --sw is Santa's width, the moon follows it */
+body[data-fest=xmas] .hero{--sw:290px;--sx:74px;--mr:calc(var(--sw)*.42);--mx:calc(100% - var(--sx) - var(--sw)*.367);--my:calc(100% - 16px - var(--sw)*.55);
+ padding-top:40px;padding-bottom:48px;background:
+ linear-gradient(#fff,#fff) 0 100%/100% 12px no-repeat,
+ radial-gradient(circle at var(--mx) var(--my),#fff4dc 0,#ffe3b0 var(--mr),rgb(255 176 112/.5) calc(var(--mr) + 1.5px),rgb(255 96 72/.28) calc(var(--mr)*1.5),transparent calc(var(--mr)*2.7)),
+ radial-gradient(circle,#fff 0 1.1px,transparent 1.7px) 20px 14px/173px 97px,radial-gradient(circle,rgb(255 226 190/.8) 0 1px,transparent 1.6px) 90px 60px/211px 131px,
+ radial-gradient(86% 165% at 86% 18%,#e02833 0,#c81b27 32%,#9f111d 62%,#840c18 82%,#6f0914 100%)}
+/* the owner's own photo: the moon leaves, only its glow stays */
+body[data-fest=xmas] .hero:has(#heroImg:not([hidden])){--my:-150px}
+body[data-fest=xmas] .hero::before{content:"";position:absolute;left:0;right:0;bottom:0;height:128px;pointer-events:none;background:
+ url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1200 54' preserveAspectRatio='none'><linearGradient id='a' x2='0' y2='1'><stop stop-color='%23fff'/><stop offset='1' stop-color='%23c9d6ea'/></linearGradient><path d='M0 30C150 8 290 14 450 26S760 40 900 22 1100 8 1200 20V54H0z' fill='url(%23a)'/></svg>") 0 100%/100% 54px no-repeat,url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 720 128'><defs><path id='t' d='M0-62 9-42H5L15-23H9L21 0H-21L-9-23H-15L-5-42H-9z'/></defs><g fill='%23a81a26'><path d='M0 70C70 52 130 50 200 64S330 88 420 70 600 48 720 70V128H0z'/><use href='%23t' transform='translate(22 70) scale(0.62)'/><use href='%23t' transform='translate(58 62) scale(0.8)'/><use href='%23t' transform='translate(92 60) scale(0.6)'/><use href='%23t' transform='translate(150 60) scale(0.72)'/><use href='%23t' transform='translate(238 74) scale(0.7)'/><use href='%23t' transform='translate(268 80) scale(0.9)'/><use href='%23t' transform='translate(318 84) scale(0.6)'/><use href='%23t' transform='translate(402 76) scale(0.74)'/><use href='%23t' transform='translate(436 70) scale(0.95)'/><use href='%23t' transform='translate(474 66) scale(0.65)'/><use href='%23t' transform='translate(560 62) scale(0.78)'/><use href='%23t' transform='translate(598 62) scale(0.6)'/><use href='%23t' transform='translate(668 66) scale(0.85)'/></g><g fill='%23760b17'><path d='M0 98C90 76 170 84 250 98S420 112 500 96 640 84 720 98V128H0z'/><use href='%23t' transform='translate(21 98) scale(0.9)'/><use href='%23t' transform='translate(52 94) scale(1.15)'/><use href='%23t' transform='translate(84 90) scale(0.8)'/><use href='%23t' transform='translate(196 94) scale(1)'/><use href='%23t' transform='translate(228 98) scale(1.3)'/><use href='%23t' transform='translate(262 102) scale(0.85)'/><use href='%23t' transform='translate(372 108) scale(0.9)'/><use href='%23t' transform='translate(404 108) scale(1.2)'/><use href='%23t' transform='translate(520 96) scale(1.1)'/><use href='%23t' transform='translate(552 94) scale(0.8)'/><use href='%23t' transform='translate(634 94) scale(1.25)'/><use href='%23t' transform='translate(672 96) scale(0.9)'/><use href='%23t' transform='translate(704 98) scale(0.7)'/></g></svg>") 100% -1px/720px 129px repeat-x}
+body[data-fest=xmas] .hero::after{content:"";position:absolute;z-index:2;left:0;right:0;bottom:-1px;height:24px;pointer-events:none;background:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1200 24' preserveAspectRatio='none'><path d='M0 6C140 0 260 14 420 14S720 2 860 8 1080 16 1200 6V24H0z' fill='%23fff'/></svg>") 0 0/100% 100% no-repeat}
+/* a soft red veil keeps the words clear when the sleigh passes behind them */
+body[data-fest=xmas] .htxt::before{content:"";position:absolute;z-index:-1;inset:-20px auto -16px -70px;width:610px;pointer-events:none;background:radial-gradient(closest-side,rgb(134 12 24/.72) 50%,rgb(134 12 24/0))}
+body[data-fest=xmas] .hero p{opacity:1;color:#ffece4}
+body[data-fest=xmas] .hpts li{opacity:1}
+body[data-fest=xmas] .hpts li::before{background:#ffd467}
+body[data-fest=xmas] .festhi{background:#fff;color:#b3121d;padding-left:35px;position:relative}
+body[data-fest=xmas] .festhi::before{content:"";position:absolute;left:5px;top:50%;width:25px;height:20px;margin-top:-11px;background:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 50 40'><g fill='%231b7a40'><path d='M25 27C20 29 15 27 13 23 9 24 5 21 4 17 1 14 0 9 1 3 6 3 10 4 12 7 16 6 20 9 20 13 24 16 26 21 25 27z'/><path d='M25 27C30 29 35 27 37 23 41 24 45 21 46 17 49 14 50 9 49 3 44 3 40 4 38 7 34 6 30 9 30 13 26 16 24 21 25 27z'/></g><g fill='%23d9202b'><circle cx='19' cy='29' r='6.5'/><circle cx='31' cy='29' r='6.5'/><circle cx='25' cy='21' r='6.5'/></g></svg>") 50%/contain no-repeat}
+body[data-fest=xmas] .hero .cta{background:linear-gradient(#ffe49a,#f7b93c);color:#5a0710;box-shadow:0 1px 0 rgb(255 255 255/.7) inset,0 6px 16px rgb(60 0 8/.4)}
+body[data-fest=xmas] .hart:has(#heroImg[hidden]){align-self:end}
+body[data-fest=xmas] #festX{width:var(--sw);overflow:visible;margin:-6px calc(var(--sx) - 40px) -34px 0;pointer-events:none}
+.fxf *{fill:none;stroke:#c9d1e2;stroke-dasharray:0 1}
+.fxf :last-child{stroke:#fff}
+.fxarm{transform-origin:238px 168px;animation:fxwave 5.5s ease-in-out infinite}
+@keyframes fxwave{0%,46%,100%{transform:none}7%,21%,35%{transform:rotate(3deg)}14%,28%{transform:rotate(-13deg)}}
+.fxeye{transform-origin:190px 94px;animation:fxblink 5.5s infinite}
+@keyframes fxblink{0%,60%,63.5%,100%{transform:none}61.7%{transform:scaleY(.1)}}
+/* the flying sleigh: js/fest.js moves it, only the legs and the rocking live here */
+#festFly{display:none;position:fixed;left:0;top:0;z-index:0;overflow:visible;pointer-events:none;will-change:transform}
+body[data-fest=xmas] #festFly.go,body[data-fest=xmas] #festFly.still{display:block}
+#festFly.still{position:absolute;left:auto;top:44px;right:calc(var(--sw) + var(--sx) + 20px);width:260px;transform:rotate(-6deg)}
+.fyh{transform-origin:50px 82px}.fyf{transform-origin:126px 88px}
+.go .fyh{animation:fyh .38s ease-in-out infinite alternate}
+.go .fyf{animation:fyf .38s ease-in-out infinite alternate}
+.go .fyb{animation-delay:-.13s}
+@keyframes fyh{0%{transform:rotate(6deg)}100%{transform:rotate(-40deg)}}
+@keyframes fyf{0%{transform:rotate(-8deg)}100%{transform:rotate(38deg)}}
+.fyd{transform-box:fill-box;transform-origin:50% 60%}
+.go .fyd{animation:fyd .38s ease-in-out infinite alternate}
+.go .fyd2{animation-delay:-.2s}.go .fyd3{animation-delay:-.1s}
+@keyframes fyd{0%{transform:translateY(1.5px) rotate(-2deg)}100%{transform:translateY(-2.5px) rotate(2.5deg)}}
+body[data-fest] .hart svg{width:clamp(110px,28vw,240px)}
+@media(min-width:900px){body[data-fest] .hart svg{width:176px}}
+@media(max-width:1099px){
+ body[data-fest=xmas] .hero{--sw:258px;--sx:20px}
+ body[data-fest=xmas] #festX{margin-right:0}
+ #festFly.still,.fxpc{display:none!important}
+}
+@media(max-width:599px){
+ body[data-fest] .hart svg{width:clamp(84px,27vw,124px)}
+ .festhi{font-size:12px;padding:2px 10px;margin-bottom:6px}
+ body[data-fest=xmas] .hero{--sw:clamp(158px,51vw,208px);--sx:14px;--mr:calc(var(--sw)*.36);--mx:calc(100% - var(--sw)*.4);padding:36px 12px 32px 16px}
+ /* the Sinhala words are longer: a slightly smaller Santa leaves them room */
+ :root:lang(si) body[data-fest=xmas] .hero{--sw:clamp(146px,45.5vw,190px)}
+ body[data-fest=xmas] .hero::before{height:84px;background-size:100% 34px,473px 85px}
+ body[data-fest=xmas] .hero::after{height:15px}
+ body[data-fest=xmas] .htxt::before{inset:-16px -24px -14px -30px;width:auto}
+ /* the sack stands under the words, so the words keep their width */
+ body[data-fest=xmas] #festX{margin:0 -4px -22px calc(var(--sw)*-.42)}
+ body[data-fest=xmas] .hpts{margin-right:calc(var(--sw)*.42 + 2px)}
+ body[data-fest=xmas] .hero p{padding-right:12px}
+ body[data-fest=xmas] #hMin{text-wrap:balance}
+}
+/* no Santa on the narrowest phones: a small moon up in the corner */
+@media(max-width:309px){body[data-fest=xmas] .hero{--mr:26px;--mx:calc(100% - 46px);--my:44px}}
+@media(prefers-reduced-motion:reduce){.fxarm,.fxeye{animation:none}}
+/* New Year: a city countdown. --wt is the height of the water, --ex how far the middle of the year is from the right edge */
+body[data-fest=ny]{--page:light-dark(#f5f3fb,#0d0d1d);--fwl:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 520 1500'%3E%3Cg fill='none' stroke='%23b98a34' transform='translate(260 260)'%3E%3Ccircle r='70' stroke-width='60' stroke-dasharray='1 11.22' stroke-opacity='0.5'/%3E%3Ccircle r='150' stroke-width='70' stroke-dasharray='1 25.18' stroke-opacity='0.9'/%3E%3Ccircle r='215' stroke-width='26' stroke-dasharray='1 17.76' stroke-opacity='0.7'/%3E%3Ccircle r='238' stroke-width='6' stroke-dasharray='3 40.54' stroke-opacity='1'/%3E%3C/g%3E%3C/svg%3E")}
+/* the page behind the products: quiet fireworks drawn in fine gold lines, far apart; the see-through category tiles get a plain back */
+body[data-fest=ny] main{position:relative}
+body[data-fest=ny] main::before{content:"";position:absolute;inset:0;z-index:-1;opacity:.32;pointer-events:none;background:var(--fwl) calc(100% + 60px) 300px/520px 1500px repeat-y,var(--fwl) -170px 1080px/420px 1210px repeat-y}
+:root[data-theme=dark] body[data-fest=ny] main::before{opacity:.2}
+body[data-fest=ny] .cat i{position:relative}
+body[data-fest=ny] .cat i::before{content:"";position:absolute;inset:-1px;z-index:-1;border-radius:inherit;background:var(--page)}
+body[data-fest=ny] .shead h2::before,body[data-fest=ny] #hpT::before,body[data-fest=ny] #hmT::before{content:"";display:inline-block;width:.85em;height:.85em;margin-right:.4em;vertical-align:-.06em;background:light-dark(#c98a14,#ffcb5c);clip-path:polygon(50% 0,58% 42%,100% 50%,58% 58%,50% 100%,42% 58%,0 50%,42% 42%)}
+body[data-fest=ny] .hero{--wt:58px;--ex:345px;padding:26px 40px calc(var(--wt) + 34px);background:linear-gradient(0deg,#08082a 0,#35206f var(--wt),#d9737a var(--wt),#9a3f8c calc(var(--wt) + 26px),#55298a calc(var(--wt) + 80px),#25206c calc(var(--wt) + 160px),#0c0e3c 100%);box-shadow:0 0 0 1px rgb(255 214 120/.3),0 20px 40px -22px rgb(58 28 128/.65)}
+body[data-fest=ny] #festFw{display:block}
+body[data-fest=ny] .hero::before{content:"";position:absolute;inset:0;z-index:1;background:linear-gradient(90deg,rgb(10 10 48/.86) 0,rgb(12 11 52/.74) 30%,rgb(14 12 58/0) 52%);pointer-events:none}
+body[data-fest=ny] .hero::after{content:"";position:absolute;left:0;right:0;bottom:0;height:var(--wt);z-index:1;background:linear-gradient(0deg,rgb(8 8 42/.85),rgb(8 8 42/0));pointer-events:none}
+body[data-fest=ny] .hero>.htxt{z-index:2}
+body[data-fest=ny] .hero>.hart{position:static;width:620px}
+body[data-fest=ny] .himg{position:relative;z-index:2}
+body[data-fest=ny] .festhi,body[data-fest=ny] .hero .cta{background:linear-gradient(180deg,#ffe08a,#f3b63f);color:#2a1600}
+body[data-fest=ny] .hpts li::before{background:#ffc94f}
+body[data-fest=ny] .hero p{max-width:60ch;text-wrap:balance}
+#festN{position:absolute;inset:0;pointer-events:none}
+#festN svg,#festN i{position:absolute;display:block}
+body[data-fest=ny] #festN svg{height:auto;overflow:visible}
+body[data-fest=ny] #festN .fnc,body[data-fest=ny] #festN .fnf{width:1200px;right:0;bottom:calc(var(--wt) - 70px)}
+body[data-fest=ny] #festN .fny{width:440px;right:calc(var(--ex) - 220px);bottom:calc(var(--wt) - 70px)}
+#festN .fnw{left:-40px;right:-40px;bottom:0;height:var(--wt);opacity:.5;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='420' height='64' fill='none' stroke='%23ffdca0' stroke-linecap='round'%3E%3Cpath stroke-opacity='.75' d='M20 6h26M112 9h44M214 5h18M300 8h36M392 6h14'/%3E%3Cpath stroke='%23e9b6ff' stroke-opacity='.5' stroke-width='1.300' d='M64 18h52M188 21h34M268 17h60M368 22h30'/%3E%3Cpath stroke='%23c4b8ff' stroke-opacity='.32' stroke-width='1.600' d='M8 34h64M150 38h84M290 33h50M84 52h90M250 55h110'/%3E%3C/svg%3E") 0 0/420px 64px}
+#festN .fnw2{background-position:190px 4px;opacity:.35}
+#festN .fns{width:30px;height:30px;right:calc(var(--ex) + 118px);bottom:calc(var(--wt) + 128px);opacity:.95;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 30 30'%3E%3Ccircle cx='15' cy='15' r='6' fill='%23ffe9b0' opacity='.35'/%3E%3Cpath d='M15 0c.5 11.500 3 14.500 15 15-12 .5-14.500 3.500-15 15-.5-11.500-3-14.500-15-15 12-.5 14.500-3.500 15-15z' fill='%23fffdf2'/%3E%3C/svg%3E") 0 0/100% no-repeat}
+#festN .fns+.fns{right:calc(var(--ex) - 206px);bottom:calc(var(--wt) + 118px);width:22px;height:22px}
+#festN .fns+.fns+.fns{right:calc(var(--ex) + 22px);bottom:calc(var(--wt) + 44px);width:18px;height:18px}
+/* the owner's own photo stands over the city: the big year behind it would only peep out */
+body[data-fest=ny] .hero:has(#heroImg:not([hidden])) #festN :is(.fny,.fns){display:none}
+/* the water moves and the three glints blink only while .go is on (fest.js) */
+#festN.go .fnw{animation:fnw 7s ease-in-out infinite alternate}
+#festN.go .fnw2{animation-duration:5s;animation-direction:alternate-reverse}
+#festN.go .fns{animation:fns 4.200s ease-in-out infinite}
+#festN.go .fns+.fns{animation-delay:-1.500s}
+#festN.go .fns+.fns+.fns{animation-delay:-2.900s}
+@keyframes fnw{from{transform:translateX(-26px)}to{transform:translateX(26px)}}
+@keyframes fns{0%,55%,100%{opacity:0;transform:scale(.3) rotate(-20deg)}72%{opacity:1;transform:none}}
+/* narrower than a full PC: the high buildings on the left would stand behind the words, so they fade out */
+@media(max-width:1179px){
+ body[data-fest=ny] .hero{--ex:262px;padding-bottom:calc(var(--wt) + 66px)}
+ body[data-fest=ny] .hero>.hart{width:450px}
+ body[data-fest=ny] #festN .fnc{-webkit-mask:linear-gradient(90deg,#0000 58%,#000 66%);mask:linear-gradient(90deg,#0000 58%,#000 66%)}
+}
+@media(max-width:899px){
+ body[data-fest=ny] .hero{--ex:172px;padding-right:12px}
+ body[data-fest=ny] .hero>.hart{width:310px}
+ body[data-fest=ny] #festN .fny{width:340px;right:calc(var(--ex) - 170px);bottom:calc(var(--wt) - 54.100px)}
+ #festN .fnt{transform:scale(1.250)}
+ #festN .fns{right:calc(var(--ex) + 88px);bottom:calc(var(--wt) + 98px)}
+ #festN .fns+.fns{right:calc(var(--ex) - 160px);bottom:calc(var(--wt) + 91px)}
+}
+@media(min-width:700px) and (max-width:899px){body[data-fest=ny] .hero h1{font-size:36px}}
+@media(max-width:699px){
+ body[data-fest=ny] .hero{--wt:46px;--ex:94px;padding:16px 12px calc(var(--wt) + 26px) 16px}
+ body[data-fest=ny] .hero>.hart{width:31vw}
+ body[data-fest=ny] #festN .fnc,body[data-fest=ny] #festN .fnf{width:840px;right:-20px;bottom:calc(var(--wt) - 49px)}
+ body[data-fest=ny] #festN .fnc{width:960px;right:-52px;bottom:calc(var(--wt) - 56px);-webkit-mask:linear-gradient(90deg,#0000 66%,#000 80%);mask:linear-gradient(90deg,#0000 66%,#000 80%)}
+ body[data-fest=ny] main::before{background:var(--fwl) calc(100% + 150px) 330px/360px 1040px repeat-y,var(--fwl) -170px 900px/330px 950px repeat-y}
+ body[data-fest=ny] .hero::before{background:linear-gradient(90deg,rgb(10 10 48/.9) 0,rgb(12 11 52/.8) 40%,rgb(14 12 58/0) 68%)}
+ body[data-fest=ny] #festN .fny{width:184px;right:calc(var(--ex) - 92px);bottom:calc(var(--wt) - 29.300px)}
+ #festN .fns{width:20px;height:20px;right:calc(var(--ex) + 66px);bottom:calc(var(--wt) + 58px)}
+ #festN .fns+.fns{width:15px;height:15px;right:calc(var(--ex) - 88px);bottom:calc(var(--wt) + 55px)}
+ #festN .fns+.fns+.fns{width:13px;height:13px;right:calc(var(--ex) + 12px);bottom:calc(var(--wt) + 26px)}
+ #festN .fnt{transform:scale(1.450)}
+ #festN .fnn{transform:translateY(-14px)}
+}
+@media(max-width:374px){
+ body[data-fest=ny] .hero{--ex:72px}
+ body[data-fest=ny] #festN .fny{width:140px;right:calc(var(--ex) - 70px);bottom:calc(var(--wt) - 22.300px)}
+ #festN .fns{right:calc(var(--ex) + 48px);bottom:calc(var(--wt) + 44px)}
+}
+@media(max-width:335px){
+ body[data-fest=ny] .hero{--ex:64px}
+ body[data-fest=ny] .hero>.hart{width:24vw}
+ body[data-fest=ny] #festN .fny{width:120px;right:calc(var(--ex) - 60px);bottom:calc(var(--wt) - 19.100px)}
+ #festN .fns{right:calc(var(--ex) + 40px);bottom:calc(var(--wt) + 37px)}
+}
+@media(max-width:479px){body[data-fest=ny] .hpts{flex-direction:column}}
+@media(max-width:599px){body[data-fest=ny] #festN path[fill="url(#fnU)"]{display:none}}
+/* very small phones: only the city, the water and the fireworks, as a quiet back behind the text */
+@media(max-width:309px){
+ body[data-fest=ny] .hero>.hart{display:contents}
+ body[data-fest=ny] .hero{padding-bottom:calc(var(--wt) + 48px)}
+ body[data-fest=ny] .hero::before{background:linear-gradient(0deg,rgb(10 10 48/0) var(--wt),rgb(10 10 48/.74) calc(var(--wt) + 60px))}
+ #festN .fny,#festN .fns{display:none}
+}
+/* admin: the three looks to pick from */
+.fspick{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.fspick label{position:relative;display:grid;gap:2px;align-content:start;padding:8px 8px 10px;border:2px solid var(--line);border-radius:14px;cursor:pointer;font-size:14px;line-height:1.35}
+.fspick label:has(input:checked){border-color:var(--green);background:var(--soft)}
+.fspick label:has(input:focus-visible){outline:3px solid var(--tur);outline-offset:2px}
+.fspick input{position:absolute;opacity:0;width:1px;height:1px;pointer-events:none}
+.fspick small{color:var(--mute);font-size:12px}
+.fsp{display:block;height:58px;border-radius:9px;margin-bottom:6px}
+.fsp0{background:radial-gradient(circle at 80% 58%,#B6E36B 0 13px,transparent 13.6px),#1f6b3a}
+.fspx{background:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='-16 0 76 58'><circle cx='30' cy='30' r='26' fill='%23ffe3b0'/><path d='M-5 20L3 35H0L7 54H-17L-10 35H-13z' fill='%231f8049'/><circle cx='-5' cy='19' r='2.5' fill='%23ffd467'/><path d='M8 58C9 46 18 42 30 42S51 46 52 58z' fill='%23d9202b'/><circle cx='30' cy='30' r='12' fill='%23f7c39d'/><path d='M17 27C14 42 22 48 30 53 38 48 46 42 43 27 41 33 36 34 30 34S19 33 17 27z' fill='%23fff'/><path d='M30 34C25 31 20 34 18 37 24 41 28 39 30 36 32 39 36 41 42 37 40 34 35 31 30 34z' fill='%23dfe5f0'/><circle cx='30' cy='32' r='2.600' fill='%23ec8d70'/><circle cx='25.500' cy='28.500' r='1.500' fill='%232b1a17'/><circle cx='34.500' cy='28.500' r='1.500' fill='%232b1a17'/><path d='M43 22C43 10 35 5 27 5 17 5 11 11 9 20 14 17 18 16 18 22z' fill='%23d9202b'/><path d='M18 23Q30 18 42 23' stroke='%23fff' stroke-width='6' stroke-linecap='round' fill='none'/><circle cx='9' cy='22' r='4' fill='%23fff'/></svg>") 78% 100%/auto 100% no-repeat,radial-gradient(circle at 14% 24%,#fff 0 2.2px,transparent 2.8px),radial-gradient(circle at 30% 52%,#fff 0 1.8px,transparent 2.4px),radial-gradient(75% 13px at 16% 100%,#fff 97%,#fff0),radial-gradient(75% 9px at 90% 100%,#dfe7f5 97%,#fff0),linear-gradient(20deg,#7a0a16,#dd2430)}
+.fspn{background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 58' preserveAspectRatio='xMidYMid slice'%3E%3ClinearGradient id='a' x2='0' y2='1'%3E%3Cstop stop-color='%230c0e3c'/%3E%3Cstop offset='.55' stop-color='%23482886'/%3E%3Cstop offset='.8' stop-color='%23b04f86'/%3E%3C/linearGradient%3E%3ClinearGradient id='b' x2='0' y2='1'%3E%3Cstop offset='.2' stop-color='%23ffefb0'/%3E%3Cstop offset='.8' stop-color='%23f0a034'/%3E%3C/linearGradient%3E%3Cpath fill='url(%23a)' d='M0 0h200v58H0z'/%3E%3Cg fill='none' stroke-width='9'%3E%3Ccircle cx='72' cy='14' r='6' stroke='%23ffc24a' stroke-dasharray='1 2.142'/%3E%3Ccircle cx='128' cy='16' r='6' stroke='%23ff6aa6' stroke-dasharray='1 2.142'/%3E%3C/g%3E%3Cpath fill='%23141046' d='M0 48V36h12v-6h12v10h14V28h10v12h18v-6h14v8h40v-8h14v6h16V24h9v-3h9v19h14v-8h14v5h14v11z'/%3E%3Cpath fill='%2308082a' d='M0 48h200v10H0z'/%3E%3Cpath fill='%23d9c8ff' d='M99 20h2v28h-2z'/%3E%3Cpath fill='%23f06ab4' d='M100 20c-9 0-10-7-9-11 3 0 4 2 5 3 0-3 2-6 4-8 2 2 4 5 4 8 1-1 2-3 5-3 1 4 0 11-9 11z'/%3E%3Ctext x='100' y='46' text-anchor='middle' font-family='Plus Jakarta Sans,sans-serif' font-size='23' font-weight='800' fill='url(%23b)'%3E2027%3C/text%3E%3C/svg%3E") 50%/cover}

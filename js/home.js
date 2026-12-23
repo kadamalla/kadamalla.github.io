@@ -226,7 +226,8 @@ const drawSite=()=>{
   // the round green WhatsApp chat button: only when the admin added a number
   const wn=waNum(site.wa),wc=$("waChat");wc.hidden=!wn;if(wn)shopWaLink();
   $("hMin").textContent=minO()?"Min. order "+rs(minO()):"No minimum order";
-  const im=$("heroImg");im.hidden=!site.heroImg;$("heroSvg").style.display=site.heroImg?"none":"";if(site.heroImg)im.src=site.heroImg;else im.removeAttribute("src");
+  const im=$("heroImg");im.hidden=!site.heroImg;if(site.heroImg)im.src=site.heroImg;else im.removeAttribute("src");
+  drawFest();
   const maxOff=P.filter(p=>p.old&&!isOut(p.id)).reduce((m,p)=>Math.max(m,offTag(p)),0);
   const go=t=>`<span class="go">${t} <span aria-hidden="true">→</span></span>`;
   $("banners").innerHTML=[

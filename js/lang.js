@@ -24,6 +24,7 @@ const Lang=(()=>{
     "Chat with us on WhatsApp":"WhatsApp එකෙන් අපිත් එක්ක කතා කරන්න","Orders":"ඇණවුම්","Pack":"බඩු මල්ල","Account":"මගේ විස්තර","Bottom":"පහළ","Main":"ප්‍රධාන","Home page":"මුල් පිටුව",
 
     // ----- home -----
+    "Merry Christmas!":"සුබ නත්තලක් වේවා!","Happy New Year!":"සුබ නව වසරක් වේවා!",
     "Groceries delivered to your door.":"ඔබේ ගෙදරටම බඩු ගෙනැවිත් දෙනවා.",
     "Spices, rice, sugar, noodles and more. You order, we deliver.":"කුළුබඩු, හාල්, සීනි, නූඩ්ල්ස් සහ තවත් බොහෝ දේ. ඔබ ඇණවුම් කරන්න, අපි ගෙදරටම ගෙනැවිත් දෙන්නම්.",
     "Shop now":"දැන්ම බඩු ගන්න","See offers":"දීමනා බලන්න","Shop":"බඩු ගන්න","See all":"සියල්ල බලන්න","See":"බලන්න",
