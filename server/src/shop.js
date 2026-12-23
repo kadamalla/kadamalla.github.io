@@ -898,6 +898,8 @@ async function saveSite(env, b) {
   if (freeOver === null) return fail("Free delivery amount: 0 to 1,000,000.", 400, { field: "freeOver" });
   if (minOrder === null) return fail("Minimum order: 0 to 1,000,000.", 400, { field: "minOrder" });
   // WhatsApp chat number for the green button. A page from before this setting does not send it: keep the saved one
+  // the festival look; an older admin page that does not send it keeps what is saved
+  const fest = s.fest === undefined ? ((await getKv(db, "site", SITE)).fest || "") : (["xmas", "ny"].includes(s.fest) ? s.fest : "");
   const wa = s.wa === undefined ? ((await getKv(db, "site", SITE)).wa || "") : waNum(s.wa);
   if (wa === null) return fail("Enter a Sri Lankan mobile number, like 077 123 4567, or leave it empty.", 400, { field: "wa" });
   const heroImg = await picField(db, "hero", s.heroImg, steps);
@@ -915,7 +917,7 @@ async function saveSite(env, b) {
     evs.push(e);
   }
   steps.push(db.prepare("DELETE FROM pics WHERE k = ?").bind("ev")); // the photo of the old single event post
-  const site = { heroH, heroP, heroImg, freeOver, minOrder, wa, ad, evs };
+  const site = { heroH, heroP, heroImg, freeOver, minOrder, wa, fest, ad, evs };
   steps.push(putKv(db, "site", site));
   await db.batch(steps);
   return json({ ok: true, site });

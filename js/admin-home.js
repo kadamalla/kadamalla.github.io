@@ -64,9 +64,15 @@ const drawEv=i=>{const a=ahEvs()[i],th=$(`ev${i}Thumb`),s=$(`ev${i}St`);
 };
 const drawEvs=()=>{for(let i=0;i<EVN;i++)drawEv(i);drawEvPrev()};
 
+// the Festival theme card: which look is picked, and whether the shop is wearing it already
+const drawAHFest=()=>{
+  const f=ahD.fest||"",same=f===(site.fest||"");
+  document.querySelectorAll("#fsBox input").forEach(r=>{r.checked=r.value===f});
+  $("fsSt").textContent=!same?"Not saved yet":f?FEST[f].name+" is on":"Off";$("fsSt").classList.toggle("on",same&&!!f);
+};
 const drawAH=()=>{
   if(!ahDirty){ahD=clone(site);ahMsg("")}
-  $("ahH").value=ahD.heroH||"";$("ahP").value=ahD.heroP||"";$("ahFree").value=ahD.freeOver;$("ahMin").value=ahD.minOrder??5000;$("ahWa").value=ahD.wa||"";
+  $("ahH").value=ahD.heroH||"";$("ahP").value=ahD.heroP||"";$("ahFree").value=ahD.freeOver;$("ahMin").value=ahD.minOrder??5000;$("ahWa").value=ahD.wa||"";drawAHFest();
   for(const k in PR){const a=ahPr(k);
     $(k+"Go").innerHTML=[["","Nothing (only show the "+PR[k].n+")"],["products","All products"],["offers","Offers"],...Object.entries(CATS).map(([c,[n]])=>["cat:"+c,"Category: "+n])]
       .map(([v,n])=>`<option value="${v}">${n}</option>`).join("");
@@ -90,6 +96,7 @@ $("vAdmH").addEventListener("input",e=>{
   else if(id==="ahFree")ahD.freeOver=e.target.value;
   else if(id==="ahMin")ahD.minOrder=e.target.value;
   else if(id==="ahWa")ahD.wa=e.target.value;
+  else if(e.target.name==="ahFest"){ahD.fest=e.target.value;drawAHFest()}
   else if(m){const k=m[1];ahPr(k)[PR_IN[m[2]]]=m[2]==="On"?e.target.checked:e.target.value;
     if(m[2]==="From"||m[2]==="To")$(k+"To").closest(".f").classList.remove("bad");
     if(m[2]==="On")$(k+"H").closest(".f").classList.remove("bad");drawPrPrev(k)}
@@ -160,7 +167,7 @@ $("ahSave").addEventListener("click",async()=>{
     mark($(`ev${i}To`),!a.from||!a.to||a.to>=a.from);
     return {on:!!a.on,img:a.img||"",h:(a.h||"").trim(),go,link:go==="link"?link:"",from:a.from||"",to:a.to||""}});
   if(bad){ahMsg("Please fix the fields marked in red.");bad.type==="file"?bad.closest(".f").scrollIntoView({block:"center"}):bad.focus();return}
-  const next={heroH:ahD.heroH.trim(),heroP:ahD.heroP.trim(),heroImg:ahD.heroImg||"",freeOver:fv,minOrder:mv,wa:wv??"",ad:pr.ad,evs};
+  const next={heroH:ahD.heroH.trim(),heroP:ahD.heroP.trim(),heroImg:ahD.heroImg||"",freeOver:fv,minOrder:mv,wa:wv??"",fest:ahD.fest||"",ad:pr.ad,evs};
   if(LIVE){
     ahBusy=true;$("ahSave").disabled=true;ahMsg("Saving…");
     const j=await sapi("/admin/site",{site:next});ahBusy=false;$("ahSave").disabled=false;
@@ -175,7 +182,7 @@ $("ahSave").addEventListener("click",async()=>{
   }
   try{localStorage.setItem("site",JSON.stringify(next))}
   catch(err){ahMsg("Not enough space to save the photos. Try smaller photos, or remove one.");return}
-  site=next;ahD=clone(site);ahDirty=false;
+  site=next;ahD=clone(site);ahDirty=false;drawAHFest();
   drawSite();redraw();if(!$("vCo").hidden)drawCo();
   ahMsg("Saved. The shop home page is updated.",true);toast("Home page saved ✓");
 });
