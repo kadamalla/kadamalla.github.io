@@ -18,7 +18,7 @@ const view=()=>{
   const gate=adm&&(LIVE?!admWho:livePending());
   if(gate)isM=isMP=isAB=isAO=isAD=isADr=isAH=isAR=isAS=isEP=false;
   $("vAdmL").hidden=!gate;if(gate)drawAdmL();$("aTop").classList.toggle("gate",gate);$("admOut").hidden=!(LIVE&&admWho);
-  document.body.classList.toggle("is-admin",adm);$("aTop").hidden=!adm;$("aSide").hidden=!adm||gate;aOpen=false;sideSet();$("admNote").hidden=!adm;$("vAdmP").hidden=!isMP;if(isMP){pDel=null;drawAP()}$("vAdmB").hidden=!isAB;if(isAB){bsDel=null;bsKOpen=false;drawBS()}
+  document.body.classList.toggle("is-admin",adm);$("aTop").hidden=!adm;$("aSide").hidden=!adm||gate;aOpen=false;sideSet();$("admNote").hidden=!adm;$("vAdmP").hidden=!isMP;if(isMP){pDel=null;if(LIVE&&!selA)selAErr="";drawAP()}$("vAdmB").hidden=!isAB;if(isAB){bsDel=null;bsKOpen=false;drawBS()}
   $("vAdmO").hidden=!isAO;if(isAO){aoCx=null;drawAO();if(LIVE&&admO)loadAdmO();if(LIVE&&admWho)loadAdmD()}$("vAdmD").hidden=!isAD;if(isAD){if(!dvDirty){dvA=clone(areas);dvS=clone(slots);$("dvMsg").textContent=""}drawDV()}
   $("vAdmDr").hidden=!isADr;if(isADr){if(LIVE&&drvLoaded){loadAdmD();if(!admO)loadAdmO()}drawADr()}$("vAdmH").hidden=!isAH;if(isAH)drawAH();$("vAdmS").hidden=!isAS;if(isAS){if(LIVE&&!selA)selAErr="";drawAS()}
   $("vAdmR").hidden=!isAR;if(isAR)drawAR();$("vAdmE").hidden=!isEP;ptView(isEP)
@@ -28,7 +28,7 @@ const view=()=>{
   document.querySelectorAll("[data-av]").forEach(a=>a.toggleAttribute("aria-current",adm&&h==="admin/"+a.dataset.av));
   if(dlg.open)dlg.close();
   if(h==="offers"){st.offers=true;st.sec="";st.cat="all"}
-  $("vHome").hidden=isP||isK||isC||isD||isA||isO||adm||isDr||isSel||isL||isSS||isSCo;if(!$("vHome").hidden){if(LIVE&&Auth.isIn()&&(wBal==null||Date.now()-wAt>6e4))loadWal();drawHWal()}$("vAdm").hidden=!isM;if(isM){if(!dirty){draft=clone(packs);mDel=null;$("mMsg").textContent=""}drawAdm()}$("vAcc").hidden=!isA;if(isA){closeForm();drawAcc()}$("vProducts").hidden=!isP;$("vPack").hidden=!isK;$("vCo").hidden=!isC;$("vDone").hidden=!isD;
+  $("vHome").hidden=isP||isK||isC||isD||isA||isO||adm||isDr||isSel||isL||isSS||isSCo||h==="cakes";if(!$("vHome").hidden){if(LIVE&&Auth.isIn()&&(wBal==null||Date.now()-wAt>6e4))loadWal();drawHWal()}$("vAdm").hidden=!isM;if(isM){if(!dirty){draft=clone(packs);mDel=null;$("mMsg").textContent=""}drawAdm()}$("vAcc").hidden=!isA;if(isA){closeForm();drawAcc()}$("vProducts").hidden=!isP;$("vPack").hidden=!isK;$("vCo").hidden=!isC;$("vDone").hidden=!isD;
   document.body.classList.toggle("on-pack",isK);document.body.classList.toggle("on-co",isC||isD||isA||isO||isL||isSCo);drawFest();
   if(isC){if(!$("cName").value)$("cName").value=prof.name;$("cPhone").value=prof.phone;drawSaved();if(LIVE&&Auth.isIn())loadWal();drawCo()}
   document.querySelectorAll("[data-v]").forEach(a=>a.toggleAttribute("aria-current",a.dataset.v===(isO?"orders":isA||isL?"account":isK||isC||isD||isSCo?"pack":h==="offers"?"offers":isP?"products":"home")));

@@ -5,7 +5,7 @@
 // ---------- data ----------
 const SO_MAXQ=20,SO_ITEMS=20,SO_DAYS=14,SO_PAY="Cash on delivery";
 const SO_ST=["Placed","Getting it ready","On the way","Delivered","Cancelled"];
-let SELL=null,sellBusy=null;             // {live, sellers:[{..., items}], min}
+let SELL=null,sellBusy=null,sellOld=false;             // {live, sellers:[{..., items}], min}
 let scart=ldj("scart",{});if(!scart||typeof scart!=="object"||Array.isArray(scart))scart={};
 const scSave=()=>{try{localStorage.setItem("scart",JSON.stringify(scart))}catch(e){}};
 // a day in Sri Lanka, "add" days from now: "2026-12-18"
@@ -25,7 +25,7 @@ const loadSell=()=>{
   const p=(async()=>{
     await null;
     const live=LIVE,j=live?await sapi("/sellers"):scDemoList();
-    if(j.ok&&Array.isArray(j.sellers))SELL={live,sellers:j.sellers,min:j.min};
+    if(j.ok&&Array.isArray(j.sellers)){SELL={live,sellers:j.sellers,min:j.min,at:Date.now()};sellOld=false}
     else if(!SELL)SELL={live,sellers:[],min:5000,err:true};
     // items that are gone leave the cart
     let ch=false;for(const id of Object.keys(scart))if(!scItem(id)){delete scart[id];ch=true}
@@ -35,7 +35,9 @@ const loadSell=()=>{
   sellBusy=p;p.finally(()=>{if(sellBusy===p)sellBusy=null});
   return p;
 };
-const scNeed=()=>{if(livePending())return;if(!SELL||SELL.live!==LIVE)loadSell()};
+// asked again after an admin or seller page was open, or when the list is over a minute old; never in the middle of a checkout
+const scNeed=()=>{if(livePending())return;
+  if(!SELL||SELL.live!==LIVE||((sellOld||Date.now()-SELL.at>6e4)&&/^#?(home|cakes|s\/.*)?$/.test(location.hash)))loadSell()};
 
 // ---------- the cart ----------
 const scLines=sid=>Object.entries(scart).map(([id,v])=>({...scItem(id),q:v.q,msg:v.msg||""})).filter(x=>x.it&&(sid==null||x.s.id===+sid));
@@ -49,7 +51,7 @@ const scSetQ=(id,q)=>{
   if(q)scart[id]={q,msg:scart[id]?.msg||""};else delete scart[id];
   scSave();scRedraw();
 };
-const scRedraw=()=>{drawCart();const h=location.hash.slice(1);if(h.startsWith("s/"))scPage(h.slice(2));if(h==="pack")drawSPack()};
+const scRedraw=()=>{drawCart();const h=location.hash.slice(1);if(h.startsWith("s/"))scPage(h.slice(2));if(h==="cakes")scCakes();if(h==="pack")drawSPack()};
 
 // the green bar at the bottom also counts seller items (alone, or added to the shop pack)
 const scBar=(n,t)=>{
@@ -75,6 +77,28 @@ const scHome=()=>{
   </a>`}).join("");
 };
 
+// one item, big, with its Add button
+const scCard=it=>{const q=scart[it.id]?.q||0;return`<article class="ssit${it.stock?"":" oos"}">
+    <div class="sspic">${scPic(it.pic,it.name)}${it.stock?"":`<span class="ssout">Not available now</span>`}</div>
+    <div class="ssinfo"><h3>${esc(it.name)}</h3>${it.size?`<span class="size">${esc(it.size)}</span>`:""}
+      <em class="sltag ${it.mode==="pre"?"pre":""}">${scModeT(it)}</em>
+      ${it.about?`<p>${esc(it.about)}</p>`:""}
+      <div class="ssbuy"><b class="ssprice">${rs(it.price)}</b>${scQty(it,q)}</div></div>
+  </article>`};
+
+// ---------- the Cakes section: the cakes of all home bakers, baker by baker: #cakes ----------
+const scCakes=()=>{
+  const b=$("ckBody"),wait=!SELL||SELL.live!==LIVE,L=wait?[]:SELL.sellers.filter(s=>s.items.length),k=scCount();
+  const msg=(t,d,btn)=>`<div class="empty"><b>${t}</b>${d}<br>${btn}</div>`,home=`<a href="#home" class="cta" style="margin-top:14px">Back to home</a>`;
+  b.innerHTML=`<div class="phead"><h1 class="sct">Cakes</h1></div>`+(wait?`<p class="hint">Loading…</p>`
+    :L.length?`<p class="hint cknote">Made at home by bakers near you. Each baker's cakes are a separate order.</p>`+L.map(s=>`<section class="ckb">
+    <div class="spkh"><span class="sclogo">${s.logo?`<img src="${esc(s.logo)}" alt="">`:`<b>${esc(s.name.slice(0,1))}</b>`}</span><div><h2><a href="#s/${s.id}">${esc(s.name)}</a></h2><small>Home baker${s.area?" · "+esc(s.area):""}</small></div></div>
+    <div class="ssgrid">${s.items.map(scCard).join("")}</div></section>`).join("")+(k?`<a class="order ssgo" href="#pack">View pack · ${k} ${k===1?"item":"items"} · ${rs(scSub())}</a>`:"")
+    :SELL.err?msg("The cakes did not load","Please check your internet and try again.",`<button type="button" class="cta" data-ckretry style="margin-top:14px">Try again</button>`)
+    :msg("Home-made cakes are coming soon","Bakers near you will sell their cakes here.",home));
+};
+document.addEventListener("click",e=>{if(e.target.closest("[data-ckretry]")){SELL=null;scCakes();loadSell()}});
+
 // ---------- a seller's page: #s/<id> ----------
 const scPage=id=>{
   const b=$("ssBody");
@@ -87,13 +111,7 @@ const scPage=id=>{
       <div><h1>${esc(s.name)}</h1><small>Home baker${s.area?" · "+esc(s.area):""}</small></div></div>
     ${s.about?`<p class="ssabout">${esc(s.about)}</p>`:""}
     <p class="rules">Items from ${esc(s.name)} are a <b>separate order</b>. Orders over <b>${rs(scMin())}</b>: we deliver. Under that, ${esc(s.name)} delivers.</p></div>
-  <div class="ssgrid">${s.items.map(it=>{const q=scart[it.id]?.q||0;return`<article class="ssit${it.stock?"":" oos"}">
-    <div class="sspic">${scPic(it.pic,it.name)}${it.stock?"":`<span class="ssout">Not available now</span>`}</div>
-    <div class="ssinfo"><h3>${esc(it.name)}</h3>${it.size?`<span class="size">${esc(it.size)}</span>`:""}
-      <em class="sltag ${it.mode==="pre"?"pre":""}">${scModeT(it)}</em>
-      ${it.about?`<p>${esc(it.about)}</p>`:""}
-      <div class="ssbuy"><b class="ssprice">${rs(it.price)}</b>${scQty(it,q)}</div></div>
-  </article>`}).join("")}</div>
+  <div class="ssgrid">${s.items.map(scCard).join("")}</div>
   ${k?`<a class="order ssgo" href="#pack">View pack · ${k} ${k===1?"item":"items"} · ${rs(sub)}</a>`:""}`;
 };
 
@@ -277,10 +295,12 @@ $("smMonth").addEventListener("change",drawSMRep);
 // ---------- the router calls this ----------
 const scView=h=>{
   const isS=h.startsWith("s/"),isCo=h.startsWith("sco/");
-  $("vSeller").hidden=!isS;$("vSCo").hidden=!isCo;
+  $("vSeller").hidden=!isS;$("vSCo").hidden=!isCo;$("vCakes").hidden=h!=="cakes";
   if(!isCo&&scDone)scDone=null;
+  if(h.startsWith("admin")||h.startsWith("seller"))sellOld=true;
   scNeed();
   if(isS)scPage(h.slice(2));
+  if(h==="cakes")scCakes();
   if(isCo)scCo(h.slice(4));
   if(h==="pack")drawSPack();
   if(h==="orders"){if(Array.isArray(soMine)){soCx=null;loadSOMine()}drawSOrd()}
@@ -288,7 +308,7 @@ const scView=h=>{
   if(h==="home"||h==="")scHome();
 };
 const scDrawAll=()=>{scHome();drawCart();const h=location.hash.slice(1)||"home";
-  if(h.startsWith("s/"))scPage(h.slice(2));if(h.startsWith("sco/"))scCo(h.slice(4));if(h==="pack")drawSPack()};
+  if(h.startsWith("s/"))scPage(h.slice(2));if(h==="cakes")scCakes();if(h.startsWith("sco/"))scCo(h.slice(4));if(h==="pack")drawSPack()};
 
 // ---------- demo (no server): the same rules as the server ----------
 let soD=ldj("sordersDemo",[]);if(!Array.isArray(soD))soD=[];

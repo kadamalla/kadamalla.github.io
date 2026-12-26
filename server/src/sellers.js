@@ -11,7 +11,7 @@
      POST /api/admin/seller/delete         {id}  the seller, their items and photos
      POST /api/admin/seller/hide           {id, hidden}
      POST /api/admin/seller/min            {min} seller orders over this: the shop delivers
-     POST /api/admin/seller/item           {id, ...item}  change any item
+     POST /api/admin/seller/item           {id, ...item}  change any item, or {seller, ...item} to add one for a seller
      POST /api/admin/seller/item/hide      {id, hidden}
      POST /api/admin/seller/item/delete    {id}
 
@@ -130,7 +130,7 @@ function readItem(b) {
   return { name, size, about, price, mode, lead: mode === "pre" ? lead : 0, stock: b.stock === false ? 0 : 1 };
 }
 
-// add (no id) or change an item. seller: the seller it belongs to; admin: true when the admin changes it.
+// add (no id) or change an item. seller: the seller it belongs to; admin: true when the admin does it (b.seller says whose new item it is).
 async function saveItem(db, sellerId, b, admin) {
   const it = readItem(b);
   if (it instanceof Response) return it;
@@ -147,7 +147,11 @@ async function saveItem(db, sellerId, b, admin) {
     ).bind(it.name, it.size, it.about, it.price, it.mode, it.stock, it.lead, pic, t, id));
     await db.batch(steps);
   } else {
-    if (admin) return gone();
+    if (admin) {
+      sellerId = int(b.seller, 1, 1e15);
+      const s = sellerId && await db.prepare("SELECT id FROM sellers WHERE id = ?").bind(sellerId).first();
+      if (!s) return fail("This seller was not found.", 404);
+    }
     const c = await db.prepare("SELECT COUNT(*) AS n FROM seller_items WHERE seller = ?").bind(sellerId).first();
     if (c.n >= MAX_ITEMS) return fail(`You can have up to ${MAX_ITEMS} items.`);
     if (b.pic && !isPic(b.pic)) return fail("This photo could not be used. Please choose another photo.", 400, { field: "pic" });
