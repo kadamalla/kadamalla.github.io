@@ -221,6 +221,7 @@ const Lang=(()=>{
     "WhatsApp did not show us your phone number. Please log in with Google.":"WhatsApp එකෙන් ඔබේ අංකය අපිට පෙන්නුවේ නැහැ. Google හරහා ඇතුළු වන්න.",
     "Please use a Sri Lankan WhatsApp number, or log in with Google.":"ලංකාවේ WhatsApp අංකයක් පාවිච්චි කරන්න, නැත්නම් Google හරහා ඇතුළු වන්න.",
     "WhatsApp login is not ready yet.":"WhatsApp හරහා ඇතුළු වීම තවම සූදානම් නැහැ.",
+    "Too many requests. Please wait a minute and try again.":"ඉල්ලීම් ගොඩක් එකපාර ආවා. විනාඩියකින් නැවත උත්සාහ කරන්න.",
     "Too many codes from this network. Please try again later.":"මේ අන්තර්ජාල සම්බන්ධයෙන් කේත ගොඩක් ඉල්ලලා. පස්සේ නැවත උත්සාහ කරන්න.",
 
     // ----- demo notice -----

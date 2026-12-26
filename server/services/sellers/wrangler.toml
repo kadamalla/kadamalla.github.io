@@ -1,0 +1,21 @@
+# The sellers server behind the gateway: outside sellers, their items and their orders.
+# Its own Worker, in its own Workers Builds project (root directory: server/services/sellers). See SETUP.md.
+name = "kadamalla-sellers"
+main = "index.js"
+compatibility_date = "2025-09-01"
+
+# no public address: only the gateway can call it
+workers_dev = false
+preview_urls = false
+
+# the same database as the gateway
+[[d1_databases]]
+binding = "DB"
+database_name = "kadamalla"
+database_id = "7930a210-24d8-4b2d-a59d-6d469bdd5ffd"
+
+[vars]
+# the gateway already checked that the admin's email is allowed (ADMIN_EMAILS is a secret of the gateway)
+BEHIND_GATEWAY = "1"
+# Google login of the sellers (public, the same as in server/wrangler.toml)
+GOOGLE_CLIENT_ID = "188631108146-ka74epo9iidmvtk1f6j5rouf632cdmar.apps.googleusercontent.com"

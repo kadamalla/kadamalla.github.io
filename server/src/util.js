@@ -1,5 +1,5 @@
 /* server/src/util.js
-   Small helpers used by index.js (login) and shop.js (shop and orders). */
+   Small helpers used by the gateway, the login and the servers behind the gateway. */
 
 export const now = () => Math.floor(Date.now() / 1000);
 
@@ -45,4 +45,20 @@ export const googleId = env =>
 export const readHexCookie = (req, name) => {
   const m = (req.headers.get("cookie") || "").match(new RegExp("(?:^|;\\s*)" + name + "=([a-f0-9]{64})"));
   return m ? m[1] : "";
+};
+
+// the JSON the page sent ({} when it is empty or broken)
+export const readBody = async req => {
+  let b = null;
+  try { b = await req.json(); } catch (e) { /* empty body */ }
+  return b && typeof b === "object" && !Array.isArray(b) ? b : {};
+};
+
+// ask only once for each request: the gateway checks the login at the door, and a server
+// that runs inside the gateway checks it again (then this gives the first answer)
+const asked = new WeakMap();
+export const once = (req, what, get) => {
+  if (!asked.has(req)) asked.set(req, {});
+  const m = asked.get(req);
+  return m[what] || (m[what] = get());
 };

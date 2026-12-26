@@ -404,12 +404,62 @@ path is too long. Move the project to a short folder like `C:\kadamalla`.
 
 ---
 
+## Part 7 – The API Gateway and the servers behind it
+
+```
+customer's phone -> kadamalla (API Gateway + login + the shop files)
+                      |-> kadamalla-shop      products, prices, categories, photos, home page
+                      |-> kadamalla-orders    orders, wallet, money report, drivers
+                      |-> kadamalla-sellers   outside sellers and their orders
+                    all four use the same database (D1)
+```
+
+The website addresses (`/api/...`) are the same as before. Until you do the steps
+below, the three servers run **inside** the gateway, so the shop works without them.
+
+**7.1 Make the three Workers** (Cloudflare dashboard, once for each). First the code
+must be on `main`. Workers & Pages → Create → import the shop's GitHub repository:
+
+| Project name | Root directory |
+|---|---|
+| `kadamalla-shop` | `server/services/shop` |
+| `kadamalla-orders` | `server/services/orders` |
+| `kadamalla-sellers` | `server/services/sellers` |
+
+Production branch `main`, build command empty, deploy command `npx wrangler deploy`.
+Turn off builds for other branches. The name must be exactly the same as in the table.
+They need no secrets and get no public address. Do not change the `kadamalla` project:
+its secrets stay where they are.
+
+To save build time, set the build watch paths of each one to `server/src/*` and
+its own folder (for example `server/services/shop/*`).
+
+**7.2 Connect them.** When all three are deployed, take away the `#` in front of the
+nine `[[services]]`, `binding` and `service` lines in `server/wrangler.toml` and deploy.
+
+**7.3 Check.** Open `https://kadamallastores.lk/api/health`. Each server must say
+`"ok":true`, and shop, orders and sellers must say `"at":"own"` (`"gateway"` = still inside).
+
+**To go back:** put the `#` in again and deploy. No data moves, so nothing is lost.
+
+Keep in mind: one push to `main` can now start four builds, one after the other. For a
+few minutes a new gateway can talk to an older server, so new code must work with both.
+
+---
+
 ## What is where
 
 ```
-server/wrangler.toml       Cloudflare settings (database id, WhatsApp phone id, FB App ID, Google Client ID)
-server/src/index.js        The login server (/api/...)
+server/wrangler.toml       Cloudflare settings (database id, limits, servers, WhatsApp phone id, FB App ID, Google Client ID)
+server/src/index.js        The API Gateway: checks every /api/... request and sends it to the right server
+server/src/login.js        Customer login and shop admin login (runs in the gateway)
+server/src/session.js      Who is logged in (customer)
+server/src/serve.js        The common part of the servers behind the gateway
+server/services/shop/      The shop server and its Cloudflare settings
+server/services/orders/    The orders server and its Cloudflare settings
+server/services/sellers/   The sellers server and its Cloudflare settings
 server/src/shop.js         The shop: products, packs, home page, delivery, orders, shop admin
+server/src/sellers.js      Outside sellers: their page, items, orders and report
 server/src/seed.js         The first products and settings (copied into the database once)
 server/src/whatsapp.js     Sends the code with the WhatsApp Cloud API
 server/src/walogin.js      Free WhatsApp login: the customer sends the code to us
@@ -451,6 +501,10 @@ delete-data.html           How to delete your data (Meta needs it)
   was made for **our** Client ID and has not expired. A Google account is
   linked to one number, and only to a number that has no account yet.
 - Customers can delete their account themselves (Account → Delete my account).
+- The gateway limits how many requests one network can send in a minute (600, and 60
+  login tries), refuses very big requests, and checks the customer or admin login
+  before a request goes to a server. The servers check the login again themselves.
+- The three servers behind the gateway have no public address.
 - Shop admin: only a verified Google email that is in `ADMIN_EMAILS`. The
   server checks it on every admin action, not only on the login page.
 - Drivers: only a verified Google email that the admin added. Each driver
