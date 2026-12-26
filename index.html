@@ -103,6 +103,7 @@
     <a href="#admin/orders" data-av="orders"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h4"/></svg>Orders<span class="anb" id="aoN"></span></a>
     <a href="#admin/packs" data-av="packs"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8h14l-1 12H6z"/><path d="M9 8a3 3 0 0 1 6 0"/></svg>Ready packs</a>
     <a href="#admin/products" data-av="products"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="7.5" r="1.5"/></svg>Products &amp; prices</a>
+    <a href="#admin/prices" data-av="prices"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M3 15h18M10 4v16"/></svg><span>Edit prices<span id="ptNav"></span></span></a>
     <a href="#admin/brands" data-av="brands"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>Brands &amp; sizes</a>
     <a href="#admin/delivery" data-av="delivery"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h11v10H3zM14 10h4l3 3v3h-7"/><circle cx="7" cy="18" r="2"/><circle cx="17" cy="18" r="2"/></svg>Delivery</a>
     <a href="#admin/drivers" data-av="drivers"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>Drivers</a>
@@ -110,6 +111,7 @@
     <a href="#admin/report" data-av="report"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21h18M6 17v-6M11 17V5M16 17v-9"/></svg>Report</a>
   </nav>
   <button class="aout" id="admOut" type="button" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10"/></svg>Log out</button>
+  <div class="ptout" id="ptOut" role="group" aria-labelledby="ptOutT" hidden><b id="ptOutT"></b><div class="btns"><button class="ghost" id="ptOutN" type="button">Stay</button><button class="order del" id="ptOutY" type="button">Log out</button></div></div>
 </aside>
 
 <header class="atop dtop" id="dTop" hidden>
@@ -574,6 +576,7 @@
 
   <section id="vAdmP" hidden>
     <div class="phead"><h1>Products &amp; prices</h1><span id="apCount"></span></div>
+    <a class="lnk ptgo" href="#admin/prices">Edit all prices in a table</a>
     <div class="apadd"><button class="addbtn" id="npOpen" type="button">+ Add new product</button><button class="addbtn" id="baOpen" type="button">+ Add from a list</button><button class="addbtn alt" id="ceOpen" type="button">Categories and kinds</button><button class="addbtn alt" id="shOpen" type="button" hidden>Customer share</button></div>
     <div class="box ba" id="baBox" hidden style="margin-top:12px">
       <h2>Add from a list</h2>
@@ -644,6 +647,26 @@
       <small class="hint" id="apSelW" hidden>Deleted products can't be brought back.</small>
     </div>
     <datalist id="apBrandL"></datalist><datalist id="apFlL"></datalist>
+  </section>
+  <section id="vAdmE" hidden>
+    <div class="phead"><h1>Edit prices</h1><span id="ptCount"></span></div>
+    <div class="pthelp"><p class="hint" id="ptHelp" role="status"></p><button class="lnk" id="ptTry" type="button" hidden>Try again</button></div>
+    <p class="hint" id="ptShOff" hidden>Customer share is Off. Type Our price yourself.</p>
+    <div class="pttop" id="ptTop">
+      <label class="field" for="ptQ"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="ptQ" type="search" aria-label="Find an item" placeholder="Find an item…" autocomplete="off" enterkeyhint="search"></label>
+      <select id="ptCat" aria-label="Category"><option value="">All categories</option></select>
+    </div>
+    <fieldset class="ptfs" id="ptFs" disabled>
+      <div class="ptt" role="table" aria-label="Prices of all items">
+        <div class="pth" id="ptHead" role="row"><div role="columnheader">No</div><div role="columnheader">Product</div><div role="columnheader">Size</div><div role="columnheader">Buying price</div><div role="columnheader">Shop price</div><div role="columnheader">Our price</div><div role="columnheader">Check</div></div>
+        <div id="ptBody" role="rowgroup"></div>
+      </div>
+    </fieldset>
+    <p class="hint" id="ptNone" hidden>Nothing found.</p>
+    <div class="apsel ptbar" id="ptBar" hidden>
+      <div class="ptbi" id="ptBarIn"><p class="msg" id="ptMsg" role="status"></p><div class="ptbt"><button class="lnk" id="ptOnlyB" type="button"></button><span id="ptNot"></span></div><button class="ghost" id="ptUndo" type="button">Undo changes</button><button class="order" id="ptSave" type="button">Save changes</button><button class="ghost" id="ptMsgX" type="button" hidden>OK</button></div>
+      <div class="ptbi" id="ptAsk" role="group" aria-labelledby="ptAskT" hidden><b id="ptAskT"></b><button class="ghost" id="ptAskN" type="button">No, keep them</button><button class="order del" id="ptAskY" type="button">Yes, undo all</button></div>
+    </div>
   </section>
   <section id="vAdmB" hidden>
     <div class="phead"><h1>Brands &amp; sizes</h1><span id="bsCount"></span></div>
@@ -936,6 +959,7 @@
 <script src="js/admin-products.js"></script>
 <script src="js/admin-brands.js"></script>
 <script src="js/admin-bulk.js"></script>
+<script src="js/admin-prices.js"></script>
 <script src="js/orders.js"></script>
 <script src="js/admin-delivery.js"></script>
 <script src="js/drivers.js"></script>

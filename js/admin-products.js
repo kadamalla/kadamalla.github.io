@@ -168,10 +168,11 @@ const setStk=id=>{const s=$("apList").querySelector(`[data-stk="${id}"]`);if(!s)
 // real shop: the cost prices come from the server (only for the admin)
 let pcostL=false,pcostP=null;
 const loadCosts=()=>{if(!LIVE)return Promise.resolve(false);if(pcostL)return pcostP;pcostL=true;
-  return pcostP=(async()=>{const j=await sapi("/admin/costs");if(!j.ok){pcostL=false;return false}
+  const me=pcostP=(async()=>{const j=await sapi("/admin/costs");if(pcostP!==me)return pcostP||false;   // logged out, or newer ones came meanwhile
+  if(!j.ok){pcostL=false;return false}
   pcost={};for(const k in j.costs)pcost[+k]=+j.costs[k]||0;
   pman=new Set((j.manual||[]).map(Number));if(j.share){shr=j.share;shareOn=!!shr.on}shTxt();$("shOpen").hidden=false;npOffShow();
-  $("apList").querySelectorAll("[data-cs]").forEach(i=>{if(document.activeElement!==i)i.value=pcost[+i.dataset.cs]||"";setOff(+i.dataset.cs)});return true})()};
+  $("apList").querySelectorAll("[data-cs]").forEach(i=>{if(document.activeElement!==i)i.value=pcost[+i.dataset.cs]||"";setOff(+i.dataset.cs)});return true})();return me};
 const drawAP=()=>{
   loadCosts();
   const q=$("apQ").value.trim().toLowerCase(),nf=pfav.length,np=P.filter(p=>!pimg[p.id]).length,low=p=>!isOut(p.id)&&stkOf(p.id)!==null&&stkOf(p.id)<=5;

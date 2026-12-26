@@ -1353,6 +1353,102 @@ div.dal .order{justify-self:start}
 .kpic:focus-within{outline:2px solid var(--green);outline-offset:1px}
 .cek .kpx{position:absolute;top:-6px;right:-8px;width:20px;height:20px;border-radius:50%;background:var(--red);color:#fff;font-size:14px;line-height:1;display:grid;place-items:center;border:2px solid var(--bg)}
 
+/* ---------- Admin: Edit prices (js/admin-prices.js) ---------- */
+.ptgo{display:inline-flex;align-items:center}
+.pthelp{display:flex;align-items:center;gap:8px;min-height:40px}
+.pthelp .hint{margin:0}
+.pttop{position:sticky;top:60px;z-index:6;display:flex;gap:8px;padding:8px 0;background:var(--page)}
+.pttop .field{flex:1 1 0}
+.pttop select{flex:0 1 230px;width:42%;height:46px;padding:0 10px;border-radius:14px;border:1px solid var(--line);background:var(--bg);font-size:16px;color:var(--ink)}
+.ptfs{margin:0;padding:0;border:0}
+/* the table: a grid that follows its own width. First the phone, two lines for one item */
+.ptt{container:ptt/inline-size;overflow-anchor:none;border:1px solid var(--line);background:var(--bg)}
+.pth{display:none}
+.ptg{display:flex;justify-content:space-between;gap:12px;padding:8px 10px;background:var(--soft);border-bottom:1px solid var(--line);font-size:14px}
+.ptg span{color:var(--mute);font-weight:600}
+.ptr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px 8px;padding:8px 10px 10px;border-bottom:1px solid var(--line)}
+.ptr:last-child{border-bottom:0}
+.ptn{grid-column:1/-1;display:flex;gap:8px;font-size:15px;line-height:1.35}
+.ptno{min-width:24px;color:var(--mute);font-variant-numeric:tabular-nums}
+.ptnm{flex:1;font-weight:600;overflow-wrap:anywhere}
+.ptsz{flex:none;color:var(--mute);white-space:nowrap}
+.ptc{position:relative}
+.ptl{display:block;height:24px;padding-top:4px;font-size:13px;line-height:20px;color:var(--mute)}
+.pti{display:block;width:100%;height:46px;padding:0 10px;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink);font:inherit;font-size:16px;font-weight:600;text-align:right;font-variant-numeric:tabular-nums}
+.pti:focus,.pti:focus-visible{outline:2px solid var(--green);outline-offset:-2px;border-radius:12px}
+.pti:disabled{color:var(--mute);opacity:1}
+.ptx{display:contents}
+/* "Offer" takes the place of the label, so it never lies on the number */
+.ptof{position:absolute;left:0;top:0;height:24px;padding-top:4px;font-size:13px;line-height:20px;font-weight:700;color:var(--ink);pointer-events:none}
+.ptc:has(.ptof:not([hidden])) .ptl{visibility:hidden}
+.ptw{position:absolute;right:0;top:-12px;height:36px;padding:0 0 1px 6px;display:flex;align-items:flex-end;font-size:12px;line-height:20px;color:var(--mute);text-decoration:underline;white-space:nowrap;font-variant-numeric:tabular-nums}
+.ptc.chg .pti{background:light-dark(#fdf0c8,#40361a);border-color:light-dark(#e3cd87,#6d5c2a)}
+.ptc.bad .pti{background:light-dark(#fdeceb,#43211f);border-color:var(--red);color:var(--red)}
+.ptk{grid-column:1/-1;display:none;flex-wrap:wrap;align-items:center;gap:0 10px;font-size:14px;line-height:1.35;font-weight:600}
+.ptk.on{display:flex}
+.ptm:empty{display:none}
+.ptk.pterr .ptm{color:var(--red)}
+.ptk.ptchk .ptm{color:light-dark(#8a5d00,#f4c04a)}
+.ptk.ptnote .ptm{color:var(--mute);font-weight:500}
+.ptk .gone{visibility:hidden}
+.ptk .lnk{text-align:left;padding:0}
+@container ptt (max-width:310px){
+  .ptl,.ptof{font-size:12px}
+  .ptw{font-size:11px;padding-left:2px}
+}
+/* wide enough for one line: like a sheet, the boxes fill their cells */
+@container ptt (min-width:560px){
+  .pth,.ptr{display:grid;grid-template-columns:40px minmax(0,1fr) 72px repeat(3,112px);gap:0;padding:0}
+  .pth{position:sticky;top:122px;z-index:4;background:var(--soft);border-bottom:1px solid var(--line);font-size:13px;font-weight:700;color:var(--mute)}
+  .pth>div{padding:8px 10px}
+  .pth>:nth-child(n+4):nth-child(-n+6),.pth>:first-child{text-align:right}
+  .pth>:last-child{display:none}
+  .pth>div+div,.ptn>*,.ptc,.ptk{border-left:1px solid var(--line)}
+  .ptn{display:contents}
+  .ptr{background:linear-gradient(var(--soft),var(--soft)) 0 0/40px 100% no-repeat}
+  .ptn>*{display:flex;align-items:center;padding:9px 10px;line-height:22px}
+  .ptno{border-left:0;padding:9px 8px 9px 4px;justify-content:flex-end;font-size:13px}
+  .ptsz{padding:9px 6px 9px 10px;font-size:14px;line-height:18px;white-space:normal}
+  .ptl{display:none}
+  .pti,.pti:focus,.pti:focus-visible{height:100%;min-height:46px;border:0;border-radius:0}
+  .pti{background:none}
+  .pti:hover:not(:disabled):not(:focus){background:var(--soft)}
+  .ptc.chg .pti,.ptc.chg .pti:hover{background:light-dark(#fdf0c8,#40361a)}
+  .ptc.bad .pti,.ptc.bad .pti:hover{background:light-dark(#fdeceb,#43211f)}
+  /* the old price has its own small line on top of the cell; the number under it does not move */
+  .ptx{position:absolute;left:7px;right:7px;top:0;height:17px;display:flex;justify-content:space-between;gap:4px;pointer-events:none}
+  .ptof{position:static;height:auto;padding:2px 0 0;font-size:11px;line-height:14px;font-weight:600;color:var(--mute)}
+  .ptw{position:static;height:auto;margin-left:auto;padding:2px 0 1px 6px;font-size:11px;line-height:14px;pointer-events:auto}
+  .ptk{grid-column:2/-1;padding:0 10px 6px;border-top:0}
+}
+@container ptt (min-width:900px){
+  .pth,.ptr{grid-template-columns:46px minmax(0,1fr) 88px repeat(3,120px) 226px}
+  .pth>:last-child{display:block}
+  .ptk{grid-column:auto;display:flex;padding:4px 10px;font-size:13px}
+  .ptr{background-size:46px 100%}
+  .ptk .lnk{min-height:28px;font-size:13px}
+}
+.ptbar{padding:10px 12px}
+.ptbi{flex:1;display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px}
+.ptbi .msg{flex-basis:100%;margin:0}
+.ptbi .msg:empty{display:none}
+.ptbi b{margin-right:auto}
+.ptbt{display:flex;flex-wrap:wrap;align-items:center;gap:0 6px;margin-right:auto;font-size:14px}
+.ptbt.only .lnk{order:1}
+.ptout{margin:4px 4px 0;padding:12px;border:1px solid var(--line);border-radius:14px;font-size:14px}
+.ptout .btns{margin-top:10px}
+.ptout .btns>*{flex:1;height:44px;padding:0 8px;font-size:14px}
+/* phone: only the search stays on top, the prices need the room */
+@media (max-width:699px){
+  body.on-prices .atop{position:relative}
+  .pttop{top:0}
+  .pth{top:62px}
+  .pttop select{flex:0 0 140px;padding:0 4px 0 10px}
+  .ptbar{bottom:8px}
+  .ptbt,.ptbi b{flex-basis:100%}
+  .ptbi .ghost,.ptbi .order{flex:1;padding:0 8px}
+}
+
 /* ===== sellers: admin Sellers page and seller panel ===== */
 .slsel.off>div:first-child b{color:var(--mute)}
 .slsel .cnt{cursor:pointer;border:1px solid var(--line);background:var(--soft)}

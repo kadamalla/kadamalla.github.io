@@ -59,11 +59,13 @@ const liveApply=j=>{
   if(!ahDirty)ahD=clone(site);
 };
 const liveDraw=()=>{drawCats();npCats();fillAreas();drawAreaMaps();drawHP();drawSite();view();drawCart()};
-let liveBusy=null,liveTried=false;
+let liveBusy=null,liveTried=false,liveN=0;
 // the first check is still running (admin pages wait for it)
 const livePending=()=>!LIVE&&!liveTried&&/^https?:$/.test(location.protocol);
-const liveLoad=()=>liveBusy||(liveBusy=(async()=>{
-  const j=await sapi("/shop");liveBusy=null;liveTried=true;
+// fresh: ask again even when one is under way (its answer could be older, or never come) and use only the new answer
+const liveLoad=fresh=>{if(liveBusy&&!fresh)return liveBusy;const n=++liveN;return liveBusy=(async()=>{
+  const j=await sapi("/shop");if(n!==liveN)return liveBusy||LIVE;
+  liveBusy=null;liveTried=true;
   if(j.ok){
     const first=!LIVE;liveApply(j);svj("liveShop",j);liveDraw();
     if(first){liveMode();admCheck()}
@@ -74,7 +76,7 @@ const liveLoad=()=>liveBusy||(liveBusy=(async()=>{
   if(!LIVE&&/^#(admin|driver|seller)/.test(location.hash))view();   // the demo admin pages waited for this
   if(!LIVE&&typeof scNeed==="function")scNeed();                      // so did the home bakers
   return false;
-})());
+})()};
 
 // things that look different on the real shop
 const liveMode=()=>{
@@ -116,11 +118,13 @@ const drawAdmL=()=>{
     else{m.textContent=j.err;m.className="msg bad"}
   }).then(ok=>{if(!ok){admGOn=false;m.textContent="Google sign-in is not ready. Please check your internet and reload the page.";m.className="msg bad"}});
 };
-$("admOut").addEventListener("click",async()=>{
+const admBye=async()=>{
   const j=await sapi("/admin/logout",{});
   if(!j.ok&&!j.http){toast(j.err);return}
-  admWho=null;admO=null;admGOn=false;drvLoaded=false;toast("Logged out of the shop admin");location.hash="home";
-});
+  admWho=null;admO=null;admGOn=false;drvLoaded=false;ptBye();toast("Logged out of the shop admin");location.hash="home";
+};
+// prices that are not saved yet (Edit prices): ask first
+$("admOut").addEventListener("click",()=>{if(!ptAskOut())admBye()});
 
 // ---------- orders ----------
 let mineO=null,mineBusy=null,admO=null,admBusy=null;
