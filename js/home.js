@@ -217,6 +217,17 @@ const evWatch=el=>{
 // the chat opens with a short hello in the language the customer picked
 const shopWaLink=()=>{const wn=waNum(site.wa);if(wn)$("waChat").href="https://wa.me/94"+wn.slice(1)+"?text="+encodeURIComponent(Lang.lang==="si"?"ආයුබෝවන් කඩමල්ල! ":"Hi Kadamalla Stores! ")};
 $("waChat").addEventListener("click",shopWaLink);
+// loose items of the shop as slanted photo strips in the big box on Home (class its), each with its name and price; a tap opens the item.
+// [id, the point of the photo to keep in view, zoom]: five show, the rest are spares. An item shows only while it is in the shop, in stock
+// and has a photo. The admin's own photo or a festival look takes their place; too few items: the drawn basket.
+const HST=[[1041,"35% 30%",1.1],[1025,"88% 66%",1.4],[1073,"40% 50%",1.1],[1011,"50% 38%",1.45],[1016,"50% 45%",1.35],[1015,"45% 45%",1.25],[1014,"50% 52%",1.5],[1017,"50% 40%",1.3],[1075,"50% 50%",1.35]];
+const drawHeroIt=fest=>{
+  const L=fest||site.heroImg?[]:HST.map(([id,o,z])=>({p:P.find(p=>p.id===id),o,z})).filter(x=>x.p&&pimg[x.p.id]&&!isOut(x.p.id)).slice(0,5),on=L.length>2,el=$("heroIt");
+  el.closest(".hero").classList.toggle("its",on);
+  const h=on?L.map(({p,o,z})=>`<button type="button" data-add="${p.id}"><img src="${pimg[p.id]}" alt="" style="--o:${o};--z:${z}"><span><b>${esc(fullN(p))}</b><i>${rs(p.price)}</i><small>${esc(p.size)}</small></span></button>`).join(""):"";
+  if(el.dataset.h!==h){el.dataset.h=h;el.innerHTML=h}
+  return on;
+};
 const drawSite=()=>{
   const ad=$("homeAd"),on=adState(site.ad)==="on";ad.hidden=!on;ad.innerHTML=on?adHtml(site.ad):"";
   // the event posters are only drawn again when they change, so they do not slide in again on every shop update

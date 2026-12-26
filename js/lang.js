@@ -28,8 +28,9 @@ const Lang=(()=>{
     "Groceries delivered to your door.":"ඔබේ ගෙදරටම බඩු ගෙනැවිත් දෙනවා.",
     "Spices, rice, sugar, noodles and more. You order, we deliver.":"කුළුබඩු, හාල්, සීනි, නූඩ්ල්ස් සහ තවත් බොහෝ දේ. ඔබ ඇණවුම් කරන්න, අපි ගෙදරටම ගෙනැවිත් දෙන්නම්.",
     "Shop now":"දැන්ම බඩු ගන්න","See offers":"දීමනා බලන්න","Shop":"බඩු ගන්න","See all":"සියල්ල බලන්න","See":"බලන්න",
-    "Shop sections":"බඩු කොටස්","Rice, spices and home needs":"හාල්, කුළුබඩු සහ ගෙදරට ඕන දේවල්","For today's cooking":"අදට උයන්න","For tea time and parties":"තේ වෙලාවට සහ උත්සවවලට",
-    "For school and office":"පාසලට සහ කාර්යාලයට","For going out":"ගමන් බිමන් යන්න",
+    "Shop sections":"බඩු කොටස්",
+    "Nothing here yet":"තාම බඩු නැහැ","New items are coming soon.":"අලුත් බඩු ඉක්මනින් එනවා.","Back to home":"මුල් පිටුවට",
+    "Made at home by bakers near you. Each baker's cakes are a separate order.":"ඔබ ළඟ අය ගෙදර හදන කේක්. එක් එක් කෙනාගේ කේක් වෙනම ඇණවුමක්.","Home-made cakes are coming soon":"ගෙදර හදන කේක් ඉක්මනින් එනවා","Bakers near you will sell their cakes here.":"ඔබ ළඟ කේක් හදන අයගේ කේක් මෙතනින් ගන්න පුළුවන් වෙනවා.","The cakes did not load":"කේක් පෙන්වන්න බැරි වුණා","Please check your internet and try again.":"Internet එක බලලා නැවත උත්සාහ කරන්න.","Loading…":"පොඩ්ඩක් ඉන්න…","Not available now":"දැන් නැහැ","Not available":"දැන් නැහැ","Ready now":"දැන් ලෑස්තියි",
     "Shop by category":"වර්ග අනුව බඩු","Popular products":"වැඩිපුර ගන්නා බඩු","Popular":"ජනප්‍රියයි",
     "Ready packs":"සූදානම් බඩු මලු","Ready pack":"සූදානම් බඩු මල්ල","See items":"බඩු බලන්න",
     "Add a full pack in one tap, or tap See items to change the amounts first.":"එක පාරක් ඔබලා මුළු මල්ලම දමන්න. ප්‍රමාණ වෙනස් කරන්න ඕන නම් \"බඩු බලන්න\" ඔබන්න.",
@@ -228,7 +229,7 @@ const Lang=(()=>{
   // the same English with another Sinhala word in one place (first match wins)
   // the section names only on their tiles and page title: a category with the same name stays as it is
   const CTX=[[".tabs a,.nav a,.drawer nav a",{"Home":"මුල් පිටුව"}],
-    ["#secs,#pTitle.sct",{"Grocery":"ගෙදර බඩු","Vegetables":"එළවළු","Cakes":"කේක්","Books and pencils":"පොත් සහ පැන්සල්","Shoes and bags":"සපත්තු සහ බෑග්"}]];
+    ["#secs,#pTitle.sct,#ckBody .sct",{"Grocery":"ගෙදර බඩු","Vegetables":"එළවළු","Cakes":"කේක්","Books and pencils":"පොත් සහ පැන්සල්","Shoes and bags":"සපත්තු සහ බෑග්"}]];
   // English with names in it (area, customer): [pattern, Sinhala maker]
   const PAT=[
     [/^Welcome(?: back)?, (.+)!$/,m=>`ආයුබෝවන් ${m[1]}!`],
@@ -236,6 +237,7 @@ const Lang=(()=>{
     [/^Google is linked\. Welcome, (.+)!$/,m=>`Google සම්බන්ධ කළා. ආයුබෝවන් ${m[1]}!`],
     [/^Hi (.+), your Facebook is connected\.$/,m=>`ආයුබෝවන් ${m[1]}, ඔබේ Facebook එක සම්බන්ධ කළා.`],
     [/^Hi (.+), your Google account is connected\.$/,m=>`ආයුබෝවන් ${m[1]}, ඔබේ Google ගිණුම සම්බන්ධ කළා.`],
+    [/^Home baker · (.+)$/,m=>`ගෙදර කේක් හදන කෙනෙක් · ${tr(m[1])||m[1]}`],
     [/^Hi (.+)$/,m=>`ආයුබෝවන් ${m[1]}`],
     [/^(.+) \+(\d+) more$/,m=>`${m[1]} +තව ${m[2]}`],
     [/^Size of (.+)$/,m=>`${m[1]} ප්‍රමාණය`],

@@ -226,7 +226,7 @@ const drawFest=()=>{
   $("festHi").hidden=!f;if(f&&$("festHi").dataset.f!==f){$("festHi").dataset.f=f;$("festHi").textContent=FEST[f].hi}
   $("festYr").textContent=festYear();
   // the shop's own photo stays when there is one; only the drawing changes. The New Year city is the back of the whole box, so it stays behind the photo
-  const art=site.heroImg&&f!=="ny"?"":f?FEST[f].art:"heroSvg";
+  const its=drawHeroIt(f),art=its||site.heroImg&&f!=="ny"?"":f?FEST[f].art:"heroSvg";
   for(const id of ["heroSvg","festX","festN"])$(id).style.display=id===art?"":"none";
   // nothing falls while people pack, pay or log in
   festAnim(f,b.classList.contains("on-pack")||b.classList.contains("on-co"));

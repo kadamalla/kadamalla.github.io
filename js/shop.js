@@ -61,8 +61,11 @@ const drawGrid=()=>{
   const isS=!!sc&&!st.q&&(one||st.cat==="all");$("pTitle").classList.toggle("sct",isS);
   $("pTitle").textContent=isS?sc.n:st.offers&&st.cat==="all"?"Offers":st.cat==="all"?"Products":CATS[st.cat][0];
   $("pCount").textContent=T.length?T.length+(T.length===1?" kind":" kinds"):cards.length+(cards.length===1?" item":" items");
-  $("vProducts").classList.toggle("kview",!!T.length);
+  // a section with nothing in it yet: a short message instead of an empty list
+  const none=isS&&!SK.length;if(none)$("pCount").textContent="";
+  $("vProducts").classList.toggle("kview",!!T.length);$("vProducts").classList.toggle("secnone",none);
   $("grid").innerHTML=T.length?T.map(kindHTML).join("")+(cards.length?`<h2 class="gsub">Other ${esc(CATS[st.cat][0].toLowerCase())}</h2>`+cards.map(({p,L})=>cardHTML(p,L)).join(""):"")
+    :none?`<div class="empty"><b>Nothing here yet</b>New items are coming soon.<br><a href="#home" class="cta" style="margin-top:14px">Back to home</a></div>`
     :cards.length?cards.map(({p,L})=>cardHTML(p,L)).join(""):`<p class="empty"><b>No items found</b>Try another word, or tap "All".</p>`;
   drawPop();
 };

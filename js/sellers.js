@@ -57,7 +57,7 @@ const selDemo=(p,b)=>{
     const it={name:b.name,size:b.size,about:b.about,price:b.price,mode:b.mode,lead:b.mode==="pre"?b.lead:0,stock:b.stock!==false,pic:typeof b.pic==="string"?b.pic:"",changed:Date.now()};
     let r;
     if(b.id){r=D.items.find(i=>i.id===b.id&&(admin||i.seller===sellerId));if(!r)return no("This item was not found. It may have been deleted.","",404);Object.assign(r,it)}
-    else{if(admin)return no("This item was not found.","",404);if(n(sellerId)>=100)return no("You can have up to 100 items.");
+    else{if(admin){const s=D.sellers.find(x=>x.id===b.seller);if(!s)return no("This seller was not found.","",404);sellerId=s.id}if(n(sellerId)>=100)return no("You can have up to 100 items.");
       r={id:Math.max(0,...D.items.map(i=>i.id))+1,seller:sellerId,hidden:false,...it};D.items.unshift(r)}
     return full()||ok({item:clone(r)});
   };
@@ -166,6 +166,7 @@ const loadAS=()=>selABusy||(selABusy=(async()=>{
   if(j.ok){selA={sellers:j.sellers||[],items:j.items||[],min:j.min??5000};selAErr=""}
   else if(admFail(j))return;else selAErr=j.err;
   if(!$("vAdmS").hidden)drawAS();
+  if(!$("vAdmP").hidden){drawAps();if(!$("apCakes").hidden)drawCk(true)}
 })());
 const selAFail=j=>{if(!admFail(j))toast(j.err)};
 const drawAS=()=>{
@@ -225,16 +226,19 @@ $("slList").addEventListener("click",async e=>{
   if(!j.ok)return selAFail(j);
   selA.sellers=selA.sellers.filter(x=>x.id!==s.id);selA.items=selA.items.filter(i=>i.seller!==s.id);if(selAEd===s.id){selAEd=null;slFormFill(null)}drawAS();toast(s.name+" removed");
 });
+// the admin's Hide / Show and Remove buttons on an item card. re: draws the list again
+const selIAct=async(b,it,re)=>{
+  if(b.matches("[data-ihide]")){b.disabled=true;const j=await selApi("/admin/seller/item/hide",{id:it.id,hidden:!it.hidden});b.disabled=false;
+    if(!j.ok)return selAFail(j);it.hidden=j.hidden;toast(it.name+(it.hidden?" is hidden from customers":" is shown to customers"));re();return}
+  if(!confirm("Remove "+it.name+"? This can't be undone."))return;
+  b.disabled=true;const j=await selApi("/admin/seller/item/delete",{id:it.id});b.disabled=false;
+  if(!j.ok)return selAFail(j);selA.items=selA.items.filter(i=>i!==it);re();toast(it.name+" removed");
+};
 $("slItems").addEventListener("click",async e=>{
   if(e.target.closest("[data-cancel]")){selIEd=null;drawAS();return}
   const r=e.target.closest("[data-iid]");if(!r||!selA)return;const it=selA.items.find(i=>i.id===+r.dataset.iid);if(!it)return;
   if(e.target.closest("[data-iedit]")){selIEd=it.id;drawAS();const F=$("slItems").querySelector("form.slform");if(F)F.elements.name.focus();return}
-  const b=e.target.closest("[data-ihide],[data-idel]");if(!b||b.disabled)return;
-  if(b.matches("[data-ihide]")){b.disabled=true;const j=await selApi("/admin/seller/item/hide",{id:it.id,hidden:!it.hidden});b.disabled=false;
-    if(!j.ok)return selAFail(j);it.hidden=j.hidden;toast(it.name+(it.hidden?" is hidden from customers":" is shown to customers"));drawAS();return}
-  if(!confirm("Remove "+it.name+"? This can't be undone."))return;
-  b.disabled=true;const j=await selApi("/admin/seller/item/delete",{id:it.id});b.disabled=false;
-  if(!j.ok)return selAFail(j);selA.items=selA.items.filter(i=>i!==it);drawAS();toast(it.name+" removed");
+  const b=e.target.closest("[data-ihide],[data-idel]");if(b&&!b.disabled)selIAct(b,it,drawAS);
 });
 $("slItems").addEventListener("submit",async e=>{
   const F=e.target.closest("form.slform");if(!F)return;e.preventDefault();if(F._busy)return;
@@ -246,6 +250,45 @@ $("slItems").addEventListener("submit",async e=>{
   Object.assign(it,j.item);selIEd=null;drawAS();toast(it.name+" saved");
 });
 selFormWire($("slItems"),()=>selAS(selAOpen));
+
+// ================= admin Products & prices > Cakes =================
+// the same sellers' items, all bakers on one page. ckE: "new", the id of the cake being changed, or null; ckS: the seller of a new cake
+let ckE=null,ckS=0;
+const ckSel=()=>selAS(ckS)||selA.sellers[0];
+const drawCk=keep=>{
+  const B=$("apCakes");
+  if(!selA){$("apCount").textContent="";B.innerHTML=selAErr?`<p class="hint">${esc(selAErr)}</p><button type="button" class="addbtn" data-ckre>Try again</button>`:`<p class="hint">Loading cakes…</p>`;return}
+  const S=selA.sellers,I=selA.items;
+  $("apCount").textContent=I.length+(I.length===1?" cake":" cakes");
+  if(keep&&ckE!==null&&B.querySelector("form.slform"))return;   // a form being filled is not lost
+  if(!S.length){ckE=null;B.innerHTML=`<p class="hint">Home-made cakes are sold by sellers. Add a seller first, then their cakes show here.</p><a class="lnk" href="#admin/sellers">+ Add a seller</a>`;return}
+  if(ckE==="new")ckS=ckSel().id;
+  B.innerHTML=(ckE==="new"?`<div class="slit edit" data-ckn>${S.length>1?`<label class="f">Seller<select data-cks>${S.map(s=>`<option value="${s.id}"${s.id===ckS?" selected":""}>${esc(s.name)}</option>`).join("")}</select></label>`:`<h3 class="slh">${esc(S[0].name)}</h3>`}${selItemForm(null,ckSel())}</div>`:`<button type="button" class="addbtn" data-cknew>+ Add a cake</button>`)
+    +S.map(s=>`<div class="ckg"><h3 class="slh">${esc(s.name)}${s.hidden?` <em class="sltag no">Hidden</em>`:""}</h3>${I.filter(i=>i.seller===s.id).map(it=>ckE===it.id?`<div class="slit edit" data-iid="${it.id}">${selItemForm(it,s)}</div>`:selItemCard(it,s)).join("")||`<p class="hint">No cakes yet.</p>`}</div>`).join("")
+    +`<a class="lnk" href="#admin/sellers">Add or change sellers</a>`;
+  const F=B.querySelector("form.slform"),it=I.find(i=>i.id===ckE);if(F)selSiteLine(F,it?selAS(it.seller):ckSel());
+};
+const ckFocus=()=>{const F=$("apCakes").querySelector("form.slform");if(F)F.elements.name.focus()};
+$("apCakes").addEventListener("click",e=>{
+  if(e.target.closest("[data-ckre]")){selAErr="";drawCk();loadAS();return}
+  if(e.target.closest("[data-cknew]")){ckE="new";drawCk();ckFocus();return}
+  if(e.target.closest("[data-cancel]")){ckE=null;drawCk();return}
+  const r=e.target.closest("[data-iid]"),it=r&&selA&&selA.items.find(i=>i.id===+r.dataset.iid);if(!it)return;
+  if(e.target.closest("[data-iedit]")){ckE=it.id;drawCk();ckFocus();return}
+  const b=e.target.closest("[data-ihide],[data-idel]");if(b&&!b.disabled)selIAct(b,it,()=>{drawAps();drawCk(true)});
+});
+$("apCakes").addEventListener("change",e=>{if(!e.target.matches("[data-cks]"))return;ckS=+e.target.value;const F=$("apCakes").querySelector("form.slform");if(F)selSiteLine(F,ckSel())});
+$("apCakes").addEventListener("submit",async e=>{
+  const F=e.target.closest("form.slform");if(!F)return;e.preventDefault();if(F._busy||!selA)return;
+  const isNew=ckE==="new",it=isNew?null:selA.items.find(i=>i.id===ckE);if(!isNew&&!it)return;
+  const b={...selFormRead(F),pic:selPicOf(F,"pic",it&&it.pic),...(it?{id:it.id}:{seller:ckSel().id})},x=selItemErr(b);if(x)return selBad(F,x);
+  F._busy=true;const m=F.querySelector(".msg");m.textContent="Saving…";m.className="msg";
+  const j=await selApi("/admin/seller/item",b);F._busy=false;
+  if(!j.ok){if(!admFail(j))selBad(F,j);return}
+  if(it)Object.assign(it,j.item);else selA.items.unshift(j.item);
+  if(F.isConnected)ckE=null;drawAps();drawCk(true);toast(j.item.name+(it?" saved":" added"));
+});
+selFormWire($("apCakes"),()=>{if(!selA)return null;const it=selA.items.find(i=>i.id===ckE);return it?selAS(it.seller):ckSel()});
 
 // ================= seller panel (#seller) =================
 let selSrv;                         // real shop: undefined = not checked yet, null = not logged in, else the seller
