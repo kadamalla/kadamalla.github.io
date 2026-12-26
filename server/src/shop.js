@@ -66,7 +66,7 @@
    Photos are made small in the browser and kept in the database (table pics). */
 
 import { checkGoogleToken } from "./google.js";
-import { now, key, fmt, json, fail, sha256, randomToken, googleId, readHexCookie } from "./util.js";
+import { now, key, fmt, json, fail, sha256, randomToken, googleId, readHexCookie, once } from "./util.js";
 import { CATS, OLD_CATS, TYPE_OF, SHAPES, PRODUCTS, PACKS, SITE, AREAS, SLOTS } from "./seed.js";
 
 // same numbers as the shop pages (js/data.js, js/home.js). MIN: the minimum order when the admin has not set one
@@ -86,7 +86,7 @@ const SECS = ["grocery", "veg", "cakes", "books", "shoes"];
 
 // ---------- the first products and settings (once) ----------
 let seeded = null;
-function ensureShop(db) {
+export function ensureShop(db) {
   if (!seeded) seeded = (async () => {
     if (await db.prepare("SELECT v FROM kv WHERE k = 'seeded'").first()) {
       if (!await db.prepare("SELECT v FROM kv WHERE k = 'cats'").first()) await moveToCats(db);
@@ -436,15 +436,22 @@ const adminList = env => String(env.ADMIN_EMAILS || "").toLowerCase().split(/[\s
 const admCookie = (v, age) => `${ADM_COOKIE}=${v}; Path=/api/; Max-Age=${age}; HttpOnly; Secure; SameSite=Strict`;
 
 // the admin's email, or null. The email must still be in ADMIN_EMAILS (remove it there to lock someone out).
-export async function currentAdmin(req, env) {
+export const currentAdmin = (req, env) => once(req, "admin", async () => {
   const token = readHexCookie(req, ADM_COOKIE);
   if (!token) return null;
   const row = await env.DB.prepare("SELECT email, exp FROM admin_sessions WHERE token = ?").bind(await sha256(token)).first();
-  if (!row || row.exp < now() || !adminList(env).includes(row.email)) return null;
-  return row.email;
-}
+  if (!row || row.exp < now()) return null;
+  // ADMIN_EMAILS is a secret of the gateway only. A server behind it (BEHIND_GATEWAY, no public
+  // address) does not have the list: the gateway checked the email before it sent the request on.
+  const list = adminList(env);
+  if (env.BEHIND_GATEWAY === "1" && !list.length) return row.email;
+  return list.includes(row.email) ? row.email : null;
+});
 
-async function adminLogin(env, body) {
+// these three run in the gateway (login.js): they need ADMIN_EMAILS
+export const adminMe = async (req, env) => json({ ok: true, admin: await currentAdmin(req, env), google: googleId(env) });
+
+export async function adminLogin(env, body) {
   if (!googleId(env)) return fail("Google login is not ready yet.");
   if (!adminList(env).length) return fail("The admin is not set up yet (ADMIN_EMAILS).", 500);
   const g = await checkGoogleToken(env, String(body.credential || ""));
@@ -458,7 +465,7 @@ async function adminLogin(env, body) {
   return json({ ok: true, admin: g.email }, 200, { "set-cookie": admCookie(token, ADM_LIFE) });
 }
 
-async function adminLogout(req, env) {
+export async function adminLogout(req, env) {
   const token = readHexCookie(req, ADM_COOKIE);
   if (token) await env.DB.prepare("DELETE FROM admin_sessions WHERE token = ?").bind(await sha256(token)).run();
   return json({ ok: true }, 200, { "set-cookie": admCookie("", 0) });
@@ -1278,21 +1285,53 @@ async function report(env, url) {
 }
 
 // ---------- routes ----------
-// GET requests. me() gives the logged-in customer or null.
-export async function shopGet(req, env, url, me) {
+const noAdmin = () => fail("Please log in as the shop admin.", 401, { admin: true });
+const noUser = () => fail("Please log in again.", 401, { restart: true });
+
+// ----- the shop server (services/shop): products, photos and settings -----
+export async function shopGet(req, env, url) {
   const p = url.pathname, db = env.DB;
   if (p.startsWith("/api/pic/")) return servePic(env, url);
-  await ensureShop(db);
   if (p === "/api/shop") return json(await shopData(db));
+  if (p === "/api/admin/costs") {
+    if (!await currentAdmin(req, env)) return noAdmin();
+    const [rows, share] = await Promise.all([db.prepare("SELECT id, cost, auto FROM products WHERE cost > 0 OR auto = 0").all(), getShare(db)]);
+    const R = rows.results;
+    return json({ ok: true, costs: Object.fromEntries(R.filter(r => r.cost > 0).map(r => [r.id, r.cost])), manual: R.filter(r => r.auto === 0).map(r => r.id), share });
+  }
+  return null;
+}
+
+export async function shopPost(req, env, url, body) {
+  const p = url.pathname;
+  if (!p.startsWith("/api/admin/")) return null;
+  if (!await currentAdmin(req, env)) return noAdmin();
+  if (p === "/api/admin/product") return saveProduct(env, body);
+  if (p === "/api/admin/product/delete") return deleteProduct(env, body);
+  if (p === "/api/admin/product/move") return moveProducts(env, body);
+  if (p === "/api/admin/packs") return savePacks(env, body);
+  if (p === "/api/admin/cats") return saveCats(env, body);
+  if (p === "/api/admin/site") return saveSite(env, body);
+  if (p === "/api/admin/delivery") return saveDelivery(env, body);
+  if (p === "/api/admin/share") return saveShare(env, body);
+  if (p === "/api/admin/products/bulk") return bulkProducts(env, body);
+  if (p === "/api/admin/prices") return savePrices(env, body);
+  return null;
+}
+
+// ----- the orders server (services/orders): orders, the wallet and the money report -----
+// me() gives the logged-in customer or null
+export async function ordersGet(req, env, url, me) {
+  const p = url.pathname, db = env.DB;
   if (p === "/api/orders/mine") {
     const u = await me();
-    if (!u) return fail("Please log in again.", 401, { restart: true });
+    if (!u) return noUser();
     const rows = (await db.prepare("SELECT no, status, data FROM orders WHERE phone = ? ORDER BY created DESC LIMIT 50").bind(u.key).all()).results;
     return json({ ok: true, orders: rows.map(orderOut).filter(Boolean).map(pubOrder) });
   }
   if (p === "/api/wallet") {
     const u = await me();
-    if (!u) return fail("Please log in again.", 401, { restart: true });
+    if (!u) return noUser();
     const [b, h] = await db.batch([
       db.prepare(`SELECT (${BAL}) AS b`).bind(u.key),
       db.prepare("SELECT no, status, created, json_extract(data, '$.wal') AS wal, json_extract(data, '$.wuse') AS wuse FROM orders " +
@@ -1301,54 +1340,27 @@ export async function shopGet(req, env, url, me) {
     return json({ ok: true, bal: Math.round(+b.results[0]?.b || 0),
       hist: h.results.map(x => ({ no: x.no, st: x.status, at: x.created, wal: +x.wal || 0, use: +x.wuse || 0 })) });
   }
-  if (p === "/api/admin/me") return json({ ok: true, admin: await currentAdmin(req, env), google: googleId(env) });
   if (p === "/api/admin/orders") {
-    if (!await currentAdmin(req, env)) return fail("Please log in as the shop admin.", 401, { admin: true });
+    if (!await currentAdmin(req, env)) return noAdmin();
     const rows = (await db.prepare("SELECT no, status, data FROM orders ORDER BY created DESC LIMIT 300").all()).results;
     return json({ ok: true, orders: rows.map(orderOut).filter(Boolean) });
   }
-  if (p === "/api/admin/report" || p === "/api/admin/costs") {
-    if (!await currentAdmin(req, env)) return fail("Please log in as the shop admin.", 401, { admin: true });
-    if (p === "/api/admin/report") return report(env, url);
-    const [rows, share] = await Promise.all([db.prepare("SELECT id, cost, auto FROM products WHERE cost > 0 OR auto = 0").all(), getShare(db)]);
-    const R = rows.results;
-    return json({ ok: true, costs: Object.fromEntries(R.filter(r => r.cost > 0).map(r => [r.id, r.cost])), manual: R.filter(r => r.auto === 0).map(r => r.id), share });
-  }
+  if (p === "/api/admin/report") return await currentAdmin(req, env) ? report(env, url) : noAdmin();
   return null;
 }
 
-// POST requests (the body is already read)
-export async function shopPost(req, env, url, body, me) {
+export async function ordersPost(req, env, url, body, me) {
   const p = url.pathname;
-  if (p === "/api/order") {
-    await ensureShop(env.DB);
+  if (p === "/api/order" || p === "/api/order/cancel") {
     const u = await me();
-    if (!u) return fail("Please log in again.", 401, { restart: true });
-    return placeOrder(env, u, body);
-  }
-  if (p === "/api/order/cancel") {
-    const u = await me();
-    if (!u) return fail("Please log in again.", 401, { restart: true });
-    return cancelMine(env, u, body);
+    if (!u) return noUser();
+    return p === "/api/order" ? placeOrder(env, u, body) : cancelMine(env, u, body);
   }
   if (!p.startsWith("/api/admin/")) return null;
-  if (p === "/api/admin/login") return adminLogin(env, body);
-  if (p === "/api/admin/logout") return adminLogout(req, env);
-  if (!await currentAdmin(req, env)) return fail("Please log in as the shop admin.", 401, { admin: true });
-  await ensureShop(env.DB);
-  if (p === "/api/admin/product") return saveProduct(env, body);
-  if (p === "/api/admin/product/delete") return deleteProduct(env, body);
-  if (p === "/api/admin/product/move") return moveProducts(env, body);
-  if (p === "/api/admin/packs") return savePacks(env, body);
-  if (p === "/api/admin/cats") return saveCats(env, body);
-  if (p === "/api/admin/site") return saveSite(env, body);
-  if (p === "/api/admin/delivery") return saveDelivery(env, body);
+  if (!await currentAdmin(req, env)) return noAdmin();
   if (p === "/api/admin/order/status") return setStatus(env, body);
   if (p === "/api/admin/order/items") return editItems(env, body);
   if (p === "/api/admin/cash") return cashIn(env, body);
-  if (p === "/api/admin/share") return saveShare(env, body);
-  if (p === "/api/admin/products/bulk") return bulkProducts(env, body);
-  if (p === "/api/admin/prices") return savePrices(env, body);
   return null;
 }
 

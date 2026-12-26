@@ -1,5 +1,6 @@
-# server/wrangler.toml  (Cloudflare settings for the Kadamalla server)
-# The Worker answers /api/... and serves the shop files from the folder above.
+# server/wrangler.toml  (Cloudflare settings for the Kadamalla API Gateway and login)
+# This Worker gets every request: it serves the shop files from the folder above, checks
+# /api/... requests and sends them to the shop, orders and sellers servers (server/services).
 
 name = "kadamalla"
 main = "src/index.js"
@@ -21,6 +22,37 @@ binding = "DB"
 database_name = "kadamalla"
 database_id = "7930a210-24d8-4b2d-a59d-6d469bdd5ffd"   # from: npx wrangler d1 create kadamalla
 
+# The servers behind the gateway. While these lines are off (#), the gateway runs the three
+# servers inside itself. Turn them on only AFTER the three Workers exist in Cloudflare
+# (SETUP.md, Part 7): a deploy fails when a Worker named here is missing.
+#[[services]]
+#binding = "SHOP"
+#service = "kadamalla-shop"
+#
+#[[services]]
+#binding = "ORDERS"
+#service = "kadamalla-orders"
+#
+#[[services]]
+#binding = "SELLERS"
+#service = "kadamalla-sellers"
+
+# Limits for one network (IP address) in one minute. Many customers of one mobile company can
+# share an address, so keep them high. Photos are not counted.
+[[ratelimits]]
+name = "RL_API"                   # all /api/... requests
+namespace_id = "1001"
+[ratelimits.simple]
+limit = 600
+period = 60
+
+[[ratelimits]]
+name = "RL_LOGIN"                 # login tries
+namespace_id = "1002"
+[ratelimits.simple]
+limit = 60
+period = 60
+
 [vars]
 WA_PHONE_ID = "1579934681859726"  # WhatsApp > API Setup > "Phone number ID"
 WA_TEMPLATE = "kadamalla_login"   # your approved Authentication template
@@ -35,6 +67,7 @@ GOOGLE_CLIENT_ID = "188631108146-ka74epo9iidmvtk1f6j5rouf632cdmar.apps.googleuse
 # Secrets (never write them in this file):
 #   npx wrangler secret put WA_TOKEN      the permanent WhatsApp access token
 #   npx wrangler secret put OTP_SECRET    any long random text
+#   npx wrangler secret put ADMIN_EMAILS  the Google emails of the shop admins
 #   npx wrangler secret put FB_APP_SECRET the Meta "App secret" (for Facebook login)
 #   npx wrangler secret put WA_APP_SECRET   the "App secret" of the Meta app that has WhatsApp (free WhatsApp login)
 #   npx wrangler secret put WA_VERIFY_TOKEN any long random text, the same as on Meta's webhook page (free WhatsApp login)
