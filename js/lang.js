@@ -28,6 +28,8 @@ const Lang=(()=>{
     "Groceries delivered to your door.":"ඔබේ ගෙදරටම බඩු ගෙනැවිත් දෙනවා.",
     "Spices, rice, sugar, noodles and more. You order, we deliver.":"කුළුබඩු, හාල්, සීනි, නූඩ්ල්ස් සහ තවත් බොහෝ දේ. ඔබ ඇණවුම් කරන්න, අපි ගෙදරටම ගෙනැවිත් දෙන්නම්.",
     "Shop now":"දැන්ම බඩු ගන්න","See offers":"දීමනා බලන්න","Shop":"බඩු ගන්න","See all":"සියල්ල බලන්න","See":"බලන්න",
+    "Shop sections":"බඩු කොටස්","Rice, spices and home needs":"හාල්, කුළුබඩු සහ ගෙදරට ඕන දේවල්","For today's cooking":"අදට උයන්න","For tea time and parties":"තේ වෙලාවට සහ උත්සවවලට",
+    "For school and office":"පාසලට සහ කාර්යාලයට","For going out":"ගමන් බිමන් යන්න",
     "Shop by category":"වර්ග අනුව බඩු","Popular products":"වැඩිපුර ගන්නා බඩු","Popular":"ජනප්‍රියයි",
     "Ready packs":"සූදානම් බඩු මලු","Ready pack":"සූදානම් බඩු මල්ල","See items":"බඩු බලන්න",
     "Add a full pack in one tap, or tap See items to change the amounts first.":"එක පාරක් ඔබලා මුළු මල්ලම දමන්න. ප්‍රමාණ වෙනස් කරන්න ඕන නම් \"බඩු බලන්න\" ඔබන්න.",
@@ -224,7 +226,9 @@ const Lang=(()=>{
     "This is a demo. No data is sent.":"මෙය පරීක්ෂණ අඩවියක්. කිසිම තොරතුරක් යවන්නේ නැහැ.","The products and prices on this page are samples.":"මේ පිටුවේ බඩු සහ මිල උදාහරණ පමණයි.",
   };
   // the same English with another Sinhala word in one place (first match wins)
-  const CTX=[[".tabs a,.nav a,.drawer nav a",{"Home":"මුල් පිටුව"}]];
+  // the section names only on their tiles and page title: a category with the same name stays as it is
+  const CTX=[[".tabs a,.nav a,.drawer nav a",{"Home":"මුල් පිටුව"}],
+    ["#secs,#pTitle.sct",{"Grocery":"ගෙදර බඩු","Vegetables":"එළවළු","Cakes":"කේක්","Books and pencils":"පොත් සහ පැන්සල්","Shoes and bags":"සපත්තු සහ බෑග්"}]];
   // English with names in it (area, customer): [pattern, Sinhala maker]
   const PAT=[
     [/^Welcome(?: back)?, (.+)!$/,m=>`ආයුබෝවන් ${m[1]}!`],

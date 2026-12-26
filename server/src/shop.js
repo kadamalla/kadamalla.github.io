@@ -4,7 +4,8 @@
 
    Customer and shop page:
      GET  /api/shop              products and settings      -> {ok, products, packs, site, areas, slots, cats, share}
-                                 cats: [{k, n, c, t, i}] key, name, colour, kinds (in this order), tile photo ("" = the top product's photo)
+                                 cats: [{k, n, c, t, i, s?}] key, name, colour, kinds (in this order), tile photo ("" = the top product's photo),
+                                 s: its section on the home page (grocery, veg, cakes, books, shoes)
                                  share: {on}. product.wal: wallet cents for one (0 = none)
      GET  /api/pic/<key>?v=..    a photo (product, pack, category, home page)
      POST /api/order             {items:[[id,qty]], area, addr, note, day, slot, name, pay, lat?, lng?, packs?:[{id, items:[[id,qty]]}], total?, wuse?}
@@ -25,12 +26,13 @@
                                  auto: true = the price follows the shop price and cost again (see Customer share)
                                  A new product may leave out the price when the customer share is on and it has a shop price
                                  and a cost: it gets the auto price.
-     POST /api/admin/cats        {cats:[{k?, n, c, t:[kinds], i?, ti?:{kind: photo}}], ren?:[[k, old kind, new kind]]} -> {ok, cats, products?}
+     POST /api/admin/cats        {cats:[{k?, n, c, t:[kinds], i?, ti?:{kind: photo}, s?}], ren?:[[k, old kind, new kind]]} -> {ok, cats, products?}
                                  i: the tile photo (its /api/pic url, a new photo, or "" for none)
                                  a new category has no k. A category or kind that still has products can not be removed.
      GET  /api/admin/costs       -> {ok, costs: {id: cost}, manual: [ids of prices typed by hand], share: {on, off, wal}}
      POST /api/admin/share       {on, off, wal} -> {ok, share, n, products}   (n = prices changed)
      POST /api/admin/product/delete {id} or {ids: [id, ...]} (up to 500) -> {ok, n}   (n = products removed)
+     POST /api/admin/product/move {ids: [id, ...], cat} (up to 500) -> {ok, n, products}   (n = products moved)
      POST /api/admin/products/bulk {items: [...], learn?} -> {ok, added, updated, costs, cats?, products}
                                  many products from a pasted list (see bulkProducts). {get: true} -> {ok, learn}
      POST /api/admin/prices      {items:[{id, cost?, old?, price?, auto?: true, was:{cost, old, price, auto}}], share?:{on, off}}
@@ -78,7 +80,9 @@ const PIC_MAX = 1500000;                  // characters of one photo (about 1.1 
 const PIC_RE = /^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/]+=*)$/;
 const PIC_KEY = /^(p-\d{1,15}|k-\d{1,15}|c-[a-z0-9]{1,24}|t-[a-z0-9]{1,24}-[a-z0-9]{1,8}|s[lci]-\d{1,15}|hero|ad|ev[0-2])$/;
 const SH = { hal: "sack", biscuits: "box", drinks: "bottle", choc: "box", sauce: "bottle", home: "box" };
-const MAX_CATS = 20, MAX_TYPES = 40;
+const MAX_CATS = 40, MAX_TYPES = 40;
+// the big section tiles on the home page (the same keys are in js/data.js, SECS)
+const SECS = ["grocery", "veg", "cakes", "books", "shoes"];
 
 // ---------- the first products and settings (once) ----------
 let seeded = null;
@@ -628,7 +632,8 @@ async function bulkProducts(env, b) {
         const base = catN.toLowerCase().replace(/[^a-z0-9]+/g, "").slice(0, 16) || "cat";
         let k = base; for (let j = 2; cats.some(y => y.k === k); j++) k = base + j;
         const col = NEW_COLS.find(h => !cats.some(y => y.c === h)) || NEW_COLS[cats.length % NEW_COLS.length];
-        c = { k, n: catN, c: col, t: [], i: "" }; cats.push(c); catsChanged = true;
+        c = { k, n: catN, c: col, t: [], i: "" }; if (SECS.includes(b.sec)) c.s = b.sec;
+        cats.push(c); catsChanged = true;
       }
     }
     if (!c || type === null) return row("category");
@@ -802,7 +807,12 @@ async function saveCats(env, b) {
       if (u === false) return fail(`${n}: the photo of "${v}" could not be saved. Please try another photo.`, 400, { cat: i, field: "ti" });
       if (u) ti[v] = u;
     }
-    out.push(Object.keys(ti).length ? { k, n, c: col, t, i: img, ti } : { k, n, c: col, t, i: img });
+    const o = { k, n, c: col, t, i: img };
+    if (Object.keys(ti).length) o.ti = ti;
+    // the section; none sent (an older page): keep the one it has
+    const s = SECS.includes(c.s) ? c.s : (old.find(x => x.k === k) || {}).s;
+    if (s) o.s = s;
+    out.push(o);
   }
   // photos of categories that were removed
   for (const c of old) if (!out.some(x => x.k === c.k)) steps.push(db.prepare("DELETE FROM pics WHERE k = ?").bind("c-" + c.k));
@@ -851,6 +861,26 @@ async function deleteProduct(env, b) {
   let n = 0;
   for (let i = 0; i < out.length; i += 2) n += (out[i].meta && out[i].meta.changes) || 0;
   return json({ ok: true, n });
+}
+
+// Move products to another category together: {ids, cat}. A kind the new category does not have is taken off.
+async function moveProducts(env, b) {
+  const db = env.DB;
+  if (!Array.isArray(b.ids) || b.ids.length < 1 || b.ids.length > 500) return fail("Choose from 1 to 500 products.", 400);
+  const ids = [...new Set(b.ids.map(v => int(v, 1, 1e15)))];
+  if (ids.includes(null)) return fail("Not found.", 404);
+  const [cats, sh] = await Promise.all([getCats(db), getShare(db)]), c = cats.find(x => x.k === b.cat);
+  if (!c) return fail("This category is not there any more. Please reload the page.", 409, { field: "cat", reload: true });
+  const steps = [];
+  for (let i = 0; i < ids.length; i += 90) {
+    const g = ids.slice(i, i + 90);
+    steps.push(db.prepare(
+      "UPDATE products SET cat = ?1, type = CASE WHEN type IN (SELECT value FROM json_each(?2)) THEN type ELSE '' END " +
+      `WHERE cat <> ?1 AND id IN (${g.map((_, n) => "?" + (n + 3)).join(",")})`
+    ).bind(c.k, JSON.stringify(c.t), ...g));
+  }
+  const out = await db.batch(steps), n = out.reduce((s, r) => s + ((r.meta && r.meta.changes) || 0), 0), on = new Set(ids);
+  return json({ ok: true, n, products: (await allProducts(db)).filter(p => on.has(p.id)).map(p => prodOut(p, sh)) });
 }
 
 // a photo field of a pack or the home page: the same photo (its /api/pic url), a new photo, or "" (none)
@@ -1290,6 +1320,7 @@ export async function shopPost(req, env, url, body, me) {
   await ensureShop(env.DB);
   if (p === "/api/admin/product") return saveProduct(env, body);
   if (p === "/api/admin/product/delete") return deleteProduct(env, body);
+  if (p === "/api/admin/product/move") return moveProducts(env, body);
   if (p === "/api/admin/packs") return savePacks(env, body);
   if (p === "/api/admin/cats") return saveCats(env, body);
   if (p === "/api/admin/site") return saveSite(env, body);

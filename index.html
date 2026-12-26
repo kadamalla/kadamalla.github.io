@@ -279,6 +279,7 @@
       <span class="hwt"><small>My wallet</small><b id="hWalB"></b><span id="hWalS"></span></span>
       <span class="hwgo">See <span aria-hidden="true">›</span></span>
     </a>
+    <nav class="secs" id="secs" aria-label="Shop sections" hidden></nav>
     <div id="homeAd" hidden></div>
     <div class="shead"><h2>Shop by category</h2></div>
     <div class="cats" id="cats"></div>
@@ -576,6 +577,7 @@
 
   <section id="vAdmP" hidden>
     <div class="phead"><h1>Products &amp; prices</h1><span id="apCount"></span></div>
+    <div class="apsecs" id="apSecs" role="group" aria-label="Section"></div>
     <a class="lnk ptgo" href="#admin/prices">Edit all prices in a table</a>
     <div class="apadd"><button class="addbtn" id="npOpen" type="button">+ Add new product</button><button class="addbtn" id="baOpen" type="button">+ Add from a list</button><button class="addbtn alt" id="ceOpen" type="button">Categories and kinds</button><button class="addbtn alt" id="shOpen" type="button" hidden>Customer share</button></div>
     <div class="box ba" id="baBox" hidden style="margin-top:12px">
@@ -608,9 +610,10 @@
     </div>
     <div class="box ce" id="ceBox" hidden style="margin-top:12px">
       <h2>Categories and kinds</h2>
-      <p class="hint">Rice and Spices are categories. Keeri samba, Samba and Nadu are kinds of rice. Customers tap a category, then a kind. Use ↑ and ↓ to change the order.</p>
+      <p class="hint">Rice and Spices are categories. Keeri samba, Samba and Nadu are kinds of rice. Customers tap a category, then a kind. Use ↑ and ↓ to change the order. Section is the big tile on the home page.</p>
       <div class="celist" id="ceList"></div>
       <button class="addbtn" type="button" id="ceAdd">+ Add category</button>
+      <div class="ceq" id="ceQ"></div>
       <p class="msg" id="ceMsg" role="alert"></p>
       <div class="btns"><button class="ghost" type="button" id="ceCancel">Cancel</button><button class="order" type="button" id="ceSave">Save categories</button></div>
     </div>
@@ -644,6 +647,7 @@
       <b id="apSelN" aria-live="polite"></b>
       <button class="ghost" id="apSelX" type="button">Clear</button>
       <button class="order del" id="apSelD" type="button"></button>
+      <span class="apmv"><select id="apSelC" aria-label="Move the selected products to"></select><button class="ghost" id="apSelM" type="button"></button></span>
       <small class="hint" id="apSelW" hidden>Deleted products can't be brought back.</small>
     </div>
     <datalist id="apBrandL"></datalist><datalist id="apFlL"></datalist>
