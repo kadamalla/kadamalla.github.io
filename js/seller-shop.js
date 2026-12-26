@@ -10,6 +10,8 @@ let scart=ldj("scart",{});if(!scart||typeof scart!=="object"||Array.isArray(scar
 const scSave=()=>{try{localStorage.setItem("scart",JSON.stringify(scart))}catch(e){}};
 // a day in Sri Lanka, "add" days from now: "2026-12-18"
 const scDay=(ms,add)=>new Date(ms+5.5*3600000+add*86400000).toISOString().slice(0,10);
+// the month of a time in Sri Lanka, as the server counts it: "2026-12"
+const selMonth=ms=>scDay(ms,0).slice(0,7);
 const scSeller=id=>SELL?.sellers.find(s=>s.id===+id);
 const scItem=id=>{for(const s of SELL?.sellers||[]){const it=s.items.find(i=>i.id===+id);if(it)return{it,s}}return null};
 const scMin=()=>SELL?SELL.min:5000;
