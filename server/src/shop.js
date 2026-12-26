@@ -33,6 +33,10 @@
      POST /api/admin/product/delete {id} or {ids: [id, ...]} (up to 500) -> {ok, n}   (n = products removed)
      POST /api/admin/products/bulk {items: [...], learn?} -> {ok, added, updated, costs, cats?, products}
                                  many products from a pasted list (see bulkProducts). {get: true} -> {ok, learn}
+     POST /api/admin/prices      {items:[{id, cost?, old?, price?, auto?: true, was:{cost, old, price, auto}}], share?:{on, off}}
+                                 -> {ok, products, costs, auto:{id: true|false}, gone:[ids], saved, share}
+                                 many prices together (up to 1000), all or none (see savePrices).
+                                 was, share: what the admin saw. Changed on another device meanwhile -> 409 + conflict, share
      POST /api/admin/packs       {packs}
      POST /api/admin/site        {site}
      POST /api/admin/delivery    {areas, slots}   slot.max: orders in one time slot of one day (0 = no limit)
@@ -118,10 +122,8 @@ const getCats = async db => {
 };
 const catKeys = async db => (await getCats(db)).map(c => c.k);
 
-export const getKv = async (db, k, d) => {
-  const r = await db.prepare("SELECT v FROM kv WHERE k = ?").bind(k).first();
-  try { return r ? JSON.parse(r.v) : d; } catch (e) { return d; }
-};
+const kvVal = (r, d) => { try { return r ? JSON.parse(r.v) : d; } catch (e) { return d; } };
+export const getKv = async (db, k, d) => kvVal(await db.prepare("SELECT v FROM kv WHERE k = ?").bind(k).first(), d);
 // areas saved before the map (no lat/lng) are replaced by the new map areas once
 const isMapArea = a => a && Number.isFinite(a.lat) && Number.isFinite(a.lng) && Number.isFinite(a.km);
 export async function getAreas(db) {
@@ -209,7 +211,8 @@ const allProducts = async db => (await db.prepare("SELECT * FROM products ORDER 
 // off% of the margin comes off the price, wal% goes to the wallet (see the top of this file)
 const SHARE = { on: false, off: 4, wal: 1 };
 const pct = v => { const n = Number(v); return v !== "" && v !== null && v !== undefined && Number.isFinite(n) && n >= 0 && n <= 50 ? Math.round(n * 100) / 100 : null; };
-const getShare = async db => { const s = await getKv(db, "share", SHARE) || {}; return { on: !!s.on, off: pct(s.off) ?? SHARE.off, wal: pct(s.wal) ?? SHARE.wal }; };
+const shareOf = v => { const s = v || {}; return { on: !!s.on, off: pct(s.off) ?? SHARE.off, wal: pct(s.wal) ?? SHARE.wal }; };
+const getShare = async db => shareOf(await getKv(db, "share", SHARE));
 // the auto price (0 = none: no cost, or the cost is not below the shop price)
 const autoPrice = (p, sh) => p.cost > 0 && p.old > p.cost ? Math.max(1, p.old - Math.round((p.old - p.cost) * sh.off / 100)) : 0;
 // wallet cents for one (only when it is on, and the price is the auto price)
@@ -681,6 +684,76 @@ async function bulkProducts(env, b) {
   const now2 = await allProducts(db), costs = {};
   for (const p of now2) if (ids.has(p.id)) costs[p.id] = p.cost || 0;
   return json({ ok: true, added: add.length, updated: Object.keys(upd).length, costs, cats: catsChanged ? cats : undefined, products: now2.map(p => prodOut(p, sh)) });
+}
+
+// Edit prices: many changed prices saved together, all of them or none (the "Edit prices" admin page).
+// items: [{id, cost?, old?, price?, auto?: true, was: {cost, old, price, auto}}]. Only what the admin changed is sent;
+// was = the saved values the admin saw. auto: true = follow the auto price again. share = the customer share the admin saw:
+// with another share our prices would come out different from the ones on the page.
+// The price saved must be the price the admin saw, so the page works out its preview with the same rule (ptWork).
+const PRICES_MAX = 1000, PRICES_TRIES = 3;
+// strict, not int(): null, "" or false must never become 0 here, it would wipe a buying price
+const whole = (v, lo, hi) => typeof v === "number" && Number.isInteger(v) && v >= lo && v <= hi;
+// ?1 = {id: [cost, old, price, auto, and the same four as they were read]}, ?2 = the time, ?3 = the share as it was read, ?4 = how many.
+// It changes nothing at all when one row or the share is not as it was read. j is made once: json_each for each product is very slow.
+const asRead = t => `${t}.id = j.id AND ${t}.cost = j.c0 AND ${t}.old = j.o0 AND ${t}.price = j.p0 AND ${t}.auto = j.a0`;
+const PRICES_SQL = "WITH j AS MATERIALIZED (SELECT CAST(key AS INTEGER) AS id, " +
+  ["c", "o", "p", "a", "c0", "o0", "p0", "a0"].map((f, n) => `json_extract(value, '$[${n}]') AS ${f}`).join(", ") + " FROM json_each(?1)) " +
+  "UPDATE products SET cost = j.c, old = j.o, price = j.p, auto = j.a, changed = CASE WHEN products.price <> j.p THEN ?2 ELSE products.changed END " +
+  `FROM j WHERE ${asRead("products")} AND (SELECT v FROM kv WHERE k = 'share') IS ?3 AND (SELECT COUNT(*) FROM j JOIN products t ON ${asRead("t")}) = ?4`;
+async function savePrices(env, b) {
+  const db = env.DB, L = b.items, seen = b.share, ask = new Map();
+  const bad = (id, field, err) => fail(err, 400, { id, field });
+  if (!Array.isArray(L) || !L.length) return bad(null, "items", "There is nothing to save.");
+  if (L.length > PRICES_MAX) return bad(null, "items", `Save up to ${PRICES_MAX} items at a time.`);
+  for (const x of L) {
+    const id = x && whole(x.id, 1, 1e15) ? x.id : null;
+    if (id === null) return bad(id, "id", "One item could not be read. Please reload the page.");
+    if (ask.has(id)) return bad(id, "id", "One item was sent two times. Please reload the page.");
+    if ("cost" in x && !whole(x.cost, 0, 1e6)) return bad(id, "cost", "Please check the Buying price. Whole rupees only.");
+    if ("old" in x && !whole(x.old, 0, 1e6)) return bad(id, "old", "Please check the Shop price. Whole rupees only.");
+    if ("price" in x && !whole(x.price, 1, 1e6)) return bad(id, "price", "Please check Our price. Whole rupees only.");
+    if ("auto" in x && (x.auto !== true || "price" in x)) return bad(id, "auto", "Type Our price or use the auto price, not both.");
+    if (!["cost", "old", "price", "auto"].some(f => f in x)) return bad(id, "item", "This item has no new price.");
+    const w = x.was;
+    if (!w || ![w.cost, w.old, w.price].every(v => whole(v, 0, 1e15)) || typeof w.auto !== "boolean") return bad(id, "was", "One item could not be read. Please reload the page.");
+    ask.set(id, x);
+  }
+  if (seen !== undefined && (!seen || typeof seen.on !== "boolean" || !whole(seen.off, 0, 100))) return bad(null, "share", "The customer share could not be read. Please reload the page.");
+  const ids = JSON.stringify([...ask.keys()]);
+  const read = () => [db.prepare("SELECT v FROM kv WHERE k = 'share'"),
+    db.prepare("SELECT * FROM products WHERE id IN (SELECT value FROM json_each(?1)) ORDER BY id").bind(ids)];
+  let [s, r] = await db.batch(read());
+  for (let n = 0; n < PRICES_TRIES; n++) {
+    const sh = shareOf(kvVal(s.results[0], SHARE)), upd = {}, conflict = [];
+    let noAuto = null;
+    for (const p of r.results) {
+      const x = ask.get(p.id), w = x.was, q = { cost: x.cost ?? p.cost, old: x.old ?? p.old, price: p.price, auto: p.auto };
+      const a = sh.on ? autoPrice(q, sh) : 0;
+      if (x.auto) { q.price = a; q.auto = 1; }
+      else if ("price" in x) { q.price = x.price; if (a) q.auto = q.price === a ? 1 : 0; }
+      else if (a && q.auto !== 0) q.price = a;
+      // nothing left to change: it is saved already (the same request sent again)
+      if (q.cost === p.cost && q.old === p.old && q.price === p.price && q.auto === p.auto) continue;
+      if (w.cost !== p.cost || w.old !== p.old || w.price !== p.price || w.auto !== (p.auto !== 0)) conflict.push({ id: p.id, cost: p.cost, old: p.old, price: p.price, auto: p.auto !== 0 });
+      else if (!q.price) noAuto = noAuto ?? p.id;
+      else upd[p.id] = [q.cost, q.old, q.price, q.auto, p.cost, p.old, p.price, p.auto];
+    }
+    const c = Object.keys(upd).length, moved = seen && (c || noAuto) && (seen.on !== !!sh.on || (sh.on && seen.off !== sh.off));
+    if (conflict.length || moved) return fail("Prices changed on another device. Nothing was saved yet. Look at them and press Save again.", 409, { conflict, share: sh });
+    if (noAuto) return bad(noAuto, "price", "There is no auto price for this item. Please type Our price.");
+    let ok = !c;
+    if (c) {   // save, and read them again for the answer (or for the next try)
+      let u;
+      [u, s, r] = await db.batch([db.prepare(PRICES_SQL).bind(JSON.stringify(upd), Date.now(), s.results[0] ? s.results[0].v : null, c), ...read()]);
+      ok = u.meta.changes === c;
+    }
+    if (!ok) continue;
+    const share = shareOf(kvVal(s.results[0], SHARE)), costs = {}, auto = {};
+    for (const p of r.results) { costs[p.id] = p.cost; auto[p.id] = p.auto !== 0; }
+    return json({ ok: true, products: r.results.map(p => prodOut(p, share)), costs, auto, gone: [...ask.keys()].filter(id => !(id in costs)), saved: r.results.length, share });
+  }
+  return fail("Please press Save again.", 409);
 }
 
 // the categories and their kinds (the "Categories" admin tab). ren: kinds that were renamed, so their products follow.
@@ -1226,6 +1299,7 @@ export async function shopPost(req, env, url, body, me) {
   if (p === "/api/admin/cash") return cashIn(env, body);
   if (p === "/api/admin/share") return saveShare(env, body);
   if (p === "/api/admin/products/bulk") return bulkProducts(env, body);
+  if (p === "/api/admin/prices") return savePrices(env, body);
   return null;
 }
 

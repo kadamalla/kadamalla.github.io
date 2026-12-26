@@ -13,15 +13,15 @@ const view=()=>{
   const isSS=h.startsWith("s/"),isSCo=h.startsWith("sco/");
   if(h==="login"&&Auth.isIn()){location.replace("#"+(lgNext||"account"));return}
   const isL=h==="login";$("vLog").hidden=!isL;if(isL)drawLogin();
-  let isP=h==="products"||h==="offers", isK=h==="pack", isC=h==="checkout", isD=h==="done", isA=h==="account", isM=h==="admin/packs", isMP=h==="admin/products", isAB=h==="admin/brands", isO=h==="orders", isAO=h==="admin/orders", isAD=h==="admin/delivery", isADr=h==="admin/drivers", isDr=h==="driver"||h.startsWith("driver/"), isAH=h==="admin/home", isAR=h==="admin/report", isAS=h==="admin/sellers", isSel=h==="seller"||h.startsWith("seller/"), adm=isM||isMP||isAB||isAO||isAD||isADr||isAH||isAR||isAS;
+  let isP=h==="products"||h==="offers", isK=h==="pack", isC=h==="checkout", isD=h==="done", isA=h==="account", isM=h==="admin/packs", isMP=h==="admin/products", isAB=h==="admin/brands", isO=h==="orders", isAO=h==="admin/orders", isAD=h==="admin/delivery", isADr=h==="admin/drivers", isDr=h==="driver"||h.startsWith("driver/"), isAH=h==="admin/home", isAR=h==="admin/report", isAS=h==="admin/sellers", isEP=h==="admin/prices", isSel=h==="seller"||h.startsWith("seller/"), adm=isM||isMP||isAB||isAO||isAD||isADr||isAH||isAR||isAS||isEP;
   // the real shop: admin pages only after the admin login
   const gate=adm&&(LIVE?!admWho:livePending());
-  if(gate)isM=isMP=isAB=isAO=isAD=isADr=isAH=isAR=isAS=false;
+  if(gate)isM=isMP=isAB=isAO=isAD=isADr=isAH=isAR=isAS=isEP=false;
   $("vAdmL").hidden=!gate;if(gate)drawAdmL();$("aTop").classList.toggle("gate",gate);$("admOut").hidden=!(LIVE&&admWho);
   document.body.classList.toggle("is-admin",adm);$("aTop").hidden=!adm;$("aSide").hidden=!adm||gate;aOpen=false;sideSet();$("admNote").hidden=!adm;$("vAdmP").hidden=!isMP;if(isMP){pDel=null;drawAP()}$("vAdmB").hidden=!isAB;if(isAB){bsDel=null;bsKOpen=false;drawBS()}
   $("vAdmO").hidden=!isAO;if(isAO){aoCx=null;drawAO();if(LIVE&&admO)loadAdmO();if(LIVE&&admWho)loadAdmD()}$("vAdmD").hidden=!isAD;if(isAD){if(!dvDirty){dvA=clone(areas);dvS=clone(slots);$("dvMsg").textContent=""}drawDV()}
   $("vAdmDr").hidden=!isADr;if(isADr){if(LIVE&&drvLoaded){loadAdmD();if(!admO)loadAdmO()}drawADr()}$("vAdmH").hidden=!isAH;if(isAH)drawAH();$("vAdmS").hidden=!isAS;if(isAS){if(LIVE&&!selA)selAErr="";drawAS()}
-  $("vAdmR").hidden=!isAR;if(isAR)drawAR()
+  $("vAdmR").hidden=!isAR;if(isAR)drawAR();$("vAdmE").hidden=!isEP;ptView(isEP)
   document.body.classList.toggle("is-driver",isDr);$("dTop").hidden=!isDr;$("vDrv").hidden=!isDr;if(isDr){dHtml="";drawDrv(h.slice(7))}
   document.body.classList.toggle("is-seller",isSel);$("sTop").hidden=!isSel;$("vSel").hidden=!isSel;if(isSel){selHtml="";drawSel()}
   $("vOrd").hidden=!isO;if(isO){drawOrd();if(LIVE&&mineO)loadMine()}aoBadge();
