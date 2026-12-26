@@ -12,8 +12,49 @@ const ahPr=k=>ahD[k]||(ahD[k]=clone(SITE_DEF[k]));
 const drawAHPic=()=>{
   const th=$("ahThumb");th.classList.toggle("has",!!ahD.heroImg);
   th.innerHTML=ahD.heroImg?`<img src="${ahD.heroImg}" alt="Photo for the big green box">`:"No photo";
-  $("ahPicT").textContent=ahD.heroImg?"Change photo":"Add photo";$("ahPicRm").hidden=!ahD.heroImg;
+  $("ahPicT").textContent=ahD.heroImg?"Change photo":"Add photo";$("ahPicRm").hidden=!ahD.heroImg;drawAHHst();
 };
+// the 5 photos in the box: ahD.hst, 5 places {id, img} (see hstAll in js/home.js)
+const ahHst=()=>{const L=Array.isArray(ahD.hst)?ahD.hst:[];
+  return ahD.hst=Array.from({length:5},(_,i)=>L[i]&&L[i].id?{id:L[i].id,img:L[i].img||""}:{id:0,img:""})};
+const drawAHHst=()=>{
+  const L=ahHst(),n=ahD.heroImg?"These photos are hidden now, because the one big photo below is on.":ahD.fest?"These photos are hidden now, because a festival look is on.":"";
+  $("ahHstN").textContent=n;$("ahHstN").hidden=!n;
+  $("ahHst").innerHTML=hstAll(L).map((x,i)=>{
+    const s=L[i],c=s.id&&P.find(p=>p.id===s.id),away=s.id&&(!x||x.p.id!==s.id);
+    return `<div class="hsr" role="group" aria-label="Photo ${i+1}"><div class="hsth">${x?`<img src="${x.src}" alt="" style="--o:${x.o};--z:${x.z}">`:"No photo"}<i>${i+1}</i></div>
+      <div class="hsb"><b>${x?esc(fullN(x.p)):"No photo"}</b><small>${x?rs(x.p.price)+" · "+esc(x.p.size):"Choose an item"}</small>${away?`<small class="hsw">${c?esc(fullN(c))+(isOut(c.id)?" is out of stock":" has no photo"):"The item you chose is gone"}, so this one shows for now.</small>`:""}
+      <div class="hsbt"><button type="button" class="ghost" data-hsc="${i}" aria-label="Photo ${i+1}: choose item">Choose item</button><label class="ghost upl"><input type="file" accept="image/*" class="sr" data-hsp="${i}" aria-label="Photo ${i+1}: your photo"><span>Your photo</span></label>${s.id?`<button type="button" class="rm" data-hsx="${i}" aria-label="Photo ${i+1}: reset">Reset</button>`:""}</div></div></div>`}).join("");
+};
+const ahHstSay=(t,sel)=>{drawAHHst();ahEdit();ahMsg(t);$("ahHst").querySelector(sel)?.focus()};
+// the list to choose an item from: only items with a photo
+let hsAt=0;
+const drawHsList=()=>{
+  const w=$("hsQ").value.trim().toLowerCase().split(/\s+/).filter(Boolean),now=hstAll(ahHst()).map(x=>x&&x.p.id);
+  const L=P.filter(p=>pimg[p.id]).filter(p=>{const t=(fullN(p)+" "+(p.brand||"")+" "+p.size).toLowerCase();return w.every(x=>t.includes(x))});
+  $("hsList").innerHTML=L.map(p=>{const at=now.indexOf(p.id);
+    return `<button type="button" data-hsi="${p.id}"${at===hsAt?' aria-current="true"':""}><img src="${pimg[p.id]}" alt="" loading="lazy"><b>${esc(fullN(p))}</b><small>${rs(p.price)} · ${esc(p.size)}${isOut(p.id)?' · <span class="hsw">Out of stock</span>':at>=0?" · Photo "+(at+1):""}</small></button>`}).join("")||'<p class="hint">No item with a photo has this name.</p>';
+};
+$("ahHst").addEventListener("click",e=>{
+  const c=e.target.closest("[data-hsc]"),x=e.target.closest("[data-hsx]");
+  if(x){const i=+x.dataset.hsx;ahHst()[i]={id:0,img:""};ahHstSay(`Photo ${i+1} is back to the usual one. Tap Save changes to update the shop.`,`[data-hsc="${i}"]`);return}
+  if(!c)return;
+  hsAt=+c.dataset.hsc;
+  $("dlgB").innerHTML=`<h2 id="dlgT">Choose photo ${hsAt+1}</h2><div class="f"><input id="hsQ" type="search" placeholder="Search items" aria-label="Search items" autocomplete="off"></div><div class="hslist" id="hsList"></div>`;
+  drawHsList();$("hsQ").addEventListener("input",drawHsList);
+  $("hsList").addEventListener("click",e=>{const b=e.target.closest("[data-hsi]");if(!b)return;
+    const id=+b.dataset.hsi,L=ahHst(),i=hsAt,now=hstAll(L),j=now.findIndex((x,k)=>k!==i&&(L[k].id===id||x&&x.p.id===id));
+    // an item that is already in another place: the two places change over
+    if(j>=0){const a=L[i].id?L[i]:{id:now[i]?.p.id||0,img:""};L[i]=L[j].id===id?L[j]:{id,img:""};L[j]=a}
+    else L[i]={id,img:L[i].id===id?L[i].img:""};
+    $("dlg").close();ahHstSay(j>=0?`Photos ${Math.min(i,j)+1} and ${Math.max(i,j)+1} changed places. Tap Save changes to show it on the shop.`:`Photo ${i+1} changed. Tap Save changes to show it on the shop.`,`[data-hsc="${i}"]`)});
+  $("dlg").showModal();$("dlg").scrollTop=0;
+});
+// your own photo of the item in this place (the item keeps its photo in the rest of the shop)
+$("ahHst").addEventListener("change",e=>{const f=e.target.closest("[data-hsp]");if(!f)return;const i=+f.dataset.hsp;
+  ahShrink(f,900,u=>{const L=ahHst(),id=L[i].id||hstAll(L)[i]?.p.id;
+    if(!id){toast("Please choose an item first.");return}
+    L[i]={id,img:u};ahHstSay(`Your photo is in place ${i+1}. Tap Save changes to show it on the shop.`,`[data-hsp="${i}"]`)})});
 // the ad: small photo, how it looks, and if it shows now
 const dmy=s=>new Date(+s.slice(0,4),+s.slice(5,7)-1,+s.slice(8,10)).toLocaleDateString("en-GB",{day:"numeric",month:"short",year:"numeric"});
 const drawPrPrev=k=>{
@@ -96,7 +137,7 @@ $("vAdmH").addEventListener("input",e=>{
   else if(id==="ahFree")ahD.freeOver=e.target.value;
   else if(id==="ahMin")ahD.minOrder=e.target.value;
   else if(id==="ahWa")ahD.wa=e.target.value;
-  else if(e.target.name==="ahFest"){ahD.fest=e.target.value;drawAHFest()}
+  else if(e.target.name==="ahFest"){ahD.fest=e.target.value;drawAHFest();drawAHHst()}
   else if(m){const k=m[1];ahPr(k)[PR_IN[m[2]]]=m[2]==="On"?e.target.checked:e.target.value;
     if(m[2]==="From"||m[2]==="To")$(k+"To").closest(".f").classList.remove("bad");
     if(m[2]==="On")$(k+"H").closest(".f").classList.remove("bad");drawPrPrev(k)}
@@ -167,7 +208,7 @@ $("ahSave").addEventListener("click",async()=>{
     mark($(`ev${i}To`),!a.from||!a.to||a.to>=a.from);
     return {on:!!a.on,img:a.img||"",h:(a.h||"").trim(),go,link:go==="link"?link:"",from:a.from||"",to:a.to||""}});
   if(bad){ahMsg("Please fix the fields marked in red.");bad.type==="file"?bad.closest(".f").scrollIntoView({block:"center"}):bad.focus();return}
-  const next={heroH:ahD.heroH.trim(),heroP:ahD.heroP.trim(),heroImg:ahD.heroImg||"",freeOver:fv,minOrder:mv,wa:wv??"",fest:ahD.fest||"",ad:pr.ad,evs};
+  const next={heroH:ahD.heroH.trim(),heroP:ahD.heroP.trim(),heroImg:ahD.heroImg||"",hst:ahHst(),freeOver:fv,minOrder:mv,wa:wv??"",fest:ahD.fest||"",ad:pr.ad,evs};
   if(LIVE){
     ahBusy=true;$("ahSave").disabled=true;ahMsg("Saving…");
     const j=await sapi("/admin/site",{site:next});ahBusy=false;$("ahSave").disabled=false;
@@ -176,8 +217,9 @@ $("ahSave").addEventListener("click",async()=>{
     if(admFail(j))return;
     ahMsg(j.err);
     const f=j.field||"",el={heroH:h,freeOver:fr,minOrder:mn,wa,heroP:$("ahP"),heroImg:$("ahPic"),adH:$("adH"),adP:$("adP"),adTo:$("adTo"),adImg:$("adPic")}[f]
+      ||(/^hst[0-4]$/.test(f)?$("ahHst").querySelector(`[data-hsp="${f[3]}"]`):null)
       ||(/^ev[0-2](H|Link|To)$/.test(f)?$(f):/^ev[0-2]Img$/.test(f)?$(f.slice(0,3)+"Pic"):null);
-    if(el){if(el.type==="file"){el.closest(".f")?.classList.add("bad");el.closest(".f")?.scrollIntoView({block:"center"})}else{el.closest(".f")?.classList.add("bad");el.focus()}}
+    if(el){if(el.type==="file"){el.closest(".f")?.classList.add("bad");el.closest(".f,.hsr")?.scrollIntoView({block:"center"})}else{el.closest(".f")?.classList.add("bad");el.focus()}}
     return;
   }
   try{localStorage.setItem("site",JSON.stringify(next))}

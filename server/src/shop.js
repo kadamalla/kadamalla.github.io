@@ -40,7 +40,7 @@
                                  many prices together (up to 1000), all or none (see savePrices).
                                  was, share: what the admin saw. Changed on another device meanwhile -> 409 + conflict, share
      POST /api/admin/packs       {packs}
-     POST /api/admin/site        {site}
+     POST /api/admin/site        {site}          site.hst: the 5 photos in the big green box, [{id, img}] (see saveSite)
      POST /api/admin/delivery    {areas, slots}   slot.max: orders in one time slot of one day (0 = no limit)
      GET  /api/admin/orders      -> {ok, orders}  (newest 300)
      GET  /api/admin/report?from=ms  -> {ok, r}   totals worked out on the server (all orders since from)
@@ -78,7 +78,7 @@ const PAY = "Cash on delivery";
 const ADM_COOKIE = "kd_adm", ADM_LIFE = 7 * 86400;
 const PIC_MAX = 1500000;                  // characters of one photo (about 1.1 MB)
 const PIC_RE = /^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/]+=*)$/;
-const PIC_KEY = /^(p-\d{1,15}|k-\d{1,15}|c-[a-z0-9]{1,24}|t-[a-z0-9]{1,24}-[a-z0-9]{1,8}|s[lci]-\d{1,15}|hero|ad|ev[0-2])$/;
+const PIC_KEY = /^(p-\d{1,15}|k-\d{1,15}|c-[a-z0-9]{1,24}|t-[a-z0-9]{1,24}-[a-z0-9]{1,8}|s[lci]-\d{1,15}|hs-\d{1,15}|hero|ad|ev[0-2])$/;
 const SH = { hal: "sack", biscuits: "box", drinks: "bottle", choc: "box", sauce: "bottle", home: "box" };
 const MAX_CATS = 40, MAX_TYPES = 40;
 // the big section tiles on the home page (the same keys are in js/data.js, SECS)
@@ -1005,6 +1005,24 @@ async function saveSite(env, b) {
   const fest = s.fest === undefined ? ((await getKv(db, "site", SITE)).fest || "") : (["xmas", "ny"].includes(s.fest) ? s.fest : "");
   const wa = s.wa === undefined ? ((await getKv(db, "site", SITE)).wa || "") : waNum(s.wa);
   if (wa === null) return fail("Enter a Sri Lankan mobile number, like 077 123 4567, or leave it empty.", 400, { field: "wa" });
+  // the 5 photos in the big green box: 5 places {id, img}. id 0 = automatic, img "" = the item's own photo.
+  // The key of an own photo follows the item (hs-<id>), so two places can be swapped. A page from before this setting does not send them: keep the saved ones
+  const hstOld = (await getKv(db, "site", SITE)).hst || [];
+  let hst = hstOld;
+  if (s.hst !== undefined) {
+    const L = Array.isArray(s.hst) ? s.hst.slice(0, 5) : [], ids = L.map(x => int(x && x.id, 0, 1e9) || 0);
+    const real = new Set((await db.prepare("SELECT id FROM products WHERE id IN (SELECT value FROM json_each(?1))").bind(JSON.stringify(ids)).all()).results.map(r => r.id));
+    hst = [];
+    for (let i = 0; i < ids.length; i++) {
+      const id = ids[i];
+      // an item that was deleted, or is in two places: automatic
+      if (!real.has(id) || hst.some(x => x.id === id)) { hst.push({ id: 0, img: "" }); continue; }
+      const img = await picField(db, "hs-" + id, L[i].img, steps);
+      if (img === false) return fail("Photo " + (i + 1) + " in the green box could not be saved. Please try another photo.", 400, { field: "hst" + i });
+      hst.push({ id, img });
+    }
+    for (const x of hstOld) if (x.id && !hst.some(y => y.id === x.id)) steps.push(db.prepare("DELETE FROM pics WHERE k = ?").bind("hs-" + x.id));
+  }
   const heroImg = await picField(db, "hero", s.heroImg, steps);
   if (heroImg === false) return fail("This photo could not be saved. Please try another photo.", 400, { field: "heroImg" });
   // the shop ad (under the big green box)
@@ -1020,7 +1038,7 @@ async function saveSite(env, b) {
     evs.push(e);
   }
   steps.push(db.prepare("DELETE FROM pics WHERE k = ?").bind("ev")); // the photo of the old single event post
-  const site = { heroH, heroP, heroImg, freeOver, minOrder, wa, fest, ad, evs };
+  const site = { heroH, heroP, heroImg, hst, freeOver, minOrder, wa, fest, ad, evs };
   steps.push(putKv(db, "site", site));
   await db.batch(steps);
   return json({ ok: true, site });

@@ -221,10 +221,23 @@ $("waChat").addEventListener("click",shopWaLink);
 // [id, the point of the photo to keep in view, zoom]: five show, the rest are spares. An item shows only while it is in the shop, in stock
 // and has a photo. The admin's own photo or a festival look takes their place; too few items: the drawn basket.
 const HST=[[1041,"35% 30%",1.1],[1025,"88% 66%",1.4],[1073,"40% 50%",1.1],[1011,"50% 38%",1.45],[1016,"50% 45%",1.35],[1015,"45% 45%",1.25],[1014,"50% 52%",1.5],[1017,"50% 40%",1.3],[1075,"50% 50%",1.35]];
+// what shows in the 5 places. L: the admin's choice (site.hst), 5 places {id, img}: id 0 = automatic, img "" = the item's own photo.
+// A chosen item that is out of stock or gone gives its place to an automatic one until it is back; the other places stay as they are
+const hstAll=L=>{
+  const R=Array(5).fill(null),used=new Set(),own=new Set((L||[]).map(s=>s&&s.id));
+  const put=(i,id,img,free)=>{
+    const p=P.find(p=>p.id===id),src=img||pimg[id],h=!img&&HST.find(h=>h[0]===id);
+    if(!p||!src||isOut(id)||used.has(id)||free&&own.has(id))return false;
+    used.add(id);R[i]={p,src,o:h?h[1]:"50% 50%",z:h?h[2]:1};return true};
+  for(let i=0;i<5;i++){const s=L&&L[i];if(s&&s.id)put(i,s.id,s.img)}
+  for(let i=0;i<5;i++)if(!R[i])put(i,HST[i][0],"",true);
+  for(let i=0;i<5;i++)if(!R[i])HST.some(h=>put(i,h[0],"",true));
+  return R;
+};
 const drawHeroIt=fest=>{
-  const L=fest||site.heroImg?[]:HST.map(([id,o,z])=>({p:P.find(p=>p.id===id),o,z})).filter(x=>x.p&&pimg[x.p.id]&&!isOut(x.p.id)).slice(0,5),on=L.length>2,el=$("heroIt");
+  const L=fest||site.heroImg?[]:hstAll(site.hst).filter(Boolean),on=L.length>2,el=$("heroIt");
   el.closest(".hero").classList.toggle("its",on);
-  const h=on?L.map(({p,o,z})=>`<button type="button" data-add="${p.id}"><img src="${pimg[p.id]}" alt="" style="--o:${o};--z:${z}"><span><b>${esc(fullN(p))}</b><i>${rs(p.price)}</i><small>${esc(p.size)}</small></span></button>`).join(""):"";
+  const h=on?L.map(({p,src,o,z})=>`<button type="button" data-add="${p.id}"><img src="${src}" alt="" style="--o:${o};--z:${z}"><span><b>${esc(fullN(p))}</b><i>${rs(p.price)}</i><small>${esc(p.size)}</small></span></button>`).join(""):"";
   if(el.dataset.h!==h){el.dataset.h=h;el.innerHTML=h}
   return on;
 };
