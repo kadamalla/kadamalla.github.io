@@ -101,7 +101,8 @@ const baParse=txt=>{
 // ---------- filling in the rest from the name ----------
 // phrase -> kind: the shop's kinds, the other words above, and what the admin chose before
 const baDict=()=>{
-  const D=new Map(),cl=catList(),kc={};
+  // a section is chosen at the top: guess only from its categories
+  const D=new Map(),cl=apSec?catList().filter(c=>secOf(c.k)===apSec):catList(),kc={};
   const add=(ph,cat,kind,src)=>{const t=baToks(ph).map(x=>x[1]);if(!t.length)return;const k=t.join(" "),o=D.get(k);
     if(!o||baRank[src]>baRank[o.src])D.set(k,{cat,kind,src,n:t.length})};
   for(const c of cl)for(const t of c.t){kc[t.toLowerCase()]=kc[t.toLowerCase()]||[c.k,t];add(t,c.k,t,"kind")}
@@ -193,17 +194,18 @@ const baFlav=i=>{const r=baRows[i];if(r.how!=="flav")return 0;r.own=true;let n=0
 const BA_OTHER="Other items";
 const baKw=s=>baUp(String(s).split(/\s+/).map(w=>/^[A-Z]{2,3}$/.test(w)?w:w.toLowerCase()).join(" ")).slice(0,30);
 const baAuto=rows=>{
-  const other=catList().find(c=>c.n.toLowerCase()===BA_OTHER.toLowerCase()),auto=[];
+  // no category found: "Other items", or the first category of the section chosen at the top (a new one with its name when it has none)
+  const on=apSec?secN(apSec):BA_OTHER,other=(apSec&&catList().find(c=>secOf(c.k)===apSec))||catList().find(c=>c.n.toLowerCase()===on.toLowerCase()),auto=[];
   const fl=rows.filter(r=>r.raw.name&&!r.bad&&r.brand&&!r.newK&&(r.how==="none"||r.how==="cat")&&baToks(r.kw).length===1);
   // a word is a flavour when it is a known scent, or one brand has it next to other such words (Diva Rose, Diva Jasmine)
   const bw=new Map();for(const r of fl){const b=r.brand.toLowerCase();if(!bw.has(b))bw.set(b,new Set());bw.get(b).add(baNorm(r.kw))}
   const fs=new Set(BA_FLV);for(const s of bw.values())if(s.size>1)s.forEach(w=>fs.add(w));
   for(const r of fl){if(!fs.has(baNorm(r.kw)))continue;
-    if(!r.cat&&!r.catN){if(other)r.cat=other.k;else r.catN=BA_OTHER}
+    if(!r.cat&&!r.catN){if(other)r.cat=other.k;else r.catN=on}
     r.how="flav";r.flav=baCap(r.kw).slice(0,30);r.type="";r.ask=true;r.aboutK="";r.fc=r.cat||"~"+r.catN;r.name=baUp(baName(r))}
   for(const r of rows){if(!r.raw.name||r.bad||r.how==="flav")continue;
     const none=r.how==="none"||r.ask||(r.newK&&!r.cat&&!r.catN);if(!none)continue;
-    if(!r.cat&&!r.catN){if(other)r.cat=other.k;else r.catN=BA_OTHER}
+    if(!r.cat&&!r.catN){if(other)r.cat=other.k;else r.catN=on}
     if(!(r.newK&&r.type)){r.type=baKw(r.kw||r.name)||"Other";r.flav="";auto.push(r)}
     r.newK=true;r.ask=false;r.aboutK=r.type;if(r.how==="none")r.how="auto"}
   // one kind for names that end in the same word
@@ -333,7 +335,7 @@ const baAdd=async()=>{
     :{name:r.name,size:r.size,cat:r.cat,catN:r.cat?"":r.catN,type:r.type,brand:r.brand,flav:r.flav,cost:r.cost,old:r.old,loose:r.loose,pkt:r.pkt});
   const learn=go.filter(r=>r.picked&&!r.cur&&r.cat&&r.how!=="flav"&&r.words.length>1).map(r=>[r.words,r.cat,r.type]);
   baBusy=true;baSumDraw();
-  const j=await sapi("/admin/products/bulk",{items,learn});
+  const j=await sapi("/admin/products/bulk",{items,learn,sec:apSec});
   baBusy=false;baSumDraw();
   if(!j.ok){
     const r=Number.isInteger(j.row)&&go[j.row],li=r&&$("baList").querySelector(`[data-bi="${baRows.indexOf(r)}"]`);

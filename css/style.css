@@ -385,6 +385,19 @@ body.is-admin .toast{bottom:24px}
 .apsel .ghost,.apsel .order{height:44px;width:auto;flex:none;padding:0 18px}
 .order.del{background:var(--red);color:var(--bg)}
 .apsel small{flex-basis:100%;margin:0;color:var(--red);font-weight:600}
+.apmv{flex:1 1 100%;display:flex;gap:8px}
+.apmv select{flex:1;min-width:0;height:44px;padding:0 10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);font:inherit;font-size:16px}
+.apmv select:focus{outline:none;border-color:var(--green)}
+.apmv .ghost:disabled{opacity:.5;cursor:default}
+/* the section picker at the top of Products & prices: everything under it works inside the chosen section */
+.apsecs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0}
+.apsecs button{display:flex;flex-direction:column;align-items:center;gap:3px;min-width:0;padding:9px 4px 8px;border:1px solid var(--line);border-radius:14px;background:var(--bg);color:var(--ink);font:inherit;text-align:center;cursor:pointer}
+.apsecs button:hover{border-color:var(--c)}
+.apsecs svg{width:24px;height:24px;color:color-mix(in srgb,var(--c) 72%,var(--ink))}
+.apsecs b{font-size:13px;line-height:1.2;font-weight:700}
+.apsecs small{margin-top:auto;font-size:12px;line-height:1.2;color:var(--mute)}
+.apsecs [aria-pressed="true"]{border-color:var(--c);box-shadow:inset 0 0 0 1px var(--c);background:color-mix(in srgb,var(--c) 12%,var(--bg))}
+@media (min-width:720px){.apsecs{grid-template-columns:repeat(6,minmax(0,1fr))}}
 .fav{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;color:var(--mute);align-self:start}
 .fav svg{width:24px;height:24px}
 .fav[aria-pressed=true]{color:#d99a00}
@@ -651,6 +664,17 @@ body.is-driver .toast,body.is-seller .toast{bottom:24px}
 
 /* the shop ad under the big green box (#admin/home) */
 #homeAd{margin-top:12px}
+/* the section tiles between the big green box and the ad (Grocery, Vegetables, Cakes…). Phone: two in a row, the first one wide when the number is odd */
+.secs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:12px}
+.secs[hidden]{display:none}
+.secs>:first-child:nth-last-child(odd){grid-column:span 2}
+.sec{display:flex;flex-wrap:wrap;align-items:center;align-content:start;gap:10px 12px;padding:14px;border-radius:18px;border:1px solid color-mix(in srgb,var(--c) 22%,var(--bg));background:color-mix(in srgb,var(--c) 9%,var(--bg));color:var(--ink);text-decoration:none;transition:border-color .15s}
+.sec:hover{border-color:var(--c)}
+.sec i{flex:none;width:48px;height:48px;border-radius:14px;display:grid;place-items:center;background:color-mix(in srgb,var(--c) 18%,var(--bg));color:color-mix(in srgb,var(--c) 72%,var(--ink))}
+.sec svg{width:28px;height:28px}
+.sec span{flex:1 1 140px;min-width:0}
+.sec b{display:block;font-size:16px;line-height:1.25;letter-spacing:-.01em}
+.sec small{display:block;margin-top:2px;font-size:13px;line-height:1.35;color:var(--mute)}
 /* the customer's wallet on the home page (logged in) */
 .hwal{display:flex;align-items:center;gap:12px;margin-top:12px;padding:12px 16px;border:1px solid var(--line);border-radius:18px;background:var(--bg);color:var(--ink);text-decoration:none}
 .hwal:hover{border-color:var(--green)}
@@ -782,6 +806,9 @@ a.evi:hover .evcard{animation-play-state:paused}
  .hart svg{width:130px}
  .himg{width:240px}
  .cats{grid-auto-flow:row;grid-template-columns:repeat(8,minmax(0,1fr));overflow:visible;margin:0;padding:2px 0 6px;gap:16px}
+ .secs{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:16px}
+ .secs>:first-child:nth-last-child(odd){grid-column:auto}
+ .sec{padding:16px}
  .banners{grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);overflow:visible;margin:28px 0 0;padding:0;gap:16px}
  .ban{padding:22px 24px;min-height:140px}
  .pop>.card:nth-child(n+9){display:none}
@@ -1234,6 +1261,12 @@ div.dal .order{justify-self:start}
 .cemv{width:44px;height:44px;flex:none;border-radius:10px;border:1px solid var(--line);font-size:18px}
 .cemv:disabled{opacity:.35;cursor:not-allowed}
 .cecnt{color:var(--mute);font-size:13px}
+.cesec{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.cesec label{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--mute)}
+.cesec select{height:40px;max-width:170px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:inherit;font-size:15px;padding:0 8px}
+.ceq{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.ceq:empty{display:none}
+.ceq .ghost{flex:none;width:auto;height:44px;padding:0 14px;font-size:14px}
 .cekinds{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 .cek{display:inline-flex;align-items:center;border:1px solid var(--line);border-radius:10px;background:var(--soft)}
 .cek input{width:140px;height:40px;border:0;background:none;color:var(--ink);font:inherit;font-size:15px;padding:0 4px 0 10px}

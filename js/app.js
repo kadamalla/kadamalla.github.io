@@ -27,7 +27,7 @@ const view=()=>{
   $("vOrd").hidden=!isO;if(isO){drawOrd();if(LIVE&&mineO)loadMine()}aoBadge();
   document.querySelectorAll("[data-av]").forEach(a=>a.toggleAttribute("aria-current",adm&&h==="admin/"+a.dataset.av));
   if(dlg.open)dlg.close();
-  if(h==="offers"){st.offers=true;st.cat="all"}
+  if(h==="offers"){st.offers=true;st.sec="";st.cat="all"}
   $("vHome").hidden=isP||isK||isC||isD||isA||isO||adm||isDr||isSel||isL||isSS||isSCo;if(!$("vHome").hidden){if(LIVE&&Auth.isIn()&&(wBal==null||Date.now()-wAt>6e4))loadWal();drawHWal()}$("vAdm").hidden=!isM;if(isM){if(!dirty){draft=clone(packs);mDel=null;$("mMsg").textContent=""}drawAdm()}$("vAcc").hidden=!isA;if(isA){closeForm();drawAcc()}$("vProducts").hidden=!isP;$("vPack").hidden=!isK;$("vCo").hidden=!isC;$("vDone").hidden=!isD;
   document.body.classList.toggle("on-pack",isK);document.body.classList.toggle("on-co",isC||isD||isA||isO||isL||isSCo);drawFest();
   if(isC){if(!$("cName").value)$("cName").value=prof.name;$("cPhone").value=prof.phone;drawSaved();if(LIVE&&Auth.isIn())loadWal();drawCo()}
@@ -38,7 +38,9 @@ const view=()=>{
 };
 
 document.addEventListener("click",e=>{
-  if(e.target.closest('[data-v="products"]')){st.cat="all";st.type=""}
+  if(e.target.closest('[data-v="products"]')){st.sec="";st.cat="all";st.type="";if(location.hash==="#products"){drawChips();drawGrid();scrollTo(0,0)}}
+  // a section tile on the home page (Vegetables, Cakes…): all its products
+  const sx=e.target.closest("[data-sec]");if(sx){st.sec=sx.dataset.sec;st.cat="all";st.type="";st.offers=false;st.q="";$("q").value="";return}
   const a=e.target.closest("main [data-add],main [data-pk],main [data-pkadd]");
   if(a){if(a.dataset.add)openP(+a.dataset.add);else if(a.dataset.pk)openPk(+a.dataset.pk);else addPk(+a.dataset.pkadd);return}
   const rp=e.target.closest("[data-rmpk]");if(rp){rmPk(+rp.dataset.rmpk);return}
@@ -57,7 +59,7 @@ document.addEventListener("click",e=>{
     (box&&document.querySelector(`#${box} ${sel}`)||document.querySelector(`#${box} [data-inc="${id}"]`)||document.querySelector(`main [data-inc="${id}"]`))?.focus();
     return}
   else if(t.dataset.rm)setQ(t.dataset.rm,0);
-  else{st.cat=t.dataset.cat;st.type="";if(t.classList.contains("chip")){drawChips();drawGrid()}}
+  else{st.cat=t.dataset.cat;st.type="";if(t.classList.contains("chip")){drawChips();drawGrid()}else st.sec=""}
 });
 document.addEventListener("change",e=>{const i=e.target.closest("[data-qty]");if(i)setQ(i.dataset.qty,+i.value)});
 $("orderBtn").addEventListener("click",()=>{const T=totals();if(T.t>=minO()&&!T.o)location.hash="checkout"});
@@ -129,7 +131,7 @@ const coSend=async(day,sl,ar,pin,n,saveAddr)=>{
 };
 $("offerBtn").addEventListener("click",()=>{st.offers=!st.offers;$("offerBtn").setAttribute("aria-pressed",st.offers);drawGrid()});
 $("sort").addEventListener("change",e=>{st.sort=e.target.value;drawGrid()});
-$("q").addEventListener("input",e=>{st.q=e.target.value.trim().toLowerCase();if(st.q&&location.hash!=="#products"){st.cat="all";location.hash="products"}else drawGrid()});
+$("q").addEventListener("input",e=>{st.q=e.target.value.trim().toLowerCase();if(st.q&&location.hash!=="#products"){st.sec="";st.cat="all";location.hash="products"}else drawGrid()});
 
 const dr=$("dr"),mb=$("menuBtn");
 const setOpen=o=>{dr.classList.toggle("open",o);mb.setAttribute("aria-expanded",o)};

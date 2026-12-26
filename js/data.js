@@ -20,8 +20,20 @@ const CATS={
 // old category keys (saved in some browsers) -> the new ones
 const OLD_CATS={oil:"seeni",noodles:"biscuits",tea:"drinks"};
 // put a new list of categories [{k, n, c, t, i, ti}] in CATS (same object, new order). i = the tile photo ("" = none), ti = {kind: its tile photo}
-const setCats=L=>{if(!Array.isArray(L)||!L.length)return;for(const k in CATS)delete CATS[k];L.forEach(c=>{CATS[c.k]=[c.n,c.c,Array.isArray(c.t)?c.t:[],typeof c.i==="string"?c.i:"",c.ti&&typeof c.ti==="object"?c.ti:{}]})};
-const catList=()=>Object.entries(CATS).map(([k,[n,c,t,i,ti]])=>({k,n,c,t:[...t],i:i||"",ti:{...(ti||{})}}));
+const setCats=L=>{if(!Array.isArray(L)||!L.length)return;for(const k in CATS)delete CATS[k];L.forEach(c=>{CATS[c.k]=[c.n,c.c,Array.isArray(c.t)?c.t:[],typeof c.i==="string"?c.i:"",c.ti&&typeof c.ti==="object"?c.ti:{},typeof c.s==="string"?c.s:""]})};
+const catList=()=>Object.entries(CATS).map(([k,[n,c,t,i,ti,s]])=>({k,n,c,t:[...t],i:i||"",ti:{...(ti||{})},s:s||""}));
+// the shop sections: the big tiles on the home page. Each category is in one section (admin: Categories and kinds).
+// k is saved with the category (the same keys are in server/src/shop.js), t: the kinds a new category starts with
+const SECS=[
+  {k:"grocery",n:"Grocery",d:"Rice, spices and home needs",c:"#1f8a4c",t:[],i:'<path d="M4 10h16l-1.6 9.2a1 1 0 0 1-1 .8H6.6a1 1 0 0 1-1-.8z"/><path d="m8 10 3-6M16 10l-3-6M10 14v3M14 14v3"/>'},
+  {k:"veg",n:"Vegetables",d:"For today's cooking",c:"#d9741a",t:["Carrot","Beans","Tomatoes","Potatoes","Big onions","Gotukola"],i:'<path d="M15.5 8.5C12 5.5 8 9 4 20c11-4 14.5-8 11.5-11.5z"/><path d="M15.5 8.5c0-2.5.5-4 2-5.5M15.5 8.5c2.5 0 4-.5 5.5-2M9.5 11l2 2M7.5 15l1.5 1.5"/>'},
+  {k:"cakes",n:"Cakes",d:"For tea time and parties",c:"#c2417f",t:["Birthday cakes"],i:'<path d="M4 20v-7a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v7zM3 20h18"/><path d="M4 15c1.3 1.3 2.7 1.3 4 0s2.7-1.3 4 0 2.7 1.3 4 0 2.7-1.3 4 0M12 11V7M12 4v.01"/>'},
+  {k:"books",n:"Books and pencils",d:"For school and office",c:"#2f6fc4",t:["Exercise books","Pencils","Pens","Colours"],i:'<path d="m4 20 1-4L16.5 4.5a2.1 2.1 0 0 1 3 3L8 19z"/><path d="m14.5 6.5 3 3M5 16l3 3"/>'},
+  {k:"shoes",n:"Shoes and bags",d:"For going out",c:"#7a52c7",t:["Shoes","Slippers","Bags","Umbrellas"],i:'<path d="M3 12a9 9 0 0 1 18 0z"/><path d="M12 3v-.5M12 12v6.5a2 2 0 0 1-4 0"/>'}];
+// the section of a category; none chosen yet: a category with the name of a section goes there, the others are Grocery
+const secOf=k=>{const s=CATS[k]&&CATS[k][5];return(SECS.find(x=>x.k===s)||SECS.find(x=>x.n.toLowerCase().replace(/[^a-z]/g,"")===k)||SECS[0]).k};
+// the categories of one section that have products
+const secCats=s=>Object.keys(CATS).filter(k=>secOf(k)===s&&P.some(p=>p.cat===k));
 // One product = one size. Products of the same category, kind and brand (or name) are shown as one card with size buttons.
 // [id, name, size, category, price, oldPrice, shape, popularity, kind]
 const P=[
@@ -97,7 +109,7 @@ let cart={};try{cart=JSON.parse(localStorage.getItem("cart")||"{}")||{}}catch(e)
 let cartPk=[];try{cartPk=JSON.parse(localStorage.getItem("cartPk")||"[]");if(!Array.isArray(cartPk))cartPk=[]}catch(e){cartPk=[]}
 let cartDemo=false;
 if(!Object.keys(cart).length&&ldj("authMode","")!=="server"){cart={6:1,13:2};cartDemo=true} // demo only: a sample pack
-const st={cat:"all",type:"",offers:false,sort:"pop",q:""};
+const st={sec:"",cat:"all",type:"",offers:false,sort:"pop",q:""}; // sec: the section the customer opened ("" = the whole shop)
 // the sizes of one product: same category, kind and brand (no brand: same name). gsel: the size each card shows
 const gkey=p=>p.cat+"|"+(p.type||"")+"|"+(p.brand||p.name).toLowerCase()+(!p.brand&&p.loose?"|loose":"");
 // one flavour of a brand (the sizes of one card): the brand group + the flavour
@@ -127,8 +139,11 @@ let pimg={};try{pimg=JSON.parse(localStorage.getItem("pimg")||"{}")||{}}catch(e)
 // no photo: the photo of another size of the same product, else a drawing
 const ppic=p=>{const im=pimg[p.id]||pimg[(sizesOf(p).find(x=>pimg[x.id])||{}).id];return im?`<img src="${im}" alt="">`:pack(p.shape,CATS[p.cat][1])};
 
+// the section tiles under the big green box: only sections that have products, and only when there are two or more
+const drawSecs=()=>{const L=SECS.filter(s=>secCats(s.k).length);$("secs").hidden=L.length<2;
+  $("secs").innerHTML=L.length<2?"":L.map(s=>`<a class="sec" href="#products" data-sec="${s.k}" style="--c:${s.c}"><i aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${s.i}</svg></i><span><b>${s.n}</b><small>${s.d}</small></span></a>`).join("")};
 // category tiles on the home page: the photo the admin chose, else the drawing (or photo) of the most popular item in each category
 // customers only see categories that have products (a new, empty category stays hidden until it has one)
 const drawCats=()=>{$("cats").innerHTML=Object.entries(CATS).filter(([k])=>P.some(p=>p.cat===k)).map(([k,[n,c,,im]])=>{const top=P.filter(p=>p.cat===k).sort((a,b)=>b.pop-a.pop)[0];
-  return`<a class="cat" href="#products" data-cat="${k}"><i style="${tint(c)}">${im?`<img src="${im}" alt="">`:top?ppic(top):""}</i><span>${n}</span></a>`}).join("")};
+  return`<a class="cat" href="#products" data-cat="${k}"><i style="${tint(c)}">${im?`<img src="${im}" alt="">`:top?ppic(top):""}</i><span>${n}</span></a>`}).join("");drawSecs()};
 drawCats();
