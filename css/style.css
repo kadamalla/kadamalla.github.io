@@ -1182,6 +1182,9 @@ div.dal .order{justify-self:start}
 .artb .argot{min-height:36px;padding:6px 12px;font-size:13px;white-space:nowrap}
 .argot.sure{background:var(--green);border-color:var(--green);color:#fff}
 .arst .gain b{color:var(--green)}.arst .loss b{color:var(--red)}
+.arbar{display:flex;flex-wrap:wrap;gap:8px}
+.arbar .ghost{height:44px;padding:0 16px;font-size:15px}
+.arbar .sure{background:var(--red);border-color:var(--red);color:#fff}
 .arok{background:var(--soft);border-radius:10px;padding:8px 12px;font-size:14px}
 .linkb{background:none;border:0;padding:0;min-height:0;color:inherit;font:inherit;font-weight:700;text-decoration:underline;cursor:pointer}
 

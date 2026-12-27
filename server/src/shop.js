@@ -43,7 +43,10 @@
      POST /api/admin/site        {site}          site.hst: the 5 photos in the big green box, [{id, img}] (see saveSite)
      POST /api/admin/delivery    {areas, slots}   slot.max: orders in one time slot of one day (0 = no limit)
      GET  /api/admin/orders      -> {ok, orders}  (newest 300)
-     GET  /api/admin/report?from=ms  -> {ok, r}   totals worked out on the server (all orders since from)
+     GET  /api/admin/report?from=ms  -> {ok, r}   totals worked out on the server (all orders since from, or since
+                                                  the last reset). r.reset: when that was (0 = never)
+     POST /api/admin/report/reset {was, undo?}    count from now on (no order is deleted), or undo the last reset.
+                                                  was: the r.reset the admin saw. Changed meanwhile -> 409 + reload
      POST /api/admin/cash        {nos, undo?}     the shop got the cash of these delivered orders from the driver
      POST /api/admin/order/status {no, from, status}  0 Placed, 1 Packing, 2 On the way,
                                                       3 Delivered, 4 Cancelled
@@ -1229,9 +1232,23 @@ async function cashIn(env, b) {
 // Cash with drivers: delivered cash orders that the shop has not marked as received (from the day this started).
 const CASH_FROM = Date.UTC(2026, 11, 6, 18, 30);   // 7 Dec 2026, 00:00 in Sri Lanka
 const DONE_AT = "COALESCE((SELECT MAX(json_extract(h.value, '$[1]')) FROM json_each(data, '$.hist') h WHERE json_extract(h.value, '$[0]') = 3), created)";
+// "Reset": the report counts from that moment. Only the times are kept (kv "repfrom", newest last), so undo
+// goes back to the reset before it, or to all orders. Cash still with drivers and the wallets now are never reset.
+const resetList = v => { const a = kvVal(v == null ? null : { v }, []); return Array.isArray(a) ? a.filter(Number.isFinite) : []; };
+const resetRow = async db => (await db.prepare("SELECT v FROM kv WHERE k = 'repfrom'").first())?.v ?? null;
+async function resetReport(env, b) {
+  const db = env.DB, v = await resetRow(db), list = resetList(v), last = list[list.length - 1] || 0;
+  const late = () => fail("The report was just changed on another device. Please check it and try again.", 409, { reload: true });
+  if (Number(b.was || 0) !== last || (b.undo && !last)) return late();
+  const next = b.undo ? list.slice(0, -1) : [...list, Date.now()].slice(-24);
+  const r = await db.prepare("INSERT INTO kv (k, v) VALUES ('repfrom', ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v WHERE kv.v = ?").bind(JSON.stringify(next), v ?? "").run();
+  if (!r.meta.changes) return late();
+  return json({ ok: true, reset: next[next.length - 1] || 0 });
+}
 async function report(env, url) {
-  const db = env.DB, from = int(Number(url.searchParams.get("from") || 0), 0, 1e14);
-  if (from === null) return fail("Please choose the time again.");
+  const db = env.DB, asked = int(Number(url.searchParams.get("from") || 0), 0, 1e14);
+  if (asked === null) return fail("Please choose the time again.");
+  const list = resetList(await resetRow(db)), reset = list[list.length - 1] || 0, from = Math.max(asked, reset);
   const ok = "created >= ? AND status != 4";
   const [t, top, prof, days, cash, held, wn] = await db.batch([
     db.prepare(`SELECT SUM(status != 4) AS n, SUM(status = 4) AS cx,
@@ -1273,7 +1290,7 @@ async function report(env, url) {
     hm.set(x.drv, c);
   }
   return json({ ok: true, r: {
-    n: n0(T.n), cx: n0(T.cx), sales: n0(T.sales), items: n0(T.items), fees: n0(T.fees), disc: n0(T.disc),
+    reset, n: n0(T.n), cx: n0(T.cx), sales: n0(T.sales), items: n0(T.items), fees: n0(T.fees), disc: n0(T.disc),
     dl: { n: n0(T.dn), t: n0(T.dt) }, open: { n: n0(T.opn), t: n0(T.ot) },
     top: top.results.map(x => ({ id: x.pid, nm: x.name + (x.size ? " · " + x.size : ""), q: n0(x.q), t: n0(x.t) })),
     profit: { sales: n0(P.sales), cost: n0(P.cost), miss: n0(P.miss), lines: n0(P.lines) },
@@ -1361,6 +1378,7 @@ export async function ordersPost(req, env, url, body, me) {
   if (p === "/api/admin/order/status") return setStatus(env, body);
   if (p === "/api/admin/order/items") return editItems(env, body);
   if (p === "/api/admin/cash") return cashIn(env, body);
+  if (p === "/api/admin/report/reset") return resetReport(env, body);
   return null;
 }
 

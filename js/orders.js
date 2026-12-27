@@ -231,7 +231,7 @@ const aoEdSave=async o=>{
 
 // ---------- admin: report (sales, profit, the cash each driver collected) ----------
 // Real shop: the server works it out from every order (/api/admin/report). Demo: worked out here the same way.
-let arP="today",arR=null,arK="",arSeq=0,arGot=null,arBusy=false,arLast=null;
+let arP="today",arR=null,arK="",arSeq=0,arGot=null,arBusy=false,arLast=null,arRs=false;
 const AR_P=[["today","Today"],["7","Last 7 days"],["month","This month"],["all","All"]];
 const arFrom=k=>{if(k==="all")return 0;const d=new Date();d.setHours(0,0,0,0);if(k==="7")d.setDate(d.getDate()-6);else if(k==="month")d.setDate(1);return d.getTime()};
 const doneAt=o=>{let t=0;for(const[x,ts]of o.hist||[])if(x===3)t=ts;return t||o.date};   // when it was delivered
@@ -240,6 +240,7 @@ const arTbl=(head,rows,foot)=>{const td=(c,i,t="td")=>`<${t}${i?' class="n"':""}
 const arDay=t=>{const d=new Date(t);return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")};
 // demo: the same numbers the server gives
 const arCalc=(all,from)=>{
+  const reset=ldj("repfrom",[]).at(-1)||0;from=Math.max(from,reset);
   const inP=all.filter(o=>o.date>=from),ok=inP.filter(o=>o.status!==4),sum=(L,f)=>L.reduce((s,x)=>s+(+f(x)||0),0);
   const dl=ok.filter(o=>o.status===3),open=ok.filter(o=>o.status<3),pm=new Map(),dm=new Map(),pf={sales:0,cost:0,miss:0,lines:0};
   ok.forEach(o=>{
@@ -249,14 +250,14 @@ const arCalc=(all,from)=>{
   const cod=all.filter(o=>o.status===3&&o.pay==="Cash on delivery"),cm=new Map(),hm=new Map();
   cod.filter(o=>doneAt(o)>=from).forEach(o=>{const k=o.drv||0,c=cm.get(k)||{drv:o.drv||null,name:drvOf(o)?.name||"",n:0,t:0};c.n++;c.t+=+o.total||0;cm.set(k,c)});
   cod.filter(o=>o.drv&&!o.cashIn).forEach(o=>{const c=hm.get(o.drv)||{drv:o.drv,name:drvOf(o)?.name||"",n:0,t:0,nos:[],old:doneAt(o)};c.n++;c.t+=+o.total||0;c.nos.push(o.no);c.old=Math.min(c.old,doneAt(o));hm.set(o.drv,c)});
-  return{n:ok.length,cx:inP.length-ok.length,sales:sum(ok,o=>o.total),items:sum(ok,o=>o.sub??o.total-(o.fee||0)),fees:sum(ok,o=>o.fee),disc:sum(ok,o=>o.disc),
+  return{reset,n:ok.length,cx:inP.length-ok.length,sales:sum(ok,o=>o.total),items:sum(ok,o=>o.sub??o.total-(o.fee||0)),fees:sum(ok,o=>o.fee),disc:sum(ok,o=>o.disc),
     dl:{n:dl.length,t:sum(dl,o=>o.total)},open:{n:open.length,t:sum(open,o=>o.total)},
     top:[...pm.values()].sort((a,b)=>b.q-a.q||b.t-a.t).slice(0,10),profit:pf,
     days:[...dm.values()].sort((a,b)=>a.d<b.d?1:-1),cash:[...cm.values()].sort((a,b)=>b.t-a.t),held:[...hm.values()].sort((a,b)=>b.t-a.t)};
 };
 const drawAR=async()=>{
   $("arF").innerHTML=AR_P.map(([k,n])=>`<button type="button" class="chip" data-arp="${k}" aria-pressed="${arP===k}">${n}</button>`).join("");
-  const from=arFrom(arP),k=arP+"|"+from;
+  const from=arFrom(arP),k=arP+"|"+from;arRs=false;
   if(!LIVE){arR=arCalc(aoAll(),from);arK=k;arShow();return}
   if(arK!==k)arR=null;
   if(!arR){$("arCount").textContent="";$("arBody").innerHTML=`<p class="hint">Working out the report…</p>`}
@@ -274,7 +275,9 @@ const arShow=()=>{
   const since=t=>{const d=Math.floor((Date.now()-t)/86400000);return d<1?"today":d===1?"1 day ago":d+" days ago"};
   const held=r.held||[],cash=r.cash||[],sum=(L,f)=>L.reduce((s,x)=>s+(+f(x)||0),0);
   $("arCount").textContent=r.n+(r.n===1?" order":" orders");
-  $("arBody").innerHTML=`<div class="arst">${tile("Orders",r.n,r.cx?r.cx+" cancelled (not counted)":"")}${tile("Sales",rs(r.sales),r.wal&&r.wal.used?"Items + delivery − paid from wallets":"Items + delivery")}${tile("Items",rs(r.items))}${tile("Delivery fees",rs(r.fees))}${tile("Offers saved",rs(r.disc),"What customers saved")}${tile("Delivered",r.dl.n,rs(r.dl.t))}${tile("Not delivered yet",r.open.n,rs(r.open.t))}${tile("Profit",none?"–":rs(pr),none?"Add buying prices in Products":P.sales>0?Math.round(pr*100/P.sales)+"% of "+rs(P.sales)+" items":"",none?"":pr<0?"loss":"gain")}${r.wal&&(r.wal.given||r.wal.used||r.wal.now)?tile("Given to wallets",rsC(r.wal.given),"Delivered orders. Not taken off the profit")+tile("Paid from wallets",rsC(r.wal.used))+tile("In wallets now",rsC(r.wal.now),"All customers, all time"):""}</div>
+  $("arBody").innerHTML=`<div class="arbar"><button type="button" class="ghost" data-ardl>Download (Excel)</button><button type="button" class="ghost${arRs?" sure":""}" data-arreset${arBusy?" disabled":""}>${arRs?"Tap again: start from 0":"Reset"}</button></div>
+  ${r.reset?`<p class="arok" role="status" style="margin:0">Counting from ${arTime(r.reset)}. Older orders are not deleted, they are just not counted here. <button type="button" class="linkb" data-arback${arBusy?" disabled":""}>Undo reset</button></p>`:""}
+  <div class="arst">${tile("Orders",r.n,r.cx?r.cx+" cancelled (not counted)":"")}${tile("Sales",rs(r.sales),r.wal&&r.wal.used?"Items + delivery − paid from wallets":"Items + delivery")}${tile("Items",rs(r.items))}${tile("Delivery fees",rs(r.fees))}${tile("Offers saved",rs(r.disc),"What customers saved")}${tile("Delivered",r.dl.n,rs(r.dl.t))}${tile("Not delivered yet",r.open.n,rs(r.open.t))}${tile("Profit",none?"–":rs(pr),none?"Add buying prices in Products":P.sales>0?Math.round(pr*100/P.sales)+"% of "+rs(P.sales)+" items":"",none?"":pr<0?"loss":"gain")}${r.wal&&(r.wal.given||r.wal.used||r.wal.now)?tile("Given to wallets",rsC(r.wal.given),"Delivered orders. Not taken off the profit")+tile("Paid from wallets",rsC(r.wal.used))+tile("In wallets now",rsC(r.wal.now),"All customers, all time"):""}</div>
   ${P.miss&&!none?`<p class="hint">${P.miss} of ${P.lines} items sold have no buying price, so they are not in the profit. Add buying prices in Products.</p>`:""}
   <div class="box"><h2>Cash still with drivers</h2><p class="hint">Cash on delivery orders that were delivered, but the driver has not given you the cash yet. When you get it, tap “Got the cash”.</p>
   ${arLast?`<p class="arok" role="status">Got ${rs(arLast.t)} from ${esc(arLast.name||"the driver")}. <button type="button" class="linkb" data-arundo${arBusy?" disabled":""}>Undo</button></p>`:""}
@@ -282,6 +285,43 @@ const arShow=()=>{
   <div class="box"><h2>Cash from drivers</h2><p class="hint">Cash on delivery orders that were delivered${inT}.</p>${cash.length?arTbl(["Driver","Orders","Cash"],cash.map(c=>[dn(c),c.n,rs(c.t)]),["Total",sum(cash,x=>x.n),rs(sum(cash,x=>x.t))]):`<p class="hint" style="margin:0">No cash orders delivered${inT}.</p>`}</div>
   <div class="box"><h2>Top products</h2>${r.top.length?arTbl(["Product","Qty","Amount"],r.top.map(p=>[esc(p.nm),p.q,rs(p.t)])):`<p class="hint" style="margin:0">No orders${inT}.</p>`}</div>
   ${r.days.length>1?`<div class="box"><h2>By day</h2>${arTbl(["Day","Orders","Sales"],r.days.map(c=>[fd(c.d),c.n,rs(c.t)]))}</div>`:""}`;
+};
+const arTime=t=>new Date(t).toLocaleString("en-GB",{day:"numeric",month:"short",year:"numeric",hour:"numeric",minute:"2-digit",hour12:true});
+// "Reset": the report counts from now on (tap twice). No order is deleted. Undo brings the numbers from before back.
+const arReset=async undo=>{
+  if(arBusy||!arR)return;
+  const was=arR.reset||0;if(undo&&!was)return;
+  if(!undo&&!arRs){arRs=true;arShow();$("arBody").querySelector("[data-arreset]").focus();return}
+  arRs=false;
+  const done=()=>{toast(undo?"Undone. The numbers from before are back.":"Done. The report now counts from 0.");drawAR()};
+  if(!LIVE){const L=ldj("repfrom",[]);if(undo)L.pop();else L.push(Date.now());svj("repfrom",L);done();return}
+  arBusy=true;arShow();
+  const j=await sapi("/admin/report/reset",{was,undo:!!undo});arBusy=false;
+  if(j.ok){done();return}
+  if(admFail(j))return;
+  toast(j.err||"Could not save. Please try again.");drawAR();
+};
+// "Download": the report on the screen as an Excel file (js/excel.js)
+const arExcel=()=>{
+  const r=arR;if(!r)return;
+  const from=Math.max(+arK.split("|")[1]||0,r.reset||0),P=r.profit||{sales:0,cost:0,miss:0,lines:0},W=r.wal,none=!P.lines||P.miss>=P.lines,B=xlBold;
+  const nm=x=>x.name||(x.drv?"Driver":"No driver"),sum=(L,k)=>L.reduce((s,x)=>s+(+x[k]||0),0);
+  const list=(title,head,L,row,total)=>[[],B(title),...(L.length?[B(...head),...L.map(row),...(total?[B("Total",sum(L,"n"),sum(L,"t"))]:[])]:[["Nothing in this time"]])];
+  saveExcel(`kadamalla-report-${{today:"today",7:"7-days",month:"month",all:"all"}[arP]}-${arDay(Date.now())}.xlsx`,"Report",[
+    B("Kadamalla Stores: report"),
+    ["Time",AR_P.find(x=>x[0]===arP)[1]],["From",from?arTime(from):"The first order"],["To",arTime(Date.now())],
+    [],B("Summary","Count","Rs"),
+    ["Orders",r.n],["Cancelled orders (not counted)",r.cx],
+    ["Sales",null,r.sales],["Items",null,r.items],["Delivery fees",null,r.fees],["Offers saved by customers",null,r.disc],
+    ["Delivered",r.dl.n,r.dl.t],["Not delivered yet",r.open.n,r.open.t],
+    ...(none?[["Profit","No buying prices yet"]]:[["Items sold that have a buying price",null,P.sales],["Buying price of those items",null,P.cost],B("Profit",null,P.sales-P.cost)]),
+    ...(P.miss&&!none?[["Items with no buying price (not in the profit)",P.miss]]:[]),
+    ...(W&&(W.given||W.used||W.now)?[["Given to wallets",null,W.given/100],["Paid from wallets",null,W.used/100],["In wallets now (all customers, all time)",null,W.now/100]]:[]),
+    ...list("Cash from drivers (delivered in this time)",["Driver","Orders","Rs"],r.cash||[],x=>[nm(x),x.n,x.t],true),
+    ...list("Cash still with drivers now (all time)",["Driver","Orders","Rs"],r.held||[],x=>[nm(x),x.n,x.t],true),
+    ...list("Top products",["Product","Qty","Rs"],r.top,x=>[x.nm,x.q,x.t]),
+    ...list("By day"+(r.days.length>=400?" (newest 400 days)":""),["Day","Orders","Rs"],r.days,x=>[x.d,x.n,x.t],r.days.length<400)
+  ],[46,20,16]);
 };
 // the driver gave the shop the cash (tap twice). Undo takes the mark off again.
 const arCash=async(id,undo)=>{
@@ -302,6 +342,9 @@ const arCash=async(id,undo)=>{
 $("arF").addEventListener("click",e=>{const b=e.target.closest("[data-arp]");if(!b)return;arP=b.dataset.arp;arGot=null;drawAR();$("arF").querySelector(`[data-arp="${arP}"]`).focus()});
 $("arBody").addEventListener("click",e=>{
   if(e.target.closest("[data-arretry]")){drawAR();return}
+  if(e.target.closest("[data-ardl]")){arExcel();return}
+  if(e.target.closest("[data-arreset]")){arReset();return}
+  if(e.target.closest("[data-arback]")){arReset(true);return}
   const g=e.target.closest("[data-argot]");if(g){arCash(g.dataset.argot);return}
   if(e.target.closest("[data-arundo]"))arCash(null,true);
 });

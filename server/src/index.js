@@ -74,6 +74,7 @@ const ROUTES = [
   ["/api/admin/orders", "orders", "admin"],
   ["/api/admin/order/*", "orders", "admin"],
   ["/api/admin/report", "orders", "admin"],
+  ["/api/admin/report/reset", "orders", "admin"],
   ["/api/admin/cash", "orders", "admin"],
   ["/api/admin/drivers", "orders", "admin"],
   ["/api/admin/driver", "orders", "admin"],

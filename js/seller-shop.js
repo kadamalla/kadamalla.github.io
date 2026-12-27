@@ -283,9 +283,10 @@ const drawSMRep=()=>{
     scApi("/admin/seller/report?month="+m).then(j=>{if(g!==smGen)return;smRep=j.ok?j:{month:m,err:j.err||"Something went wrong."};drawSMRep()});return}
   if(smRep.err){b.innerHTML=`<p class="msg bad">${esc(smRep.err)}</p>`;return}
   const L=smRep.sellers;
-  if(!L.length){b.innerHTML=`<p class="hint">No delivered seller orders in this month.</p>`;return}
+  const dl=`<div class="arbar" style="margin-bottom:10px"><button type="button" class="ghost" data-smdl>Download (Excel)</button></div>`;
+  if(!L.length){b.innerHTML=dl+`<p class="hint">No delivered seller orders in this month.</p>`;return}
   const sum=k=>L.reduce((a,x)=>a+x[k],0),row=(a,v,c="")=>`<div${c?` class="${c}"`:""}><span>${a}</span><b>${v}</b></div>`;
-  b.innerHTML=`<div class="mini smtot">${row("Our commission, all sellers",rs(sum("com")))}${row("We pay sellers",rs(sum("pay")))}${row("Sellers pay us",rs(sum("owe")))}</div>`+
+  b.innerHTML=dl+`<div class="mini smtot">${row("Our commission, all sellers",rs(sum("com")))}${row("We pay sellers",rs(sum("pay")))}${row("Sellers pay us",rs(sum("owe")))}</div>`+
   L.map(x=>{const net=x.pay-x.owe;return`<div class="smcard"><h3>${esc(x.name||"Seller")}</h3><div class="mini">
     ${row(`Shop delivered (${x.shopN})`,rs(x.shopSales))}${row("We pay the seller",rs(x.pay))}
     ${row(`Seller delivered (${x.selfN})`,rs(x.selfSales))}${row("Seller pays us",rs(x.owe))}
@@ -293,6 +294,19 @@ const drawSMRep=()=>{
     ${row(net>0?"To settle: we pay":net<0?"To settle: seller pays":"To settle",net?rs(Math.abs(net)):"Nothing","smnet")}</div></div>`}).join("");
 };
 $("smMonth").addEventListener("change",drawSMRep);
+// "Download": the month on the screen as an Excel file (js/excel.js)
+$("smRep").addEventListener("click",e=>{
+  if(!e.target.closest("[data-smdl]")||!smRep||smRep.err)return;
+  const L=smRep.sellers,B=xlBold,sum=k=>L.reduce((a,x)=>a+x[k],0);
+  if(!L.length){toast("No delivered seller orders in this month, so there is nothing to download.");return}
+  const net=x=>[Math.max(0,x.pay-x.owe),Math.max(0,x.owe-x.pay)];
+  saveExcel("kadamalla-sellers-"+smRep.month+".xlsx","Money report",[
+    B("Kadamalla Stores: sellers money report"),["Month",smRep.month],[],
+    B("Seller","Shop delivered: orders","Shop delivered: Rs","We pay the seller: Rs","Seller delivered: orders","Seller delivered: Rs","Seller pays us: Rs","Our commission: Rs","To settle: we pay, Rs","To settle: seller pays, Rs"),
+    ...L.map(x=>[x.name||"Seller",x.shopN,x.shopSales,x.pay,x.selfN,x.selfSales,x.owe,x.com,...net(x)]),
+    B("Total",...["shopN","shopSales","pay","selfN","selfSales","owe","com"].map(sum),...[0,1].map(i=>L.reduce((a,x)=>a+net(x)[i],0)))
+  ],[30,22,20,22,24,22,20,20,22,26]);
+});
 
 // ---------- the router calls this ----------
 const scView=h=>{
