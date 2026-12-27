@@ -414,8 +414,9 @@ customer's phone -> kadamalla (API Gateway + login + the shop files)
                     all four use the same database (D1)
 ```
 
-The website addresses (`/api/...`) are the same as before. Until you do the steps
-below, the three servers run **inside** the gateway, so the shop works without them.
+The website addresses (`/api/...`) are the same as before. The three Workers were made and
+connected on 2026-12-27 (steps 7.1 and 7.2 are done). Without them the three servers run
+**inside** the gateway, so the shop also works that way.
 
 **7.1 Make the three Workers** (Cloudflare dashboard, once for each). First the code
 must be on `main`. Workers & Pages → Create → import the shop's GitHub repository:

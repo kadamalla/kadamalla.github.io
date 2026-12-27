@@ -22,20 +22,20 @@ binding = "DB"
 database_name = "kadamalla"
 database_id = "7930a210-24d8-4b2d-a59d-6d469bdd5ffd"   # from: npx wrangler d1 create kadamalla
 
-# The servers behind the gateway. While these lines are off (#), the gateway runs the three
-# servers inside itself. Turn them on only AFTER the three Workers exist in Cloudflare
-# (SETUP.md, Part 7): a deploy fails when a Worker named here is missing.
-#[[services]]
-#binding = "SHOP"
-#service = "kadamalla-shop"
-#
-#[[services]]
-#binding = "ORDERS"
-#service = "kadamalla-orders"
-#
-#[[services]]
-#binding = "SELLERS"
-#service = "kadamalla-sellers"
+# The servers behind the gateway, each its own Worker in Cloudflare (SETUP.md, Part 7).
+# A deploy fails when a Worker named here is missing. To go back, put # in front of these
+# nine lines: the gateway then runs the three servers inside itself.
+[[services]]
+binding = "SHOP"
+service = "kadamalla-shop"
+
+[[services]]
+binding = "ORDERS"
+service = "kadamalla-orders"
+
+[[services]]
+binding = "SELLERS"
+service = "kadamalla-sellers"
 
 # Limits for one network (IP address) in one minute. Many customers of one mobile company can
 # share an address, so keep them high. Photos are not counted.
