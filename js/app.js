@@ -3,6 +3,7 @@
    This file must be loaded last.
    All js files share the same names, so keep the order in index.html. */
 
+let kFrom=false; // true: the kind page was opened from its tile, so "← Back" is the browser's Back
 const view=()=>{
   const h=location.hash.slice(1)||"home";
   const T=totals();if(h==="checkout"&&(T.t<minO()||T.o)){location.replace("#pack");return}
@@ -13,7 +14,7 @@ const view=()=>{
   const isSS=h.startsWith("s/"),isSCo=h.startsWith("sco/");
   if(h==="login"&&Auth.isIn()){location.replace("#"+(lgNext||"account"));return}
   const isL=h==="login";$("vLog").hidden=!isL;if(isL)drawLogin();
-  let isP=h==="products"||h==="offers", isK=h==="pack", isC=h==="checkout", isD=h==="done", isA=h==="account", isM=h==="admin/packs", isMP=h==="admin/products", isAB=h==="admin/brands", isO=h==="orders", isAO=h==="admin/orders", isAD=h==="admin/delivery", isADr=h==="admin/drivers", isDr=h==="driver"||h.startsWith("driver/"), isAH=h==="admin/home", isAR=h==="admin/report", isAS=h==="admin/sellers", isEP=h==="admin/prices", isNM=h==="admin/names", isSel=h==="seller"||h.startsWith("seller/"), adm=isM||isMP||isAB||isAO||isAD||isADr||isAH||isAR||isAS||isEP||isNM;
+  let isP=h==="products"||h==="offers"||h.startsWith("kind/"), isK=h==="pack", isC=h==="checkout", isD=h==="done", isA=h==="account", isM=h==="admin/packs", isMP=h==="admin/products", isAB=h==="admin/brands", isO=h==="orders", isAO=h==="admin/orders", isAD=h==="admin/delivery", isADr=h==="admin/drivers", isDr=h==="driver"||h.startsWith("driver/"), isAH=h==="admin/home", isAR=h==="admin/report", isAS=h==="admin/sellers", isEP=h==="admin/prices", isNM=h==="admin/names", isSel=h==="seller"||h.startsWith("seller/"), adm=isM||isMP||isAB||isAO||isAD||isADr||isAH||isAR||isAS||isEP||isNM;
   // the real shop: admin pages only after the admin login
   const gate=adm&&(LIVE?!admWho:livePending());
   if(gate)isM=isMP=isAB=isAO=isAD=isADr=isAH=isAR=isAS=isEP=isNM=false;
@@ -28,6 +29,7 @@ const view=()=>{
   document.querySelectorAll("[data-av]").forEach(a=>a.toggleAttribute("aria-current",adm&&h==="admin/"+a.dataset.av));
   if(dlg.open)dlg.close();
   if(h==="offers"){st.offers=true;st.sec="";st.cat="all"}
+  if(h.startsWith("kind/")){st.q="";$("q").value=""}
   $("vHome").hidden=isP||isK||isC||isD||isA||isO||adm||isDr||isSel||isL||isSS||isSCo||h==="cakes";if(!$("vHome").hidden){if(LIVE&&Auth.isIn()&&(wBal==null||Date.now()-wAt>6e4))loadWal();drawHWal()}$("vAdm").hidden=!isM;if(isM){if(!dirty){draft=clone(packs);mDel=null;$("mMsg").textContent=""}drawAdm()}$("vAcc").hidden=!isA;if(isA){closeForm();drawAcc()}$("vProducts").hidden=!isP;$("vPack").hidden=!isK;$("vCo").hidden=!isC;$("vDone").hidden=!isD;
   document.body.classList.toggle("on-pack",isK);document.body.classList.toggle("on-co",isC||isD||isA||isO||isL||isSCo);drawFest();
   if(isC){if(!$("cName").value)$("cName").value=prof.name;$("cPhone").value=prof.phone;drawSaved();if(LIVE&&Auth.isIn())loadWal();drawCo()}
@@ -47,8 +49,9 @@ document.addEventListener("click",e=>{
   const g=e.target.closest("[data-go]");if(g){$(g.dataset.go)?.scrollIntoView({behavior:"smooth",block:"start"});return}
   // a size button on a product card: the card shows that size
   const z=e.target.closest("[data-sz]");if(z){const p=byId(+z.dataset.sz);if(p){gsel[gkey(p)]=gsel[fkey(p)]=p.id;drawGrid();$("grid").querySelector(`[data-sz="${p.id}"]`)?.focus()}return}
-  // a kind tile (e.g. Rice > Samba): a popup with its brands, then the sizes
-  const kd=e.target.closest("main [data-kind]");if(kd){openK(st.cat,kd.dataset.kind);return}
+  // a kind tile (e.g. Rice > Samba): a popup with its brands, then the sizes. A kind with "Own page" on: its page.
+  const kd=e.target.closest("main [data-kind]");if(kd){const t=kd.dataset.kind;if(kOwn(st.cat,t)){kFrom=location.hash==="#products";location.hash=kHash(st.cat,t)}else openK(st.cat,t);return}
+  if(e.target.closest("#kBack")){if(kFrom)history.back();else location.replace("#products");return}
   const t=e.target.closest("[data-inc],[data-dec],[data-rm],[data-cat]");if(!t)return;
   if(t.dataset.inc||t.dataset.dec){
     // keep the keyboard focus on the same product after the card is drawn again
@@ -59,7 +62,7 @@ document.addEventListener("click",e=>{
     (box&&document.querySelector(`#${box} ${sel}`)||document.querySelector(`#${box} [data-inc="${id}"]`)||document.querySelector(`main [data-inc="${id}"]`))?.focus();
     return}
   else if(t.dataset.rm)setQ(t.dataset.rm,0);
-  else{st.cat=t.dataset.cat;st.type="";if(t.classList.contains("chip")){drawChips();drawGrid()}else st.sec=""}
+  else{st.cat=t.dataset.cat;st.type="";if(t.classList.contains("chip")){if(kRead(location.hash))location.hash="products";else{drawChips();drawGrid()}}else st.sec=""}
 });
 document.addEventListener("change",e=>{const i=e.target.closest("[data-qty]");if(i)setQ(i.dataset.qty,+i.value)});
 $("orderBtn").addEventListener("click",()=>{const T=totals();if(T.t>=minO()&&!T.o)location.hash="checkout"});
@@ -157,8 +160,11 @@ aWide.addEventListener("change",()=>{aOpen=false;sideSet()});
 // the wallet on the home page opens My wallet on the account page
 let toWal=false;
 $("hWal").addEventListener("click",()=>{toWal=true});
-window.addEventListener("hashchange",()=>{if(location.hash!=="#offers")st.offers=false;view();
-  if(toWal&&location.hash==="#account"&&!$("wBox").hidden)$("wBox").scrollIntoView({block:"start"});else scrollTo(0,0);toWal=false});
+window.addEventListener("hashchange",e=>{if(location.hash!=="#offers")st.offers=false;view();
+  if(toWal&&location.hash==="#account"&&!$("wBox").hidden)$("wBox").scrollIntoView({block:"start"});else scrollTo(0,0);toWal=false;
+  // back from the page of a kind: show its tile again, not the top of the list
+  const k=location.hash==="#products"&&!st.q?kRead(new URL(e.oldURL).hash):null,b=k&&k.c===st.cat&&$("grid").querySelector(`[data-kind="${CSS.escape(k.t)}"]`);
+  if(b){b.scrollIntoView({block:"center"});b.focus({preventScroll:true})}});
 
 // light / dark mode (saved in this browser)
 const thBtns=[$("themeBtn"),$("themeBtn2")];

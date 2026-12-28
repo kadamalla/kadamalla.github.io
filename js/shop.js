@@ -2,7 +2,14 @@
    Product list, cart, "My pack" and checkout (delivery areas, days, time slots).
    All js files share the same names, so keep the order in index.html. */
 
+// a kind with many items can open as its own page (#kind/category/kind) instead of the popup: the admin turns "Own page" on in Categories and kinds
+const kOwn=(c,t)=>!!CATS[c]&&(CATS[c][6]||[]).includes(t);
+const kHash=(c,t)=>"#kind/"+c+"/"+encodeURIComponent(t);
+const kRead=h=>{const m=/^#kind\/([^/]+)\/(.+)$/.exec(h);if(!m||!Object.hasOwn(CATS,m[1]))return null;try{return{c:m[1],t:decodeURIComponent(m[2])}}catch(e){return null}};
+// the kind page open now, null = none (or that kind has no products: its category is shown then)
+const kPage=()=>{const k=kRead(location.hash);return k&&kindsOf(k.c).includes(k.t)?k:null};
 const drawChips=()=>{
+  const kp=kRead(location.hash);if(kp){st.cat=kp.c;if(st.sec&&CATS[kp.c]&&secOf(kp.c)!==st.sec)st.sec=""}
   if(st.cat!=="all"&&!CATS[st.cat])st.cat="all";
   const all=[["all","All"],...Object.entries(CATS).filter(([k])=>(!st.sec||secOf(k)===st.sec)&&(k===st.cat||P.some(p=>p.cat===k))).map(([k,[n]])=>[k,n])];
   $("chips").hidden=!!st.sec&&all.length<3; // a section with one category needs no buttons
@@ -36,11 +43,12 @@ const L1=g=>g.L.every(x=>isOut(x.id))?1:0; // 1: every size of this brand is out
 const brandsOf=(c,t)=>{const G=new Map();P.filter(p=>p.cat===c&&p.type===t).forEach(p=>{const k=gkey(p);G.has(k)?G.get(k).push(p):G.set(k,[p])});
   return[...G].map(([k,L])=>{L.sort((a,b)=>a.price-b.price||a.id-b.id);return{k,L,d:L.find(x=>x.id===gsel[k])||[...L].sort((a,b)=>isOut(a.id)-isOut(b.id)||b.pop-a.pop)[0]}})
     .sort((a,b)=>L1(a)-L1(b)||b.d.pop-a.d.pop)};
-// a big tile for a kind: tapping it opens the brands of that kind
+// a big tile for a kind: tapping it opens the brands of that kind (or its own page)
 const kindHTML=t=>{
   const B=brandsOf(st.cat,t),A=B.flatMap(g=>g.L),inS=A.filter(p=>!isOut(p.id)),n=A.reduce((s,p)=>s+(cart[p.id]||0),0);
   const top=[...A].sort((a,b)=>!!pimg[b.id]-!!pimg[a.id]||b.pop-a.pop)[0],from=Math.min(...(inS.length?inS:A).map(p=>p.price));
-  return`<button type="button" class="kt${inS.length?"":" oos"}" data-kind="${esc(t)}"><span class="pic" style="${tint(CATS[st.cat][1])}">${(CATS[st.cat][4]||{})[t]?`<img src="${esc(CATS[st.cat][4][t])}" alt="">`:ppic(top)}</span>${n?`<span class="kin">${n} in pack</span>`:""}<b>${esc(t)}</b><small>${B.length===1&&!top.brand?"":B.length+(B.length===1?" brand · ":" brands · ")}from ${rs(from)}</small><span class="kgo">${inS.length?(B.length===1?"Choose size":"Choose brand"):"Out of stock"}<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></span></button>`;
+  const own=kOwn(st.cat,t),m=own?new Set(A.map(fkey)).size:0;
+  return`<button type="button" class="kt${inS.length?"":" oos"}" data-kind="${esc(t)}"><span class="pic" style="${tint(CATS[st.cat][1])}">${(CATS[st.cat][4]||{})[t]?`<img src="${esc(CATS[st.cat][4][t])}" alt="">`:ppic(top)}</span>${n?`<span class="kin">${n} in pack</span>`:""}<b>${esc(t)}</b><small>${own?m+(m===1?" item · ":" items · "):B.length===1&&!top.brand?"":B.length+(B.length===1?" brand · ":" brands · ")}from ${rs(from)}</small><span class="kgo">${inS.length?(own?"See all":B.length===1?"Choose size":"Choose brand"):"Out of stock"}<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></span></button>`;
 };
 
 const drawGrid=()=>{
@@ -49,8 +57,9 @@ const drawGrid=()=>{
   if(one)st.cat=st.q?"all":SK[0];
   const inSec=p=>!sc||!!st.q||SK.includes(p.cat);
   // a category with kinds: show a tile for each kind (search and "Offers only" still show the products)
-  const T=st.cat!=="all"&&!st.q&&!st.offers?kindsOf(st.cat):[];
-  const list=P.filter(p=>(st.cat==="all"?inSec(p):p.cat===st.cat)&&!(T.length&&T.includes(p.type))&&(!st.offers||p.old)&&(!st.q||[p.name,p.brand,p.type,CATS[p.cat][0]].join(" ").toLowerCase().includes(st.q)));
+  // the page of one kind: only its products, as normal cards
+  const kp=kPage(),T=!kp&&st.cat!=="all"&&!st.q&&!st.offers?kindsOf(st.cat):[];
+  const list=P.filter(p=>(!kp||p.type===kp.t)&&(st.cat==="all"?inSec(p):p.cat===st.cat)&&!(T.length&&T.includes(p.type))&&(!st.offers||p.old)&&(!st.q||[p.name,p.brand,p.type,CATS[p.cat][0]].join(" ").toLowerCase().includes(st.q)));
   const s={pop:(a,b)=>b.pop-a.pop,low:(a,b)=>a.price-b.price,high:(a,b)=>b.price-a.price,name:(a,b)=>a.name.localeCompare(b.name)}[st.sort];
   // one card for each brand and flavour: the size the customer chose, else the most popular one in stock
   const G=new Map();list.forEach(p=>{const k=fkey(p);G.has(k)?G.get(k).push(p):G.set(k,[p])});
@@ -58,8 +67,8 @@ const drawGrid=()=>{
     const d=[...L].sort((a,b)=>isOut(a.id)-isOut(b.id)||b.pop-a.pop)[0];return{p:L.find(x=>x.id===gsel[k])||d,d,L}});
   // the order uses the usual size, so a card stays in its place when the customer taps another size
   cards.sort((a,b)=>isOut(a.d.id)-isOut(b.d.id)||s(a.d,b.d));
-  const isS=!!sc&&!st.q&&(one||st.cat==="all");$("pTitle").classList.toggle("sct",isS);
-  $("pTitle").textContent=isS?sc.n:st.offers&&st.cat==="all"?"Offers":st.cat==="all"?"Products":CATS[st.cat][0];
+  const isS=!kp&&!!sc&&!st.q&&(one||st.cat==="all");$("kBack").hidden=!kp;$("pTitle").classList.toggle("sct",isS);
+  $("pTitle").textContent=kp?kp.t:isS?sc.n:st.offers&&st.cat==="all"?"Offers":st.cat==="all"?"Products":CATS[st.cat][0];
   $("pCount").textContent=T.length?T.length+(T.length===1?" kind":" kinds"):cards.length+(cards.length===1?" item":" items");
   // a section with nothing in it yet: a short message instead of an empty list
   const none=isS&&!SK.length;if(none)$("pCount").textContent="";

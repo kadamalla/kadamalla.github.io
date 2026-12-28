@@ -4,8 +4,9 @@
 
    Customer and shop page:
      GET  /api/shop              products and settings      -> {ok, products, packs, site, areas, slots, cats, share}
-                                 cats: [{k, n, c, t, i, s?}] key, name, colour, kinds (in this order), tile photo ("" = the top product's photo),
+                                 cats: [{k, n, c, t, i, s?, o?}] key, name, colour, kinds (in this order), tile photo ("" = the top product's photo),
                                  s: its section on the home page (grocery, veg, cakes, books, shoes)
+                                 o: the kinds that open as their own page in the shop (the others open the popup)
                                  share: {on}. product.wal: wallet cents for one (0 = none)
      GET  /api/pic/<key>?v=..    a photo (product, pack, category, home page)
      POST /api/order             {items:[[id,qty]], area, addr, note, day, slot, name, pay, lat?, lng?, packs?:[{id, items:[[id,qty]]}], total?, wuse?}
@@ -26,7 +27,7 @@
                                  auto: true = the price follows the shop price and cost again (see Customer share)
                                  A new product may leave out the price when the customer share is on and it has a shop price
                                  and a cost: it gets the auto price.
-     POST /api/admin/cats        {cats:[{k?, n, c, t:[kinds], i?, ti?:{kind: photo}, s?}], ren?:[[k, old kind, new kind]]} -> {ok, cats, products?}
+     POST /api/admin/cats        {cats:[{k?, n, c, t:[kinds], i?, ti?:{kind: photo}, s?, o?:[kinds]}], ren?:[[k, old kind, new kind]]} -> {ok, cats, products?}
                                  i: the tile photo (its /api/pic url, a new photo, or "" for none)
                                  a new category has no k. A category or kind that still has products can not be removed.
      POST /api/admin/si          {set: {"English name": "Sinhala name" | "" | null}} (up to 300) -> {ok, si}
@@ -826,6 +827,14 @@ async function saveCats(env, b) {
     // the section; none sent (an older page): keep the one it has
     const s = SECS.includes(c.s) ? c.s : (old.find(x => x.k === k) || {}).s;
     if (s) o.s = s;
+    // the kinds that open as their own page; none sent (an older page): keep the ones it has, following renamed kinds
+    let own = Array.isArray(c.o) ? c.o : [];
+    if (c.o === undefined) {
+      const wo = (old.find(x => x.k === k) || {}).o, rn = Array.isArray(b.ren) ? b.ren.slice(0, 200) : [];
+      if (Array.isArray(wo)) own = wo.map(v => { const r = rn.find(x => Array.isArray(x) && x[0] === k && x[1] === v); return r ? r[2] : v; });
+    }
+    own = t.filter(v => own.includes(v));
+    if (own.length) o.o = own;
     out.push(o);
   }
   // photos of categories that were removed
