@@ -1512,6 +1512,18 @@ div.dal .order{justify-self:start}
   .ptbi .ghost,.ptbi .order{flex:1;padding:0 8px}
 }
 
+/* ---------- Admin: Sinhala names (js/admin-names.js): the same table with two columns ---------- */
+.ntt .ptr{grid-template-columns:minmax(0,1fr)}
+.ntt .ptr[hidden],.ntt .ptg[hidden]{display:none}
+.ntt .pti{text-align:left;scroll-margin:190px 0 150px}
+.ntt .pti::placeholder{font-size:14px;font-weight:400;color:var(--mute);opacity:.75}
+.nttag{margin-left:4px;padding:1px 7px;border-radius:999px;background:var(--soft);border:1px solid var(--line);color:var(--mute);font-size:11px;font-weight:600;white-space:nowrap}
+@container ptt (min-width:560px){
+  .ntt .pth,.ntt .ptr{grid-template-columns:46px minmax(0,1fr) minmax(0,1fr)}
+  .ntt .ptr{background-size:46px 100%}
+  .ntt .pth>:last-child{display:block}
+}
+
 /* ===== sellers: admin Sellers page and seller panel ===== */
 .slsel.off>div:first-child b{color:var(--mute)}
 .slsel .cnt{cursor:pointer;border:1px solid var(--line);background:var(--soft)}

@@ -104,6 +104,7 @@
     <a href="#admin/packs" data-av="packs"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8h14l-1 12H6z"/><path d="M9 8a3 3 0 0 1 6 0"/></svg>Ready packs</a>
     <a href="#admin/products" data-av="products"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="7.5" r="1.5"/></svg>Products &amp; prices</a>
     <a href="#admin/prices" data-av="prices"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M3 15h18M10 4v16"/></svg><span>Edit prices<span id="ptNav"></span></span></a>
+    <a href="#admin/names" data-av="names"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h10M8 3v2M11 5c-1 4-4 7-7.5 8.5M5.5 8c1 2.5 3 4.5 6 5.5M12 21l4.5-10L21 21M13.5 18h6"/></svg><span>Sinhala names<span id="ntNav"></span></span></a>
     <a href="#admin/brands" data-av="brands"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>Brands &amp; sizes</a>
     <a href="#admin/delivery" data-av="delivery"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h11v10H3zM14 10h4l3 3v3h-7"/><circle cx="7" cy="18" r="2"/><circle cx="17" cy="18" r="2"/></svg>Delivery</a>
     <a href="#admin/drivers" data-av="drivers"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>Drivers</a>
@@ -675,6 +676,23 @@
       <div class="ptbi" id="ptAsk" role="group" aria-labelledby="ptAskT" hidden><b id="ptAskT"></b><button class="ghost" id="ptAskN" type="button">No, keep them</button><button class="order del" id="ptAskY" type="button">Yes, undo all</button></div>
     </div>
   </section>
+  <section id="vAdmN" hidden>
+    <div class="phead"><h1>Sinhala names</h1><span id="ntCount"></span></div>
+    <p class="hint">Type the Sinhala name next to the English name. Customers see it when the shop is in Sinhala. An empty box shows the English name.</p>
+    <div class="pttop" id="ntTop">
+      <label class="field" for="ntQ"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="ntQ" type="search" aria-label="Find a name" placeholder="Find a name…" autocomplete="off" enterkeyhint="search"></label>
+      <select id="ntCat" aria-label="Category"><option value="">All categories</option></select>
+    </div>
+    <div class="ptt ntt" id="ntT" role="table" aria-label="Sinhala names">
+      <div class="pth" role="row"><div role="columnheader">No</div><div role="columnheader">English name</div><div role="columnheader">Sinhala name</div></div>
+      <div id="ntBody" role="rowgroup"></div>
+    </div>
+    <p class="hint" id="ntNone" hidden>Nothing found.</p>
+    <div class="apsel ptbar" id="ntBar" hidden>
+      <div class="ptbi" id="ntBarIn"><p class="msg" id="ntMsg" role="status"></p><div class="ptbt"><span id="ntNot"></span></div><button class="ghost" id="ntUndo" type="button">Undo changes</button><button class="order" id="ntSave" type="button">Save changes</button></div>
+      <div class="ptbi" id="ntAsk" role="group" aria-labelledby="ntAskT" hidden><b id="ntAskT"></b><button class="ghost" id="ntAskN" type="button">No, keep them</button><button class="order del" id="ntAskY" type="button">Yes, undo all</button></div>
+    </div>
+  </section>
   <section id="vAdmB" hidden>
     <div class="phead"><h1>Brands &amp; sizes</h1><span id="bsCount"></span></div>
     <h2 class="bsh">1. Category</h2>
@@ -971,6 +989,7 @@
 <script src="js/admin-brands.js"></script>
 <script src="js/admin-bulk.js"></script>
 <script src="js/admin-prices.js"></script>
+<script src="js/admin-names.js"></script>
 <script src="js/excel.js"></script>
 <script src="js/orders.js"></script>
 <script src="js/admin-delivery.js"></script>

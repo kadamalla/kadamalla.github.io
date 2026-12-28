@@ -29,6 +29,10 @@
      POST /api/admin/cats        {cats:[{k?, n, c, t:[kinds], i?, ti?:{kind: photo}, s?}], ren?:[[k, old kind, new kind]]} -> {ok, cats, products?}
                                  i: the tile photo (its /api/pic url, a new photo, or "" for none)
                                  a new category has no k. A category or kind that still has products can not be removed.
+     POST /api/admin/si          {set: {"English name": "Sinhala name" | "" | null}} (up to 300) -> {ok, si}
+                                 the names shown when the site is in Sinhala (product, category, kind or brand).
+                                 "" = always English, null = nothing saved for this name (see js/lang.js NM)
+                                 GET /api/shop gives them as si: {"english name in small letters": "Sinhala name"}
      GET  /api/admin/costs       -> {ok, costs: {id: cost}, manual: [ids of prices typed by hand], share: {on, off, wal}}
      POST /api/admin/share       {on, off, wal} -> {ok, share, n, products}   (n = prices changed)
      POST /api/admin/product/delete {id} or {ids: [id, ...]} (up to 500) -> {ok, n}   (n = products removed)
@@ -232,12 +236,12 @@ const rsC = c => "Rs " + (c / 100).toLocaleString("en-US", { minimumFractionDigi
 const walPart = (o, s) => (s === 3 ? +o.wal || 0 : 0) - (s !== 4 ? +o.wuse || 0 : 0);
 
 async function shopData(db) {
-  const [products, packs, site, areas, slots, cats, sh] = await Promise.all([
-    allProducts(db), getKv(db, "packs", []), getKv(db, "site", SITE), getAreas(db), getKv(db, "slots", SLOTS), getCats(db), getShare(db)
+  const [products, packs, site, areas, slots, cats, sh, si] = await Promise.all([
+    allProducts(db), getKv(db, "packs", []), getKv(db, "site", SITE), getAreas(db), getKv(db, "slots", SLOTS), getCats(db), getShare(db), getKv(db, "si", {})
   ]);
   return {
     ok: true, products: products.map(p => prodOut(p, sh)), packs, site: { ...SITE, ...site }, areas, slots, cats,
-    full: await fullSlots(db, slots), share: { on: sh.on }
+    full: await fullSlots(db, slots), share: { on: sh.on }, si
   };
 }
 
@@ -855,6 +859,26 @@ async function saveCats(env, b) {
   return json({ ok: true, cats: out, products });
 }
 
+// Sinhala names. Only the names sent are changed (json_patch, in one step), so two quick saves never lose each other.
+const SI_MAX = 80, MAX_SI = 4000;
+async function saveSi(env, b) {
+  const db = env.DB, S = b.set && typeof b.set === "object" && !Array.isArray(b.set) ? Object.entries(b.set) : [];
+  if (!S.length || S.length > 300) return fail("Please send 1 to 300 names.");
+  const set = new Map();
+  for (const [en, v] of S) {
+    const k = clean(en, 80);
+    if (!k) return fail("This name could not be saved.");
+    const t = v === null ? null : clean(v, SI_MAX);
+    if (t === null && v !== null) return fail(`The Sinhala name of "${k}" is too long (up to ${SI_MAX} letters).`);
+    set.set(k.toLowerCase(), t);
+  }
+  const old = await getKv(db, "si", {});
+  if (Object.keys(old).length + set.size > MAX_SI) return fail("There are too many Sinhala names.");
+  await db.prepare("INSERT INTO kv (k, v) VALUES ('si', json_patch('{}', ?1)) ON CONFLICT(k) DO UPDATE SET v = json_patch(kv.v, ?1)")
+    .bind(JSON.stringify(Object.fromEntries(set))).run();
+  return json({ ok: true, si: await getKv(db, "si", {}) });
+}
+
 // One product ({id}) or many at once ({ids}). D1 takes up to 100 values in one query, so the ids go in groups of 100.
 async function deleteProduct(env, b) {
   const db = env.DB, many = Array.isArray(b.ids);
@@ -1328,6 +1352,7 @@ export async function shopPost(req, env, url, body) {
   if (p === "/api/admin/product/move") return moveProducts(env, body);
   if (p === "/api/admin/packs") return savePacks(env, body);
   if (p === "/api/admin/cats") return saveCats(env, body);
+  if (p === "/api/admin/si") return saveSi(env, body);
   if (p === "/api/admin/site") return saveSite(env, body);
   if (p === "/api/admin/delivery") return saveDelivery(env, body);
   if (p === "/api/admin/share") return saveShare(env, body);

@@ -2,8 +2,9 @@
    English / සිංහල for the customer pages (English is the main language).
    The other js files write English as before. When Sinhala is on, this file
    watches the page and swaps each English text for its Sinhala text from the
-   list below (SI). Admin and driver pages, product names, category and brand
-   names are not changed.
+   list below (SI). Admin and driver pages are not changed. Product, kind,
+   category and brand names show the Sinhala name typed in the admin
+   ("Sinhala names" page, saved on the server); with none they stay as they are.
    - The choice is kept on this phone/PC ("lang"), and on the account
      (Auth.setLang -> POST /api/lang) when the customer is logged in.
    - A new login with no language yet shows the "Choose your language" popup.
@@ -231,7 +232,19 @@ const Lang=(()=>{
   // the section names only on their tiles and page title: a category with the same name stays as it is
   const CTX=[[".tabs a,.nav a,.drawer nav a",{"Home":"මුල් පිටුව"}],
     ["#secs,#pTitle.sct,#ckBody .sct",{"Grocery":"ගෙදර බඩු","Vegetables":"එළවළු","Cakes":"කේක්","Books and pencils":"පොත් සහ පැන්සල්","Shoes and bags":"සපත්තු සහ බෑග්"}]];
-  // English with names in it (area, customer): [pattern, Sinhala maker]
+  // Sinhala names that are there from the start (left: the name in the shop, small letters). They fill the
+  // "Sinhala names" page in the admin. What is saved there comes first (own); an empty one means English.
+  const NM=new Map(Object.entries({
+    "dry fish":"වියළි මාළු","karawala":"කරවල",
+    "halmassan oluwa sahitha":"හාල්මැස්සන් ඔලුව සහිත","halmassan oluwa rahitha":"හාල්මැස්සන් ඔලුව රහිත",
+    "katta karawala":"කට්ටා කරවල","kelawalla karawala":"කෙලවල්ලා කරවල","bala karawala":"බල කරවල","keeramin karawala":"කීරමින් කරවල",
+    "keelan karawala":"කීලන් කරවල","mora karawala":"මෝර කරවල","thalapath karawala":"තලපත් කරවල","paraw karawala":"පරව් කරවල",
+    "salaya karawala":"සාලයා කරවල","kumbalawa karawala":"කුම්බලාවා කරවල","wanna karawala":"වන්නා කරවල","isso karawala":"ඉස්සෝ කරවල",
+    "dello karawala":"දැල්ලෝ කරවල","umbalakada keli":"උම්බලකඩ කෑලි","umbalakada kudu":"උම්බලකඩ කුඩු",
+  }));
+  let own=new Map();
+  const nm=s=>{const k=s.toLowerCase();return(own.has(k)?own.get(k):NM.get(k))||null},nmOr=s=>nm(s)??s;
+  // English with names in it (area, customer, product): [pattern, Sinhala maker]. null: try the next one
   const PAT=[
     [/^Welcome(?: back)?, (.+)!$/,m=>`ආයුබෝවන් ${m[1]}!`],
     [/^Facebook is linked\. Welcome, (.+)!$/,m=>`Facebook සම්බන්ධ කළා. ආයුබෝවන් ${m[1]}!`],
@@ -241,8 +254,19 @@ const Lang=(()=>{
     [/^Home baker · (.+)$/,m=>`ගෙදර කේක් හදන කෙනෙක් · ${tr(m[1])||m[1]}`],
     [/^Hi (.+)$/,m=>`ආයුබෝවන් ${m[1]}`],
     [/^(.+) \+(\d+) more$/,m=>`${m[1]} +තව ${m[2]}`],
-    [/^Size of (.+)$/,m=>`${m[1]} ප්‍රමාණය`],
-    [/^Add (.+)$/,m=>`${m[1]} දමන්න`],
+    [/^Size of (.+)$/,m=>`${nmOr(m[1])} ප්‍රමාණය`],
+    [/^Add one (.+)$/,m=>`${nmOr(m[1])}: තව එකක්`],
+    [/^Add (.+)$/,m=>`${nmOr(m[1])} දමන්න`],
+    [/^One more (.+)$/,m=>`${nmOr(m[1])}: තව එකක්`],
+    [/^One less (.+)$/,m=>`${nmOr(m[1])}: එකක් අඩුවෙන්`],
+    [/^Remove one (.+)$/,m=>`${nmOr(m[1])}: එකක් අඩු කරන්න`],
+    [/^(?:How many (.+)|(.+) quantity)$/,m=>`${nmOr(m[1]||m[2])}: කීයක්ද`],
+    [/^(.+) is out of stock$/,m=>`${nmOr(m[1])}: තොග නැත`],
+    [/^Sorry, only (\d+) left of (.+)\.$/,m=>`සමාවෙන්න, ${nmOr(m[2])} ඉතුරු ${m[1]}ක් පමණයි.`],
+    [/^Added (\d+) × (.+?)( · Rs [\d,.]+)?$/,m=>`මල්ලට දැම්මා: ${m[1]} × ${nmOr(m[2])}${m[3]||""}`],
+    // "2 × name" (checkout, My orders) and "2 × name, 1 × name" (ready pack): only when a name has Sinhala
+    [/^\d+ × ./,m=>{let y=false;const o=m.input.split(/, (?=\d+ × )/).map(x=>x.replace(/^(\d+ × )(.+)$/,(a,q,n)=>{const t=nm(n);if(t==null)return a;y=true;return q+t}));return y?o.join(", "):null}],
+    [/^Other (.+)$/,m=>{const t=nm(m[1]);return t&&`වෙනත් ${t}`}],
     [/^To (.+), we can deliver from (.+) \((.+)\)\.$/,m=>`${m[1]} ප්‍රදේශයට ${tr(m[2])||m[2]} (${dt(m[3])}) සිට බඩු ගෙනැවිත් දෙන්න පුළුවන්.`],
     [/^This location is far from our delivery areas \((.+)\)\.$/,m=>`මේ තැන අපි බඩු ගෙනැවිත් දෙන ප්‍රදේශවලින් (${m[1]}) ගොඩක් ඈතයි.`],
     [/^Your location is far from (.+)\.$/,m=>`ඔබ ඉන්න තැන ${m[1]} ප්‍රදේශයෙන් ගොඩක් ඈතයි.`],
@@ -269,9 +293,10 @@ const Lang=(()=>{
     if(!k||!/[A-Za-z]/.test(k))return null;
     if(ctxEl)for(const[sel,m]of CTX)if(m[k]!=null&&ctxEl.closest(sel))return m[k];
     if(SI[k]!=null)return SI[k];
+    const na=nm(k);if(na!=null)return na;
     const toks=[],tpl=k.replace(TOK,x=>{toks.push(x);return"{"+(toks.length-1)+"}"});
     if(toks.length&&SI[tpl]!=null)return SI[tpl].replace(/\{(\d)\}/g,(_,i)=>dt(toks[i]));
-    for(const[re,f]of PAT){const m=k.match(re);if(m)return f(m)}
+    for(const[re,f]of PAT){const m=k.match(re),t=m&&f(m);if(t!=null)return t}
     if(DATE.test(k))return dt(k);
     // "day, time · area": Sinhala for the parts we have, names stay as they are
     const ps=k.split(" · ");
@@ -355,6 +380,12 @@ const Lang=(()=>{
     if(n===was)return;was=n;
     if(n)walk(document.body);else undo();
   };
+  // the Sinhala names from the server (or this browser on the demo site): {"english name": "Sinhala name"}
+  const names=o=>{
+    const n=new Map(Object.entries(o&&typeof o==="object"?o:{}).filter(x=>typeof x[1]==="string"));
+    if(n.size===own.size&&[...n].every(([k,v])=>own.get(k)===v))return;
+    own=n;if(was){undo();walk(document.body)}
+  };
   // after login / the server answered: use the account's language
   const sync=()=>{const m=typeof Auth!=="undefined"&&Auth.me();if(m&&m.lang&&m.lang!==cur)set(m.lang,false)};
   const ask=()=>{const d=document.getElementById("langDlg");if(d&&!d.open)d.showModal()};
@@ -375,7 +406,9 @@ const Lang=(()=>{
   return{
     get lang(){return cur},
     t:s=>on()?tr(s)??s:s,   // for confirm() and other text not on the page
-    set,sync,ask,
+    set,sync,ask,names,
+    name:s=>nm(norm(s||""))||"",             // the Sinhala name now ("" = none): js/admin-names.js
+    first:s=>NM.has(norm(s||"").toLowerCase()),   // has one from the start, so an empty box is saved as ""
     miss:()=>[...miss],
   };
 })();

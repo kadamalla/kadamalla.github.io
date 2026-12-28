@@ -41,7 +41,7 @@ const liveGone=id=>{
 };
 const liveApply=j=>{
   LIVE=true;
-  setCats(j.cats);
+  setCats(j.cats);Lang.names(j.si);
   P.length=0;for(const k in DESC)delete DESC[k];   // the server's text goes in p.desc
   pout=[];pfav=[];pnew=[];pimg={};pchg={};pold={};pshw={};pstk={};
   (Array.isArray(j.products)?j.products:[]).forEach(liveProd);
@@ -121,7 +121,7 @@ const drawAdmL=()=>{
 const admBye=async()=>{
   const j=await sapi("/admin/logout",{});
   if(!j.ok&&!j.http){toast(j.err);return}
-  admWho=null;admO=null;admGOn=false;drvLoaded=false;ptBye();toast("Logged out of the shop admin");location.hash="home";
+  admWho=null;admO=null;admGOn=false;drvLoaded=false;ptBye();ntBye();toast("Logged out of the shop admin");location.hash="home";
 };
 // prices that are not saved yet (Edit prices): ask first
 $("admOut").addEventListener("click",()=>{if(!ptAskOut())admBye()});

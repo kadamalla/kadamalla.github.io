@@ -509,10 +509,10 @@ const ptView=on=>{
 };
 
 // ---------- log out ----------
-// asks first when there are prices that are not saved (js/live.js)
+// asks first when there are prices or Sinhala names (js/admin-names.js) that are not saved (js/live.js)
 const ptAskOut=()=>{
-  const n=ptN();if(!n||!$("ptOut").hidden)return !!n;
-  $("ptOutT").textContent=(n===1?"1 price is":n+" prices are")+" not saved. Log out anyway?";
+  const n=ptN(),m=ntN();if(!n&&!m||!$("ptOut").hidden)return !!(n||m);
+  $("ptOutT").textContent=[n&&(n===1?"1 price":n+" prices"),m&&(m===1?"1 Sinhala name":m+" Sinhala names")].filter(Boolean).join(" and ")+(n+m===1?" is":" are")+" not saved. Log out anyway?";
   $("ptOut").hidden=false;$("ptOut").scrollIntoView({block:"nearest"});$("ptOutN").focus();return true;
 };
 $("ptOutN").addEventListener("click",()=>{$("ptOut").hidden=true;$("admOut").focus()});
