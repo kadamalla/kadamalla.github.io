@@ -2,6 +2,8 @@
    Products, categories, saved settings and small helpers.
    Change product names, sizes and prices in the list P below.
    All js files share the same names, so keep the order in index.html. */
+// text into HTML, safely
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 
 // the categories, in shop order: key: [name, colour, kinds]. The admin changes them ("Products & prices" > "Categories").
 // The real shop gets them from the server (js/live.js setCats). Same as server/src/seed.js.
@@ -23,17 +25,55 @@ const OLD_CATS={oil:"seeni",noodles:"biscuits",tea:"drinks"};
 const setCats=L=>{if(!Array.isArray(L)||!L.length)return;for(const k in CATS)delete CATS[k];L.forEach(c=>{CATS[c.k]=[c.n,c.c,Array.isArray(c.t)?c.t:[],typeof c.i==="string"?c.i:"",c.ti&&typeof c.ti==="object"?c.ti:{},typeof c.s==="string"?c.s:"",Array.isArray(c.o)?c.o:[]]})};
 const catList=()=>Object.entries(CATS).map(([k,[n,c,t,i,ti,s,o]])=>({k,n,c,t:[...t],i:i||"",ti:{...(ti||{})},s:s||"",o:[...(o||[])]}));
 // the shop sections: the round icons on the home page. Each category is in one section (admin: Categories and kinds).
-// k is saved with the category (the same keys are in server/src/shop.js), t: the kinds a new category starts with
-const SECS=[
-  {k:"grocery",n:"Grocery",c:"#1f8a4c",t:[],i:'<path d="M4 10h16l-1.6 9.2a1 1 0 0 1-1 .8H6.6a1 1 0 0 1-1-.8z"/><path d="m8 10 3-6M16 10l-3-6M10 14v3M14 14v3"/>'},
-  {k:"veg",n:"Vegetables",c:"#d9741a",t:["Carrot","Beans","Tomatoes","Potatoes","Big onions","Gotukola"],i:'<path d="M15.5 8.5C12 5.5 8 9 4 20c11-4 14.5-8 11.5-11.5z"/><path d="M15.5 8.5c0-2.5.5-4 2-5.5M15.5 8.5c2.5 0 4-.5 5.5-2M9.5 11l2 2M7.5 15l1.5 1.5"/>'},
-  {k:"cakes",n:"Cakes",c:"#c2417f",t:[],sell:1,i:'<path d="M4 20v-7a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v7zM3 20h18"/><path d="M4 15c1.3 1.3 2.7 1.3 4 0s2.7-1.3 4 0 2.7 1.3 4 0 2.7-1.3 4 0M12 11V7M12 4v.01"/>'},
-  {k:"books",n:"Books and pencils",c:"#2f6fc4",t:["Exercise books","Pencils","Pens","Colours"],i:'<path d="m4 20 1-4L16.5 4.5a2.1 2.1 0 0 1 3 3L8 19z"/><path d="m14.5 6.5 3 3M5 16l3 3"/>'},
-  {k:"shoes",n:"Shoes and bags",c:"#7a52c7",t:["Shoes","Slippers","Bags","Umbrellas"],i:'<path d="M3 12a9 9 0 0 1 18 0z"/><path d="M12 3v-.5M12 12v6.5a2 2 0 0 1-4 0"/>'}];
+// The list is made in the admin (Products & prices, Sections) and comes with the shop from the server: [{k, n, c, i, off}].
+// k is saved with the category and never changes, i: a picture of SEC_IC, off: the icon is not on the home page.
+const SEC_IC={
+  basket:["Basket",'<path d="M4 10h16l-1.6 9.2a1 1 0 0 1-1 .8H6.6a1 1 0 0 1-1-.8z"/><path d="m8 10 3-6M16 10l-3-6M10 14v3M14 14v3"/>'],
+  leaf:["Carrot",'<path d="M15.5 8.5C12 5.5 8 9 4 20c11-4 14.5-8 11.5-11.5z"/><path d="M15.5 8.5c0-2.5.5-4 2-5.5M15.5 8.5c2.5 0 4-.5 5.5-2M9.5 11l2 2M7.5 15l1.5 1.5"/>'],
+  choc:["Chocolate",'<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M12 3v18M5 9h14M5 15h14"/>'],
+  sweet:["Sweet",'<circle cx="12" cy="12" r="4"/><path d="M8.6 10 4 8.2l.6 2.8L3 12.5l5.1.3M15.4 14l4.6 1.8-.6-2.8 1.6-1.5-5.1-.3"/>'],
+  cake:["Cake",'<path d="M4 20v-7a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v7zM3 20h18"/><path d="M4 15c1.3 1.3 2.7 1.3 4 0s2.7-1.3 4 0 2.7 1.3 4 0 2.7-1.3 4 0M12 11V7M12 4v.01"/>'],
+  cup:["Drink",'<path d="M6 8h12l-1.5 13h-9zM5 8h14M12 8l1.3-5H17M7 14h10"/>'],
+  apple:["Fruit",'<path d="M12 8c-2-1.8-7-1.3-7 4 0 4 2.5 8 5 8 .8 0 1.2-.5 2-.5s1.2.5 2 .5c2.5 0 5-4 5-8 0-5.3-5-5.8-7-4z"/><path d="M12 8c0-2 .8-3.5 2.5-4.5"/>'],
+  fish:["Fish",'<path d="M3 12c3-5 9-6 13-2l5-3.5v11L16 14c-4 4-10 3-13-2z"/><path d="M7.5 11.5v.01"/>'],
+  pencil:["Pencil",'<path d="m4 20 1-4L16.5 4.5a2.1 2.1 0 0 1 3 3L8 19z"/><path d="m14.5 6.5 3 3M5 16l3 3"/>'],
+  umbrella:["Umbrella",'<path d="M3 12a9 9 0 0 1 18 0z"/><path d="M12 3v-.5M12 12v6.5a2 2 0 0 1-4 0"/>'],
+  shoe:["Shoe",'<path d="M3 8v8.5A1.5 1.5 0 0 0 4.5 18h15a1.5 1.5 0 0 0 1.5-1.5c0-2-1.5-3-3.5-3.4-2.5-.6-4.5-2-5.5-5.1l-2 1.5C8 10.5 6 10 5 8z"/><path d="M3 15h18"/>'],
+  bag:["Bag",'<path d="M5 8h14l1 12H4z"/><path d="M9 11V6.5a3 3 0 0 1 6 0V11"/>'],
+  shirt:["Clothes",'<path d="M8.5 4 3 7l2 4 2-1v10h10V10l2 1 2-4-5.5-3a3.5 3.5 0 0 1-7 0z"/>'],
+  gift:["Gift",'<path d="M5 11v9h14v-9M3.5 7.5h17V11h-17zM12 7.5V20"/><path d="M12 7.5C10 3 6.5 3.5 7 5.8c.3 1.3 2 1.7 5 1.7zM12 7.5c2-4.5 5.5-4 5-1.7-.3 1.3-2 1.7-5 1.7z"/>'],
+  ball:["Toys",'<circle cx="12" cy="12" r="8.5"/><path d="M12 3.5v17M3.5 12h17M6 6c3.5 3 3.5 9 0 12M18 6c-3.5 3-3.5 9 0 12"/>'],
+  baby:["Baby",'<path d="M8 9h8v10a2 2 0 0 1-2 2h-4a2 2 0 0 1-2-2zM9 9V7h6v2M10.5 7c0-2 .5-2 .5-3.5h2c0 1.5.5 1.5.5 3.5M8 13h3M8 16.5h3"/>'],
+  soap:["Cleaning",'<path d="M9.5 10h5l2 3v7a1 1 0 0 1-1 1h-7a1 1 0 0 1-1-1v-7zM10 10V6.5h4V10M10 6.5v-3h6.5l1 2.5M7.5 15.5h9"/>'],
+  med:["Medicine",'<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M12 8v8M8 12h8"/>'],
+  home:["Home",'<path d="M4 11 12 4l8 7"/><path d="M6 9.5V20h12V9.5M10 20v-5h4v5"/>'],
+  phone:["Phone",'<rect x="7" y="2.5" width="10" height="19" rx="2"/><path d="M11 18.5h2"/>'],
+  tool:["Tools",'<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/>'],
+  flower:["Flowers",'<circle cx="12" cy="8.5" r="1.8"/><path d="M12 6.7a2.2 2.2 0 1 1 1.8 1.8 2.2 2.2 0 1 1-1.8 1.8 2.2 2.2 0 1 1-1.8-1.8A2.2 2.2 0 1 1 12 6.7zM12 13v8M12 18.5c2.2 0 3.7-1 4.2-3"/>'],
+  paw:["Pets",'<path d="M12 12c-2.5 0-4.5 3-4.5 5 0 1.5 1.2 2.2 2.5 2 1.3-.3 2.7-.3 4 0 1.3.2 2.5-.5 2.5-2 0-2-2-5-4.5-5z"/><circle cx="5.8" cy="11" r="1.4"/><circle cx="9.5" cy="7" r="1.4"/><circle cx="14.5" cy="7" r="1.4"/><circle cx="18.2" cy="11" r="1.4"/>'],
+  star:["Star",'<path d="m12 3.5 2.6 5.4 5.9.8-4.3 4.1 1 5.9-5.2-2.8-5.2 2.8 1-5.9L3.5 9.7l5.9-.8z"/>'],
+  box:["Box",'<path d="m12 3 8 4v10l-8 4-8-4V7z"/><path d="m4 7 8 4 8-4M12 11v10"/>']};
+// the ones to begin with (the same list is in server/src/shop.js). t: the kinds a new category starts with.
 // Cakes (sell) has the home bakers' cakes, not the shop's own products: those go in the other sections
-const PSECS=SECS.filter(s=>!s.sell);
-// the section of a category; none chosen yet: a category with the name of a section goes there, the others are Grocery
-const secOf=k=>{const s=CATS[k]&&CATS[k][5];return(PSECS.find(x=>x.k===s)||PSECS.find(x=>x.n.toLowerCase().replace(/[^a-z]/g,"")===k)||PSECS[0]).k};
+const SEC_DEF=[
+  {k:"grocery",n:"Grocery",c:"#1f8a4c",i:"basket"},
+  {k:"veg",n:"Vegetables",c:"#d9741a",i:"leaf",t:["Carrot","Beans","Tomatoes","Potatoes","Big onions","Gotukola"]},
+  {k:"choc",n:"Chocolate",c:"#7b4a2b",i:"choc"},
+  {k:"cakes",n:"Cakes",c:"#c2417f",i:"cake",sell:1,off:1},
+  {k:"books",n:"Books and pencils",c:"#2f6fc4",i:"pencil",t:["Exercise books","Pencils","Pens","Colours"]},
+  {k:"shoes",n:"Shoes and bags",c:"#7a52c7",i:"umbrella",t:["Shoes","Slippers","Bags","Umbrellas"],off:1}];
+// SECS: all of them (i = the drawing, ic = its name), PSECS: the ones for the shop's own products
+const SECS=[],PSECS=[];
+const setSecs=L=>{if(!Array.isArray(L)||!L.some(s=>s&&s.k==="grocery"))return;
+  const o=[];L.forEach(s=>{if(!s||!/^[a-z0-9]{1,20}$/.test(s.k)||o.some(x=>x.k===s.k))return;
+    const d=SEC_DEF.find(x=>x.k===s.k)||{},ic=Array.isArray(SEC_IC[s.i])?s.i:"box";
+    o.push({k:s.k,n:String(s.n||d.n||s.k),c:/^#[0-9a-f]{6}$/i.test(s.c)?s.c:"#3a7bbf",ic,i:SEC_IC[ic][1],off:s.off?1:0,sell:d.sell||0,t:d.t||[]})});
+  SECS.splice(0,SECS.length,...o);PSECS.splice(0,PSECS.length,...o.filter(s=>!s.sell))};
+setSecs(SEC_DEF);
+const secSvg=i=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${i}</svg>`;
+// the section of a category; none chosen yet: a category with the key or the first name of a section goes there, the others are Grocery
+const secOf=k=>{const s=CATS[k]&&CATS[k][5],d=SEC_DEF.find(x=>x.k===k||x.n.toLowerCase().replace(/[^a-z]/g,"")===k);
+  return(PSECS.find(x=>x.k===s)||(d&&PSECS.find(x=>x.k===d.k))||{k:"grocery"}).k};
 // the categories of one section that have products
 const secCats=s=>Object.keys(CATS).filter(k=>secOf(k)===s&&P.some(p=>p.cat===k));
 // One product = one size. Products of the same category, kind and brand (or name) are shown as one card with size buttons.
@@ -79,8 +119,8 @@ const offTag=p=>p.nooff?0:offP(p);
 const wasOf=p=>{const w=+p.shown||+p.old0||0;return w>p.price?w:0};
 // the shop price crossed out (no % here: the user wants only the price)
 const wasHTML=(p,long)=>p.old?`<span class="was"><span class="sr">Shop price </span>${long?"Shop price ":""}<s>${rs(p.old)}</s></span>`:"";
-// demo: categories, and the category, kind and brand of products, changed by the admin (saved in this browser)
-setCats(ldj("cats",null));
+// demo: sections, categories, and the category, kind and brand of products, changed by the admin (saved in this browser)
+setSecs(ldj("secs",null));setCats(ldj("cats",null));
 let ptb=ldj("ptb",{});
 pnew.forEach(p=>{if(OLD_CATS[p.cat])p.cat=OLD_CATS[p.cat];if(!P.some(x=>x.id===p.id))P.push(p)}); // products added by the admin
 P.forEach(p=>{const t=ptb[p.id];if(t){p.cat=t[0];p.type=t[1];p.brand=t[2];if(t[3])p.size=t[3]}p.type=p.type||"";p.brand=p.brand||"";if(!CATS[p.cat])p.cat=Object.keys(CATS)[0]});
@@ -141,9 +181,9 @@ let pimg={};try{pimg=JSON.parse(localStorage.getItem("pimg")||"{}")||{}}catch(e)
 // no photo: the photo of another size of the same product, else a drawing
 const ppic=p=>{const im=pimg[p.id]||pimg[(sizesOf(p).find(x=>pimg[x.id])||{}).id];return im?`<img src="${im}" alt="">`:pack(p.shape,CATS[p.cat][1])};
 
-// the section icons under the big green box: always all of them, also a section with nothing in it yet
-const drawSecs=()=>{$("secs").hidden=false;
-  $("secs").innerHTML=SECS.map(s=>`<a class="sec" href="${s.sell?"#cakes":"#products"}"${s.sell?"":` data-sec="${s.k}"`} style="--c:${s.c}"><i aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${s.i}</svg></i><b>${s.n}</b></a>`).join("")};
+// the section icons under the big green box: the ones the admin has On, also one with nothing in it yet
+const drawSecs=()=>{const L=SECS.filter(s=>!s.off);$("secs").hidden=!L.length;$("secs").classList.toggle("many",L.length>5);
+  $("secs").innerHTML=L.map(s=>`<a class="sec" href="${s.sell?"#cakes":"#products"}"${s.sell?"":` data-sec="${s.k}"`} style="--c:${s.c}"><i aria-hidden="true">${secSvg(s.i)}</i><b>${esc(s.n)}</b></a>`).join("")};
 // category tiles on the home page: the photo the admin chose, else the drawing (or photo) of the most popular item in each category
 // customers only see categories that have products (a new, empty category stays hidden until it has one)
 const drawCats=()=>{$("cats").innerHTML=Object.entries(CATS).filter(([k])=>P.some(p=>p.cat===k)).map(([k,[n,c,,im]])=>{const top=P.filter(p=>p.cat===k).sort((a,b)=>b.pop-a.pop)[0];

@@ -3,10 +3,12 @@
    orders, and the shop admin (owner) pages.
 
    Customer and shop page:
-     GET  /api/shop              products and settings      -> {ok, products, packs, site, areas, slots, cats, share}
+     GET  /api/shop              products and settings      -> {ok, products, packs, site, areas, slots, cats, secs, share}
                                  cats: [{k, n, c, t, i, s?, o?}] key, name, colour, kinds (in this order), tile photo ("" = the top product's photo),
-                                 s: its section on the home page (grocery, veg, cakes, books, shoes)
+                                 s: its section on the home page (a key of secs)
                                  o: the kinds that open as their own page in the shop (the others open the popup)
+                                 secs: [{k, n, c, i, off?}] the round icons on the home page: key, name, colour, picture
+                                 (a name of js/data.js SEC_IC), off: 1 = not on the home page
                                  share: {on}. product.wal: wallet cents for one (0 = none)
      GET  /api/pic/<key>?v=..    a photo (product, pack, category, home page)
      POST /api/order             {items:[[id,qty]], area, addr, note, day, slot, name, pay, lat?, lng?, packs?:[{id, items:[[id,qty]]}], total?, wuse?}
@@ -30,6 +32,8 @@
      POST /api/admin/cats        {cats:[{k?, n, c, t:[kinds], i?, ti?:{kind: photo}, s?, o?:[kinds]}], ren?:[[k, old kind, new kind]]} -> {ok, cats, products?}
                                  i: the tile photo (its /api/pic url, a new photo, or "" for none)
                                  a new category has no k. A category or kind that still has products can not be removed.
+     POST /api/admin/secs        {secs:[{k?, n, c, i, off?}]} -> {ok, secs, cats}   (the sections, in this order)
+                                 a new section has no k. grocery, cakes and a section that still has products can not be removed.
      POST /api/admin/si          {set: {"English name": "Sinhala name" | "" | null}} (up to 300) -> {ok, si}
                                  the names shown when the site is in Sinhala (product, category, kind or brand).
                                  "" = always English, null = nothing saved for this name (see js/lang.js NM)
@@ -89,8 +93,17 @@ const PIC_RE = /^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/]+=*)$/;
 const PIC_KEY = /^(p-\d{1,15}|k-\d{1,15}|c-[a-z0-9]{1,24}|t-[a-z0-9]{1,24}-[a-z0-9]{1,8}|s[lci]-\d{1,15}|hs-\d{1,15}|hero|ad|ev[0-2])$/;
 const SH = { hal: "sack", biscuits: "box", drinks: "bottle", choc: "box", sauce: "bottle", home: "box" };
 const MAX_CATS = 40, MAX_TYPES = 40;
-// the big section tiles on the home page (the same keys are in js/data.js, SECS)
-const SECS = ["grocery", "veg", "cakes", "books", "shoes"];
+// the sections (the round icons on the home page) to begin with, the same list is in js/data.js (SEC_DEF).
+// The shop's own list is kv "secs". cakes is the home bakers' cakes, never a category of the shop.
+const SECS = [
+  { k: "grocery", n: "Grocery", c: "#1f8a4c", i: "basket" },
+  { k: "veg", n: "Vegetables", c: "#d9741a", i: "leaf" },
+  { k: "choc", n: "Chocolate", c: "#7b4a2b", i: "choc" },
+  { k: "cakes", n: "Cakes", c: "#c2417f", i: "cake", off: 1 },
+  { k: "books", n: "Books and pencils", c: "#2f6fc4", i: "pencil" },
+  { k: "shoes", n: "Shoes and bags", c: "#7a52c7", i: "umbrella", off: 1 }
+];
+const MAX_SECS = 12;
 
 // ---------- the first products and settings (once) ----------
 let seeded = null;
@@ -131,6 +144,19 @@ async function moveToCats(db) {
 const getCats = async db => {
   const c = await getKv(db, "cats", CATS);
   return Array.isArray(c) && c.length ? c : CATS;
+};
+// the sections. none saved yet: the first list, and the Chocolate category goes to the Chocolate section (once)
+const isSecs = x => Array.isArray(x) && x.length > 0;
+const getSecs = async db => { const s = await getKv(db, "secs", null); return isSecs(s) ? s : SECS; };
+async function firstSecs(db, cats) {
+  const c = cats.map(x => x.k === "choc" ? { ...x, s: "choc" } : x);
+  await db.batch([putKv(db, "secs", SECS), putKv(db, "cats", c)]);
+  return c;
+}
+// the section a category is in (the same rule as secOf in js/data.js)
+const catSec = (c, secs) => {
+  const has = k => k && k !== "cakes" && secs.some(s => s.k === k), d = SECS.find(s => s.k === c.k || s.n.toLowerCase().replace(/[^a-z]/g, "") === c.k);
+  return has(c.s) ? c.s : d && has(d.k) ? d.k : "grocery";
 };
 const catKeys = async db => (await getCats(db)).map(c => c.k);
 
@@ -237,11 +263,12 @@ const rsC = c => "Rs " + (c / 100).toLocaleString("en-US", { minimumFractionDigi
 const walPart = (o, s) => (s === 3 ? +o.wal || 0 : 0) - (s !== 4 ? +o.wuse || 0 : 0);
 
 async function shopData(db) {
-  const [products, packs, site, areas, slots, cats, sh, si] = await Promise.all([
-    allProducts(db), getKv(db, "packs", []), getKv(db, "site", SITE), getAreas(db), getKv(db, "slots", SLOTS), getCats(db), getShare(db), getKv(db, "si", {})
+  const [products, packs, site, areas, slots, cats0, sh, si, sec0] = await Promise.all([
+    allProducts(db), getKv(db, "packs", []), getKv(db, "site", SITE), getAreas(db), getKv(db, "slots", SLOTS), getCats(db), getShare(db), getKv(db, "si", {}), getKv(db, "secs", null)
   ]);
+  const old = isSecs(sec0), secs = old ? sec0 : SECS, cats = old ? cats0 : await firstSecs(db, cats0);
   return {
-    ok: true, products: products.map(p => prodOut(p, sh)), packs, site: { ...SITE, ...site }, areas, slots, cats,
+    ok: true, products: products.map(p => prodOut(p, sh)), packs, site: { ...SITE, ...site }, areas, slots, cats, secs,
     full: await fullSlots(db, slots), share: { on: sh.on }, si
   };
 }
@@ -612,7 +639,7 @@ async function bulkProducts(env, b) {
   if (b.get) return json({ ok: true, learn: await getKv(db, "bulkLearn", {}) });
   const L = b.items;
   if (!Array.isArray(L) || !L.length || L.length > BULK_MAX) return fail(`Add from 1 to ${BULK_MAX} items at a time.`);
-  const [cats0, sh, all] = await Promise.all([getCats(db), getShare(db), allProducts(db)]);
+  const [cats0, sh, all, secs] = await Promise.all([getCats(db), getShare(db), allProducts(db), getSecs(db)]), secKeys = secs.map(s => s.k);
   const cats = cats0.map(c => ({ ...c })), byId = new Map(all.map(p => [p.id, p]));
   const key = p => fullN(p).toLowerCase() + "|" + p.size.toLowerCase() + "|" + (p.loose ? 1 : 0);
   const taken = new Set(all.map(key));
@@ -647,7 +674,7 @@ async function bulkProducts(env, b) {
         const base = catN.toLowerCase().replace(/[^a-z0-9]+/g, "").slice(0, 16) || "cat";
         let k = base; for (let j = 2; cats.some(y => y.k === k); j++) k = base + j;
         const col = NEW_COLS.find(h => !cats.some(y => y.c === h)) || NEW_COLS[cats.length % NEW_COLS.length];
-        c = { k, n: catN, c: col, t: [], i: "" }; if (SECS.includes(b.sec)) c.s = b.sec;
+        c = { k, n: catN, c: col, t: [], i: "" }; if (secKeys.includes(b.sec)) c.s = b.sec;
         cats.push(c); catsChanged = true;
       }
     }
@@ -778,7 +805,7 @@ async function savePrices(env, b) {
 
 // the categories and their kinds (the "Categories" admin tab). ren: kinds that were renamed, so their products follow.
 async function saveCats(env, b) {
-  const db = env.DB, L = b.cats, old = await getCats(db), oldK = new Set(old.map(c => c.k));
+  const db = env.DB, L = b.cats, old = await getCats(db), oldK = new Set(old.map(c => c.k)), secKeys = (await getSecs(db)).map(s => s.k);
   if (!Array.isArray(L) || !L.length || L.length > MAX_CATS) return fail(`You can have 1 to ${MAX_CATS} categories.`);
   const out = [], steps = [];
   for (const [i, c] of L.entries()) {
@@ -825,7 +852,7 @@ async function saveCats(env, b) {
     const o = { k, n, c: col, t, i: img };
     if (Object.keys(ti).length) o.ti = ti;
     // the section; none sent (an older page): keep the one it has
-    const s = SECS.includes(c.s) ? c.s : (old.find(x => x.k === k) || {}).s;
+    const s = secKeys.includes(c.s) ? c.s : (old.find(x => x.k === k) || {}).s;
     if (s) o.s = s;
     // the kinds that open as their own page; none sent (an older page): keep the ones it has, following renamed kinds
     let own = Array.isArray(c.o) ? c.o : [];
@@ -866,6 +893,43 @@ async function saveCats(env, b) {
   let products;
   if (ren.length) { const sh = await getShare(db); products = (await allProducts(db)).map(p => prodOut(p, sh)); }
   return json({ ok: true, cats: out, products });
+}
+
+// the sections (Products & prices, Sections): name, colour, picture, order, on or off. A key never changes, so a new name moves nothing.
+async function saveSecs(env, b) {
+  const db = env.DB, L = b.secs, [old, cats] = await Promise.all([getSecs(db), getCats(db)]), out = [];
+  if (!Array.isArray(L) || !L.length || L.length > MAX_SECS) return fail(`You can have 1 to ${MAX_SECS} sections.`);
+  for (const [i, s] of L.entries()) {
+    const n = clean(s && s.n, 24), c = s && typeof s.c === "string" && /^#[0-9a-f]{6}$/i.test(s.c) ? s.c.toLowerCase() : null;
+    if (!n || n.length < 2) return fail("Each section needs a name (2 to 24 letters).", 400, { sec: i });
+    if (out.some(x => x.n.toLowerCase() === n.toLowerCase())) return fail(`Two sections are called "${n}".`, 400, { sec: i });
+    if (!c) return fail("Please pick a colour.", 400, { sec: i });
+    let k = s.k;
+    if (k !== undefined && k !== null && k !== "") {
+      if (!old.some(x => x.k === k) || out.some(x => x.k === k)) return fail("This section is not in the list any more. Please reload the page.", 400, { reload: true });
+    } else {
+      const base = n.toLowerCase().replace(/[^a-z0-9]+/g, "").slice(0, 16) || "sec", used = x => [...old, ...out, ...L].some(y => y && y.k === x);
+      k = base; for (let j = 2; used(k); j++) k = base + j;
+    }
+    const o = { k, n, c, i: typeof s.i === "string" && /^[a-z]{1,12}$/.test(s.i) ? s.i : "box" };
+    if (s.off) o.off = 1;
+    out.push(o);
+  }
+  // removed ones: only when nothing is in them. Their empty categories go to Grocery.
+  const gone = old.filter(s => !out.some(x => x.k === s.k));
+  let c2 = cats;
+  if (gone.length) {
+    const fix = gone.find(s => s.k === "grocery" || s.k === "cakes");
+    if (fix) return fail(`"${fix.n}" can not be removed. Turn it Off instead.`, 400, { field: "secs" });
+    const rows = (await db.prepare("SELECT cat, COUNT(*) AS n FROM products GROUP BY cat").all()).results;
+    for (const s of gone) {
+      const In = cats.filter(c => catSec(c, old) === s.k).map(c => c.k), n = rows.reduce((t, r) => t + (In.includes(r.cat) ? r.n : 0), 0);
+      if (n) return fail(`"${s.n}" still has ${n} product${n > 1 ? "s" : ""}. Turn it Off, or move its categories to another section first.`, 400, { field: "secs" });
+    }
+    c2 = cats.map(c => gone.some(s => s.k === c.s) ? { ...c, s: "grocery" } : c);
+  }
+  await db.batch([putKv(db, "secs", out), ...(gone.length ? [putKv(db, "cats", c2)] : [])]);
+  return json({ ok: true, secs: out, cats: c2 });
 }
 
 // Sinhala names. Only the names sent are changed (json_patch, in one step), so two quick saves never lose each other.
@@ -1361,6 +1425,7 @@ export async function shopPost(req, env, url, body) {
   if (p === "/api/admin/product/move") return moveProducts(env, body);
   if (p === "/api/admin/packs") return savePacks(env, body);
   if (p === "/api/admin/cats") return saveCats(env, body);
+  if (p === "/api/admin/secs") return saveSecs(env, body);
   if (p === "/api/admin/si") return saveSi(env, body);
   if (p === "/api/admin/site") return saveSite(env, body);
   if (p === "/api/admin/delivery") return saveDelivery(env, body);

@@ -92,7 +92,7 @@ const scCard=it=>{const q=scart[it.id]?.q||0;return`<article class="ssit${it.sto
 const scCakes=()=>{
   const b=$("ckBody"),wait=!SELL||SELL.live!==LIVE,L=wait?[]:SELL.sellers.filter(s=>s.items.length),k=scCount();
   const msg=(t,d,btn)=>`<div class="empty"><b>${t}</b>${d}<br>${btn}</div>`,home=`<a href="#home" class="cta" style="margin-top:14px">Back to home</a>`;
-  b.innerHTML=`<div class="phead"><h1 class="sct">Cakes</h1></div>`+(wait?`<p class="hint">Loading…</p>`
+  b.innerHTML=`<div class="phead"><h1 class="sct">${esc((SECS.find(s=>s.sell)||{n:"Cakes"}).n)}</h1></div>`+(wait?`<p class="hint">Loading…</p>`
     :L.length?`<p class="hint cknote">Made at home by bakers near you. Each baker's cakes are a separate order.</p>`+L.map(s=>`<section class="ckb">
     <div class="spkh"><span class="sclogo">${s.logo?`<img src="${esc(s.logo)}" alt="">`:`<b>${esc(s.name.slice(0,1))}</b>`}</span><div><h2><a href="#s/${s.id}">${esc(s.name)}</a></h2><small>Home baker${s.area?" · "+esc(s.area):""}</small></div></div>
     <div class="ssgrid">${s.items.map(scCard).join("")}</div></section>`).join("")+(k?`<a class="order ssgo" href="#pack">View pack · ${k} ${k===1?"item":"items"} · ${rs(scSub())}</a>`:"")

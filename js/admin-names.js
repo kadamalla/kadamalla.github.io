@@ -1,8 +1,8 @@
 /* Admin: the "Sinhala names" page. One table like Edit prices: the English name and, beside it, a box for its
-   Sinhala name. Rows: each category with its kinds and its items (all sizes of one item = one row), brands last.
+   Sinhala name. Rows: the sections the admin named, each category with its kinds and its items (all sizes of one item = one row), brands last.
    A Sinhala name belongs to the English name, so the shop shows it wherever that name is (js/lang.js). An empty
    box = the English name shows. Saved on the server (/api/admin/si); on the demo site in this browser. */
-const NTKEY="ntDraft",NTB="~b";
+const NTKEY="ntDraft",NTB="~b",NTS="~s";
 const ntD=new Map();   // typed, not saved yet: small-letter name -> {n: English name, v: Sinhala name}
 let ntOn=false,ntBusy=false,ntAskU=false,ntBM=null,ntKey=null,ntRows=[],ntBox=new Map();
 const ntK=n=>n.toLowerCase();
@@ -31,11 +31,13 @@ const ntTidy=()=>{let c=false;ntD.forEach((e,k)=>{if(e.v===Lang.name(e.n)){ntD.d
 const ntList=()=>{
   const l=[],by={};ptList().forEach(r=>(by[r.cat]=by[r.cat]||[]).push(fullN(byId(r.id))));
   const put=(g,seen,n,tag)=>{if(!n||seen.has(ntK(n)))return;seen.add(ntK(n));l.push({g,n,tag})};
+  // the first names (Grocery, Vegetables...) have their Sinhala in js/lang.js
+  const ss=new Set();SECS.forEach(x=>{if(!SEC_DEF.some(d=>d.n===x.n))put(NTS,ss,x.n,"Section")});
   catList().forEach(c=>{const s=new Set();put(c.k,s,c.n,"Category");c.t.forEach(t=>put(c.k,s,t,"Kind"));(by[c.k]||[]).forEach(n=>put(c.k,s,n,""))});
   const s=new Set();[...new Set(P.map(p=>p.brand||""))].sort((a,b)=>a.localeCompare(b)).forEach(b=>put(NTB,s,b,"Brand"));
   return l;
 };
-const ntGN=g=>g===NTB?"Brands":CATS[g]?CATS[g][0]:"";
+const ntGN=g=>g===NTB?"Brands":g===NTS?"Sections":CATS[g]?CATS[g][0]:"";
 const ntBuild=rows=>{
   const a=document.activeElement,at=a&&ntRows[a.dataset.nt],was=$("ntCat").value,gs=[...new Set(rows.map(r=>r.g))],h=[];let g=null;
   rows.forEach((r,i)=>{

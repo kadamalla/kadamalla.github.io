@@ -582,6 +582,15 @@
   <section id="vAdmP" hidden>
     <div class="phead"><h1>Products &amp; prices</h1><span id="apCount"></span></div>
     <div class="apsecs" id="apSecs" role="group" aria-label="Section"></div>
+    <button class="lnk" id="seOpen" type="button">Edit sections</button>
+    <div class="box ce" id="seBox" hidden>
+      <h2>Sections</h2>
+      <p class="hint">These are the round icons on the home page. Off hides an icon from customers; its products can still be found in All products and in search. Tap an icon to change its picture and colour.</p>
+      <div class="celist" id="seList"></div>
+      <button class="addbtn" type="button" id="seAdd">+ Add section</button>
+      <p class="msg" id="seMsg" role="alert"></p>
+      <div class="btns"><button class="ghost" type="button" id="seCancel">Cancel</button><button class="order" type="button" id="seSave">Save sections</button></div>
+    </div>
     <div id="apCakes" hidden></div>
     <a class="lnk ptgo" href="#admin/prices">Edit all prices in a table</a>
     <div class="apadd"><button class="addbtn" id="npOpen" type="button">+ Add new product</button><button class="addbtn" id="baOpen" type="button">+ Add from a list</button><button class="addbtn alt" id="ceOpen" type="button">Categories and kinds</button><button class="addbtn alt" id="shOpen" type="button" hidden>Customer share</button></div>
@@ -615,7 +624,7 @@
     </div>
     <div class="box ce" id="ceBox" hidden style="margin-top:12px">
       <h2>Categories and kinds</h2>
-      <p class="hint">Rice and Spices are categories. Keeri samba, Samba and Nadu are kinds of rice. Customers tap a category, then a kind. Use ↑ and ↓ to change the order. Section is the big tile on the home page. Turn "Own page" On for a kind with many items: it opens as a page with a card for each item.</p>
+      <p class="hint">Rice and Spices are categories. Keeri samba, Samba and Nadu are kinds of rice. Customers tap a category, then a kind. Use ↑ and ↓ to change the order. Section is the round icon on the home page. Turn "Own page" On for a kind with many items: it opens as a page with a card for each item.</p>
       <div class="celist" id="ceList"></div>
       <button class="addbtn" type="button" id="ceAdd">+ Add category</button>
       <div class="ceq" id="ceQ"></div>

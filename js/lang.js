@@ -231,7 +231,7 @@ const Lang=(()=>{
   // the same English with another Sinhala word in one place (first match wins)
   // the section names only on their tiles and page title: a category with the same name stays as it is
   const CTX=[[".tabs a,.nav a,.drawer nav a",{"Home":"මුල් පිටුව"}],
-    ["#secs,#pTitle.sct,#ckBody .sct",{"Grocery":"ගෙදර බඩු","Vegetables":"එළවළු","Cakes":"කේක්","Books and pencils":"පොත් සහ පැන්සල්","Shoes and bags":"සපත්තු සහ බෑග්"}]];
+    ["#secs,#pTitle.sct,#ckBody .sct",{"Grocery":"ගෙදර බඩු","Vegetables":"එළවළු","Chocolate":"චොකලට්","Cakes":"කේක්","Books and pencils":"පොත් සහ පැන්සල්","Shoes and bags":"සපත්තු සහ බෑග්"}]];
   // Sinhala names that are there from the start (left: the name in the shop, small letters). They fill the
   // "Sinhala names" page in the admin. What is saved there comes first (own); an empty one means English.
   const NM=new Map(Object.entries({

@@ -91,11 +91,67 @@ let apSec="";
 const secN=k=>(SECS.find(s=>s.k===k)||{n:""}).n,inSec=p=>!apSec||secOf(p.cat)===apSec;
 const drawAps=()=>{const n={};P.forEach(p=>{const s=secOf(p.cat);n[s]=(n[s]||0)+1});
   // Cakes are the sellers' home-made cakes (js/sellers.js), so their number comes with the sellers
-  SECS.forEach(s=>{if(s.sell)n[s.k]=selA?selA.items.length:"…"});if(!selA&&!selAErr&&!$("vAdmP").hidden)loadAS();
-  $("apSecs").innerHTML=[{k:"",n:"All",c:"#5b6660",i:'<path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z"/>'},...SECS].map(s=>`<button type="button" data-aps="${s.k}" aria-pressed="${s.k===apSec}" style="--c:${s.c}"><i aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${s.i}</svg></i><b>${s.n}</b><small>${s.k?n[s.k]||0:P.length}</small></button>`).join("")};
+  SECS.forEach(s=>{if(s.sell)n[s.k]=selA?selA.items.length:"…"});if(apSec&&!SECS.some(s=>s.k===apSec))apSec="";if(!selA&&!selAErr&&!$("vAdmP").hidden)loadAS();
+  $("apSecs").innerHTML=[{k:"",n:"All",c:"#5b6660",i:'<path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z"/>'},...SECS].map(s=>`<button type="button"${s.off?` class="off"`:""} data-aps="${s.k}" aria-pressed="${s.k===apSec}" style="--c:${s.c}"><i aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${s.i}</svg></i><b>${esc(s.n)}</b><small>${s.k?n[s.k]||0:P.length}${s.off?" · Off":""}</small></button>`).join("")};
 const setSec=k=>{apSec=k;ckE=null;apF="all";psel.clear();bDel=false;pDel=null;npCats();drawAP();if(ceD)ceDraw()};
 $("apSecs").addEventListener("click",e=>{const b=e.target.closest("[data-aps]");if(!b||b.dataset.aps===apSec)return;
   $("apQ").value="";setSec(b.dataset.aps);$("apSecs").querySelector(`[data-aps="${apSec}"]`).focus()});
+// admin: the sections themselves (the round icons on the home page): name, picture, colour, order, On/Off, add, remove.
+// seD: [{k ("" = new), n, c, i (a key of SEC_IC), off}], seIc: the row with its pictures open
+const MAX_SEC=12;
+let seD=null,seIc=-1,seBusy=false;
+const seMsg=(m,bad)=>{$("seMsg").textContent=m;$("seMsg").className="msg"+(bad?" bad":"")};
+const seAt=(i,q)=>$("seList").querySelector(`[data-si="${i}"] ${q}`)?.focus();
+const seDraw=()=>{
+  const n={};P.forEach(p=>{const s=secOf(p.cat);n[s]=(n[s]||0)+1});
+  $("seList").innerHTML=seD.map((s,i)=>{const nm=esc(s.n||"new section"),cake=s.k==="cakes",c=n[s.k]||0,open=seIc===i;return`<div class="cerow serow${s.off?" off":""}" data-si="${i}">
+    <div class="cetop"><button type="button" class="seic" data-sic aria-expanded="${open}" aria-label="Picture and colour of ${nm}" style="--c:${s.c}">${secSvg(SEC_IC[s.i][1])}</button><input class="cen" data-sn maxlength="24" value="${esc(s.n)}" placeholder="Section name" aria-label="Section name" autocomplete="off"><button type="button" class="seon" data-son aria-pressed="${!s.off}" aria-label="Show ${nm} on the home page">${s.off?"Off":"On"}</button></div>
+    ${open?`<div class="seics" role="group" aria-label="Picture">${Object.entries(SEC_IC).map(([k,[l,p]])=>`<button type="button" data-spk="${k}" aria-pressed="${k===s.i}" aria-label="${l}" title="${l}" style="--c:${s.c}">${secSvg(p)}</button>`).join("")}</div><label class="secol">Colour <input type="color" data-sc value="${s.c}"></label>`:""}
+    <div class="sebot"><small class="cecnt">${cake?"Home-made cakes from sellers":c?c+(c>1?" products":" product"):"No products yet"}</small>${s.k==="grocery"||cake||c?"":`<button type="button" class="rm del" data-srm aria-label="Remove ${nm}">Remove</button>`}<button type="button" class="cemv" data-sup aria-label="Move ${nm} up"${i?"":" disabled"}>↑</button><button type="button" class="cemv" data-sdn aria-label="Move ${nm} down"${i<seD.length-1?"":" disabled"}>↓</button></div>
+  </div>`}).join("");
+  $("seAdd").hidden=seD.length>=MAX_SEC};
+const seClose=()=>{seD=null;seIc=-1;$("seBox").hidden=true;$("seOpen").hidden=false;$("seOpen").focus()};
+$("seOpen").addEventListener("click",()=>{seD=SECS.map(s=>({k:s.k,n:s.n,c:s.c,i:s.ic,off:s.off}));seIc=-1;seMsg("");seDraw();$("seBox").hidden=false;$("seOpen").hidden=true;seAt(0,"[data-sn]")});
+$("seCancel").addEventListener("click",()=>{if(!seBusy)seClose()});
+$("seAdd").addEventListener("click",()=>{if(seBusy)return;seIc=seD.push({k:"",n:"",c:"#3a7bbf",i:"star",off:0})-1;seMsg("");seDraw();seAt(seIc,"[data-sn]")});
+$("seList").addEventListener("input",e=>{const r=e.target.closest("[data-si]");if(!r||!seD)return;const s=seD[+r.dataset.si];
+  if(e.target.matches("[data-sn]"))s.n=e.target.value;
+  if(e.target.matches("[data-sc]")){s.c=e.target.value;r.querySelectorAll(".seic,.seics button").forEach(b=>b.style.setProperty("--c",s.c))}});
+$("seList").addEventListener("click",e=>{const b=e.target.closest("button"),r=b&&b.closest("[data-si]");if(!r||!seD||seBusy)return;
+  const i=+r.dataset.si,s=seD[i];seMsg("");
+  if(b.matches("[data-sic]")){seIc=seIc===i?-1:i;seDraw();seAt(i,"[data-sic]")}
+  else if(b.matches("[data-spk]")){s.i=b.dataset.spk;seDraw();seAt(i,`[data-spk="${s.i}"]`)}
+  else if(b.matches("[data-son]")){s.off=s.off?0:1;seDraw();seAt(i,"[data-son]")}
+  else if(b.matches("[data-srm]")){seD.splice(i,1);seIc=-1;seDraw();seAt(Math.min(i,seD.length-1),"[data-sn]")}
+  else{const up=b.matches("[data-sup]"),j=i+(up?-1:1);if(!seD[j])return;[seD[i],seD[j]]=[seD[j],seD[i]];seIc=seIc===i?j:seIc===j?i:seIc;seDraw();
+    seAt(j,up?(j?"[data-sup]":"[data-sdn]"):(j<seD.length-1?"[data-sdn]":"[data-sup]"))}});
+// save the whole list. {} = saved, {err, sec} = not saved ("" = the message was already shown)
+const secSave=async L=>{
+  if(LIVE){
+    const j=await sapi("/admin/secs",{secs:L.map(s=>({k:s.k||undefined,n:s.n,c:s.c,i:s.i,off:s.off}))});
+    if(!j.ok){if(admFail(j))return{err:""};if(j.reload)liveLoad();return{err:j.err||"Could not save.",sec:j.sec}}
+    setSecs(j.secs);setCats(j.cats);return{};
+  }
+  // demo: a key for a new section; the empty categories of a removed one go to Grocery
+  const used=new Set([...SECS,...L].map(s=>s.k));
+  L.forEach(s=>{if(s.k)return;const b=s.n.toLowerCase().replace(/[^a-z0-9]+/g,"").slice(0,16)||"sec";let k=b;for(let j=2;used.has(k);j++)k=b+j;used.add(k);s.k=k});
+  const cats=catList().map(c=>L.some(s=>s.k===secOf(c.k))?c:{...c,s:"grocery"});
+  setSecs(L);setCats(cats);svj("secs",L);svj("cats",catList());return{};
+};
+$("seSave").addEventListener("click",async()=>{
+  if(!seD||seBusy)return;
+  const L=seD.map(s=>({...s,n:npClean(s.n)})),bad=(i,m)=>{seMsg(m,true);seAt(i,"[data-sn]")};
+  for(const [i,s] of L.entries()){
+    if(s.n.length<2)return bad(i,"Each section needs a name (2 to 24 letters).");
+    if(L.findIndex(x=>x.n.toLowerCase()===s.n.toLowerCase())<i)return bad(i,`Two sections are called "${s.n}".`)}
+  seBusy=true;$("seSave").disabled=true;seMsg("Saving…");
+  const r=await secSave(L);seBusy=false;$("seSave").disabled=false;
+  if("err" in r){if(r.sec>=0)bad(r.sec,r.err);else seMsg(r.err,true);return}
+  if(!SECS.some(s=>s.k===apSec))apSec="";
+  if(ceD){ceD.forEach(c=>{if(!SECS.some(s=>s.k===c.s))c.s="grocery"});ceDraw()}
+  seMsg("");catsDrawn();seClose();toast("Sections saved ✓");
+  if(LIVE)liveLoad();
+});
 // pick many products (the box on each photo), then delete them together. The picks stay when the search or filter changes.
 let psel=new Set(),bDel=false;
 const canDel=p=>LIVE||p.id>=1000;
@@ -185,7 +241,7 @@ const loadCosts=()=>{if(!LIVE)return Promise.resolve(false);if(pcostL)return pco
   pman=new Set((j.manual||[]).map(Number));if(j.share){shr=j.share;shareOn=!!shr.on}shTxt();$("shOpen").hidden=false;npOffShow();
   $("apList").querySelectorAll("[data-cs]").forEach(i=>{if(document.activeElement!==i)i.value=pcost[+i.dataset.cs]||"";setOff(+i.dataset.cs)});return true})();return me};
 // what the empty list says; a search that finds nothing in this section can look in all of them
-const apNone=(q,n,all)=>apSec&&!n&&!q?`<p class="hint">Nothing in ${secN(apSec)} yet. Tap + Add new product.</p>`
+const apNone=(q,n,all)=>apSec&&!n&&!q?`<p class="hint">Nothing in ${esc(secN(apSec))} yet. Tap + Add new product.</p>`
   :`<p class="hint">${apF==="fav"&&!q?"No favorites yet. Tap the ☆ star on a product to add it here.":"No products found."}</p>`+(apSec&&q&&all?`<button type="button" class="ghost" data-apall>Look in all sections (${all})</button>`:"");
 $("apList").addEventListener("click",e=>{if(!e.target.closest("[data-apall]"))return;setSec("");$("apQ").focus()});
 const drawAP=()=>{
@@ -392,8 +448,8 @@ const npKinds=keep=>{const k=$("npCat").value,c=catOf(k),v=keep??$("npType").val
   $("npBrandL").innerHTML=[...new Set(P.filter(p=>p.brand&&(!c||p.cat===k)).map(p=>p.brand))].sort().map(b=>`<option value="${esc(b)}">`).join("")};
 // the categories for a select, under their section (only = the categories of that one section)
 const secOpts=(only="")=>{const A=Object.entries(CATS);
-  return PSECS.filter(s=>!only||s.k===only).map(s=>{const o=A.filter(([k])=>secOf(k)===s.k).map(([k,[n]])=>`<option value="${k}">${esc(n)}</option>`).join("")||`<option value="~${s.k}">${s.n} (new)</option>`;
-    return only?o:`<optgroup label="${s.n}">${o}</optgroup>`}).join("")};
+  return PSECS.filter(s=>!only||s.k===only).map(s=>{const o=A.filter(([k])=>secOf(k)===s.k).map(([k,[n]])=>`<option value="${k}">${esc(n)}</option>`).join("")||`<option value="~${s.k}">${esc(s.n)} (new)</option>`;
+    return only?o:`<optgroup label="${esc(s.n)}">${o}</optgroup>`}).join("")};
 // the category lists (after the categories change)
 const npCats=()=>{const v=$("npCat").value;
   $("npCat").innerHTML='<option value="">Choose…</option>'+secOpts(apSec);
@@ -585,14 +641,14 @@ const ceDraw=()=>{const V=ceVis();
   $("ceList").innerHTML=V.map((i,x)=>{const c=ceD[i],n=c.k?ceCount(c.k):0,nm=esc(c.n||"new category");return`<div class="cerow" data-ci="${i}">
     <div class="cetop"><input type="color" value="${c.c}" data-cc aria-label="Colour of ${nm}"><input class="cen" data-cn value="${esc(c.n)}" maxlength="30" placeholder="Category name, e.g. Rice" aria-label="Category name">
       <button type="button" class="cemv" data-cup${x?"":" disabled"} aria-label="Move ${nm} up">↑</button><button type="button" class="cemv" data-cdn${x<V.length-1?"":" disabled"} aria-label="Move ${nm} down">↓</button></div>
-    <div class="cesec"><small class="cecnt">${n?n+(n>1?" products":" product"):"No products yet"}</small><label>Section <select data-csec aria-label="Section of ${nm}">${PSECS.map(s=>`<option value="${s.k}"${s.k===c.s?" selected":""}>${s.n}</option>`).join("")}</select></label></div>
+    <div class="cesec"><small class="cecnt">${n?n+(n>1?" products":" product"):"No products yet"}</small><label>Section <select data-csec aria-label="Section of ${nm}">${PSECS.map(s=>`<option value="${s.k}"${s.k===c.s?" selected":""}>${esc(s.n)}</option>`).join("")}</select></label></div>
     <div class="cepic"><label class="bspic${c.i?" has":""}" style="${tint(c.c)}"><input type="file" accept="image/*" class="sr" data-cph aria-label="${c.i?"Change":"Add"} the tile photo of ${nm}">${c.i?`<img src="${c.i}" alt="">`:"<span>+ Photo</span>"}</label>
       <div><small>${c.i?`Customers see this photo on the ${nm} tile.`:"No photo: the tile shows the most popular product's photo."}</small>${c.i?`<span class="cepb"><button type="button" class="lnk" data-cpc>Change</button><button type="button" class="lnk del" data-cprm>Remove photo</button></span>`:""}</div></div>
     <div class="cekinds">${c.t.map((t,j)=>{const m=t.was&&c.k?ceCount(c.k,t.was):0,kn=esc(t.n||"kind "+(j+1));return`<span class="cek"><span class="cekp"><label class="kpic${t.i?" has":""}" style="${tint(c.c)}" title="${t.i?"Change":"Add"} photo"><input type="file" accept="image/*" class="sr" data-kph="${j}" aria-label="${t.i?"Change":"Add"} the tile photo of ${kn}">${t.i?`<img src="${t.i}" alt="">`:`<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>`}</label>${t.i?`<button type="button" class="kpx" data-kprm="${j}" aria-label="Remove the photo of ${kn}" title="Remove photo">×</button>`:""}</span><input data-kn="${j}" value="${esc(t.n)}" maxlength="30" placeholder="Kind" aria-label="Kind ${j+1} of ${nm}${m?" (${m} products)":""}"><button type="button" data-krm="${j}" aria-label="Remove kind ${esc(t.n||j+1)}">×</button><button type="button" class="ceo" data-kown="${j}" aria-pressed="${!!t.o}" aria-label="Own page for ${kn}">Own page <b>${t.o?"On":"Off"}</b></button></span>`}).join("")}<button type="button" class="lnk" data-kadd>+ Add kind</button></div>
     ${n?"":`<button type="button" class="rm del" data-crm>Remove this category</button>`}
-  </div>`}).join("")||`<p class="hint">No category in ${secN(apSec)} yet.</p>`;
+  </div>`}).join("")||`<p class="hint">No category in ${esc(secN(apSec))} yet.</p>`;
   // a quick button for each section that has no category yet
-  $("ceQ").innerHTML=PSECS.filter(s=>(!apSec||s.k===apSec)&&!ceD.some(c=>c.s===s.k)).map(s=>`<button type="button" class="ghost" data-csq="${s.k}">+ ${s.n}</button>`).join("");
+  $("ceQ").innerHTML=PSECS.filter(s=>(!apSec||s.k===apSec)&&!ceD.some(c=>c.s===s.k)).map(s=>`<button type="button" class="ghost" data-csq="${s.k}">+ ${esc(s.n)}</button>`).join("");
 };
 $("ceQ").addEventListener("click",e=>{const b=e.target.closest("[data-csq]"),s=b&&SECS.find(x=>x.k===b.dataset.csq);if(!s||!ceD)return;
   let i=ceD.findIndex(c=>npClean(c.n).toLowerCase()===s.n.toLowerCase());

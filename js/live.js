@@ -41,7 +41,7 @@ const liveGone=id=>{
 };
 const liveApply=j=>{
   LIVE=true;
-  setCats(j.cats);Lang.names(j.si);
+  setSecs(j.secs);setCats(j.cats);Lang.names(j.si);
   P.length=0;for(const k in DESC)delete DESC[k];   // the server's text goes in p.desc
   pout=[];pfav=[];pnew=[];pimg={};pchg={};pold={};pshw={};pstk={};
   (Array.isArray(j.products)?j.products:[]).forEach(liveProd);
