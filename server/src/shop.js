@@ -4,9 +4,9 @@
 
    Customer and shop page:
      GET  /api/shop              products and settings      -> {ok, products, packs, site, areas, slots, cats, secs, share}
-                                 cats: [{k, n, c, t, i, s?, o?}] key, name, colour, kinds (in this order), tile photo ("" = the top product's photo),
+                                 cats: [{k, n, c, t, i, s?, o?, x?}] key, name, colour, kinds (in this order), tile photo ("" = the top product's photo),
                                  s: its section on the home page (a key of secs)
-                                 o: the kinds that open as their own page in the shop (the others open the popup)
+                                 o: the kinds that open as their own page in the shop, x: the kinds whose items all show on the category page (the others open the popup)
                                  secs: [{k, n, c, i, off?}] the round icons on the home page: key, name, colour, picture
                                  (a name of js/data.js SEC_IC), off: 1 = not on the home page
                                  share: {on}. product.wal: wallet cents for one (0 = none)
@@ -29,7 +29,7 @@
                                  auto: true = the price follows the shop price and cost again (see Customer share)
                                  A new product may leave out the price when the customer share is on and it has a shop price
                                  and a cost: it gets the auto price.
-     POST /api/admin/cats        {cats:[{k?, n, c, t:[kinds], i?, ti?:{kind: photo}, s?, o?:[kinds]}], ren?:[[k, old kind, new kind]]} -> {ok, cats, products?}
+     POST /api/admin/cats        {cats:[{k?, n, c, t:[kinds], i?, ti?:{kind: photo}, s?, o?:[kinds], x?:[kinds]}], ren?:[[k, old kind, new kind]]} -> {ok, cats, products?}
                                  i: the tile photo (its /api/pic url, a new photo, or "" for none)
                                  a new category has no k. A category or kind that still has products can not be removed.
      POST /api/admin/secs        {secs:[{k?, n, c, i, off?}]} -> {ok, secs, cats}   (the sections, in this order)
@@ -854,14 +854,19 @@ async function saveCats(env, b) {
     // the section; none sent (an older page): keep the one it has
     const s = secKeys.includes(c.s) ? c.s : (old.find(x => x.k === k) || {}).s;
     if (s) o.s = s;
-    // the kinds that open as their own page; none sent (an older page): keep the ones it has, following renamed kinds
-    let own = Array.isArray(c.o) ? c.o : [];
-    if (c.o === undefined) {
-      const wo = (old.find(x => x.k === k) || {}).o, rn = Array.isArray(b.ren) ? b.ren.slice(0, 200) : [];
-      if (Array.isArray(wo)) own = wo.map(v => { const r = rn.find(x => Array.isArray(x) && x[0] === k && x[1] === v); return r ? r[2] : v; });
-    }
-    own = t.filter(v => own.includes(v));
+    // o: the kinds that open as their own page, x: the kinds whose items all show on the category page.
+    // None sent (an older page): keep the ones it has, following renamed kinds. A kind is only in one of the two.
+    const kindList = f => {
+      let l = Array.isArray(c[f]) ? c[f] : [];
+      if (c[f] === undefined) {
+        const was = (old.find(x => x.k === k) || {})[f], rn = Array.isArray(b.ren) ? b.ren.slice(0, 200) : [];
+        if (Array.isArray(was)) l = was.map(v => { const r = rn.find(x => Array.isArray(x) && x[0] === k && x[1] === v); return r ? r[2] : v; });
+      }
+      return t.filter(v => l.includes(v));
+    };
+    const own = kindList("o"), outs = kindList("x").filter(v => !own.includes(v));
     if (own.length) o.o = own;
+    if (outs.length) o.x = outs;
     out.push(o);
   }
   // photos of categories that were removed

@@ -2,8 +2,10 @@
    Product list, cart, "My pack" and checkout (delivery areas, days, time slots).
    All js files share the same names, so keep the order in index.html. */
 
-// a kind with many items can open as its own page (#kind/category/kind) instead of the popup: the admin turns "Own page" on in Categories and kinds
+// a kind with many items can open as its own page (#kind/category/kind) instead of the popup: the admin sets it in Categories and kinds
 const kOwn=(c,t)=>!!CATS[c]&&(CATS[c][6]||[]).includes(t);
+// the kinds whose items all show on the category page, under the name of the kind (no tile)
+const kOut=(c,t)=>!!CATS[c]&&(CATS[c][7]||[]).includes(t);
 const kHash=(c,t)=>"#kind/"+c+"/"+encodeURIComponent(t);
 const kRead=h=>{const m=/^#kind\/([^/]+)\/(.+)$/.exec(h);if(!m||!Object.hasOwn(CATS,m[1]))return null;try{return{c:m[1],t:decodeURIComponent(m[2])}}catch(e){return null}};
 // the kind page open now, null = none (or that kind has no products: its category is shown then)
@@ -59,7 +61,9 @@ const drawGrid=()=>{
   // a category with kinds: show a tile for each kind (search and "Offers only" still show the products)
   // the page of one kind: only its products, as normal cards
   const kp=kPage(),T=!kp&&st.cat!=="all"&&!st.q&&!st.offers?kindsOf(st.cat):[];
-  const list=P.filter(p=>(!kp||p.type===kp.t)&&(st.cat==="all"?inSec(p):p.cat===st.cat)&&!(T.length&&T.includes(p.type))&&(!st.offers||p.old)&&(!st.q||[p.name,p.brand,p.type,CATS[p.cat][0]].join(" ").toLowerCase().includes(st.q)));
+  // TT: the kinds with a tile. The other kinds show all their items, under a heading when there is more than one.
+  const TT=T.filter(t=>!kOut(st.cat,t)),TO=T.filter(t=>kOut(st.cat,t));
+  const list=P.filter(p=>(!kp||p.type===kp.t)&&(st.cat==="all"?inSec(p):p.cat===st.cat)&&!TT.includes(p.type)&&(!st.offers||p.old)&&(!st.q||[p.name,p.brand,p.type,CATS[p.cat][0]].join(" ").toLowerCase().includes(st.q)));
   const s={pop:(a,b)=>b.pop-a.pop,low:(a,b)=>a.price-b.price,high:(a,b)=>b.price-a.price,name:(a,b)=>a.name.localeCompare(b.name)}[st.sort];
   // one card for each brand and flavour: the size the customer chose, else the most popular one in stock
   const G=new Map();list.forEach(p=>{const k=fkey(p);G.has(k)?G.get(k).push(p):G.set(k,[p])});
@@ -69,13 +73,16 @@ const drawGrid=()=>{
   cards.sort((a,b)=>isOut(a.d.id)-isOut(b.d.id)||s(a.d,b.d));
   const isS=!kp&&!!sc&&!st.q&&(one||st.cat==="all");$("kBack").hidden=!kp;$("pTitle").classList.toggle("sct",isS);
   $("pTitle").textContent=kp?kp.t:isS?sc.n:st.offers&&st.cat==="all"?"Offers":st.cat==="all"?"Products":CATS[st.cat][0];
-  $("pCount").textContent=T.length?T.length+(T.length===1?" kind":" kinds"):cards.length+(cards.length===1?" item":" items");
+  $("pCount").textContent=TT.length?T.length+(T.length===1?" kind":" kinds"):cards.length+(cards.length===1?" item":" items");
   // a section with nothing in it yet: a short message instead of an empty list
   const none=isS&&!SK.length;if(none)$("pCount").textContent="";
   $("vProducts").classList.toggle("kview",!!T.length);$("vProducts").classList.toggle("secnone",none);
-  $("grid").innerHTML=T.length?T.map(kindHTML).join("")+(cards.length?`<h2 class="gsub">Other ${esc(CATS[st.cat][0].toLowerCase())}</h2>`+cards.map(({p,L})=>cardHTML(p,L)).join(""):"")
+  const cs=C=>C.map(({p,L})=>cardHTML(p,L)).join(""),rest=cards.filter(({p})=>!TO.includes(p.type)),ofK=t=>cards.filter(({p})=>p.type===t);
+  // a kind with only one card needs no heading of its own: those cards come first, side by side
+  const TO1=TO.filter(t=>ofK(t).length===1);
+  $("grid").innerHTML=T.length?TT.map(kindHTML).join("")+cs(cards.filter(({p})=>TO1.includes(p.type)))+TO.filter(t=>!TO1.includes(t)).map(t=>`<h2 class="gsub">${esc(t)}</h2>`+cs(ofK(t))).join("")+(rest.length?`<h2 class="gsub">Other ${esc(CATS[st.cat][0].toLowerCase())}</h2>`+cs(rest):"")
     :none?`<div class="empty"><b>Nothing here yet</b>New items are coming soon.<br><a href="#home" class="cta" style="margin-top:14px">Back to home</a></div>`
-    :cards.length?cards.map(({p,L})=>cardHTML(p,L)).join(""):`<p class="empty"><b>No items found</b>Try another word, or tap "All".</p>`;
+    :cards.length?cs(cards):`<p class="empty"><b>No items found</b>Try another word, or tap "All".</p>`;
   drawPop();
 };
 

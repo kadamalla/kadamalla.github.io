@@ -21,9 +21,9 @@ const CATS={
 };
 // old category keys (saved in some browsers) -> the new ones
 const OLD_CATS={oil:"seeni",noodles:"biscuits",tea:"drinks"};
-// put a new list of categories [{k, n, c, t, i, ti}] in CATS (same object, new order). i = the tile photo ("" = none), ti = {kind: its tile photo}, o = the kinds that open as their own page
-const setCats=L=>{if(!Array.isArray(L)||!L.length)return;for(const k in CATS)delete CATS[k];L.forEach(c=>{CATS[c.k]=[c.n,c.c,Array.isArray(c.t)?c.t:[],typeof c.i==="string"?c.i:"",c.ti&&typeof c.ti==="object"?c.ti:{},typeof c.s==="string"?c.s:"",Array.isArray(c.o)?c.o:[]]})};
-const catList=()=>Object.entries(CATS).map(([k,[n,c,t,i,ti,s,o]])=>({k,n,c,t:[...t],i:i||"",ti:{...(ti||{})},s:s||"",o:[...(o||[])]}));
+// put a new list of categories [{k, n, c, t, i, ti}] in CATS (same object, new order). i = the tile photo ("" = none), ti = {kind: its tile photo}, o = the kinds that open as their own page, x = the kinds whose items all show on the category page
+const setCats=L=>{if(!Array.isArray(L)||!L.length)return;for(const k in CATS)delete CATS[k];L.forEach(c=>{CATS[c.k]=[c.n,c.c,Array.isArray(c.t)?c.t:[],typeof c.i==="string"?c.i:"",c.ti&&typeof c.ti==="object"?c.ti:{},typeof c.s==="string"?c.s:"",Array.isArray(c.o)?c.o:[],Array.isArray(c.x)?c.x:[]]})};
+const catList=()=>Object.entries(CATS).map(([k,[n,c,t,i,ti,s,o,x]])=>({k,n,c,t:[...t],i:i||"",ti:{...(ti||{})},s:s||"",o:[...(o||[])],x:[...(x||[])]}));
 // the shop sections: the round icons on the home page. Each category is in one section (admin: Categories and kinds).
 // The list is made in the admin (Products & prices, Sections) and comes with the shop from the server: [{k, n, c, i, off}].
 // k is saved with the category and never changes, i: a picture of SEC_IC, off: the icon is not on the home page.

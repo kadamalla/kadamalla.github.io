@@ -1323,9 +1323,11 @@ div.dal .order{justify-self:start}
 .cek{display:inline-flex;align-items:center;border:1px solid var(--line);border-radius:10px;background:var(--soft)}
 .cek input{width:140px;height:40px;border:0;background:none;color:var(--ink);font:inherit;font-size:15px;padding:0 4px 0 10px}
 .cek button{width:36px;height:40px;font-size:18px;color:var(--mute)}
-/* "Own page" On / Off for a kind */
-.cek .ceo{width:auto;height:30px;margin:5px 5px 5px 3px;padding:0 9px;border-radius:8px;border:1px solid var(--line);background:var(--bg);font-size:12.5px;white-space:nowrap;color:var(--mute)}
-.cek .ceo[aria-pressed=true]{background:var(--green);border-color:var(--green);color:var(--onGreen)}
+/* how a kind opens in the shop: popup, own page or its items on the category page */
+.cek .ceo{width:auto;height:32px;font-family:inherit;margin:5px 5px 5px 3px;padding:0 9px;border-radius:8px;border:1px solid var(--line);background:var(--bg);font-size:12.5px;white-space:nowrap;color:var(--mute)}
+.cek .ceo.on{border-color:var(--green);color:var(--green);font-weight:700}
+.ceall{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:14px;color:var(--mute)}
+.ceall select{height:40px;padding:0 10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:inherit}
 /* the box is as wide as the name of the kind; on a phone the button goes under a long name */
 .cek{flex-wrap:wrap;max-width:100%}
 .cek input[data-kn]{flex:1 1 auto}
