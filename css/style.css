@@ -659,9 +659,8 @@ body.is-driver .toast,body.is-seller .toast{bottom:24px}
 .shead h2{margin:0}
 .see{font-weight:700;color:var(--green);font-size:14px;white-space:nowrap;padding:8px 0}
 .see:hover{text-decoration:underline}
-.cats{grid-auto-flow:column;grid-auto-columns:86px;grid-template-columns:none;gap:12px;overflow-x:auto;scrollbar-width:none;margin:0 -12px;padding:2px 12px 6px}
-.cats::-webkit-scrollbar{display:none}
-.cat{background:none;padding:0;gap:8px;border-radius:0}
+.cats{grid-template-columns:repeat(auto-fill,minmax(76px,1fr));gap:16px 10px;padding:2px 0 6px}
+.cat{background:none;padding:0;gap:8px;border-radius:0;align-content:start;min-width:0;overflow-wrap:anywhere;line-height:1.3}
 .cat i{width:100%;height:auto;aspect-ratio:1;border-radius:20px;overflow:hidden;border:1px solid transparent;transition:border-color .15s}
 .cat i svg{width:70%;height:70%}
 .cat i img{width:100%;height:100%;object-fit:cover}
@@ -842,7 +841,7 @@ a.evi:hover .evcard{animation-play-state:paused}
  .hpts{margin-top:12px}
  .hart svg{width:130px}
  .himg{width:240px}
- .cats{grid-auto-flow:row;grid-template-columns:repeat(8,minmax(0,1fr));overflow:visible;margin:0;padding:2px 0 6px;gap:16px}
+ .cats{grid-template-columns:repeat(8,minmax(0,1fr));gap:20px 16px}
  .secs{grid-auto-columns:112px;justify-content:center;gap:20px;margin:20px 0 4px}
  .secs.many{grid-auto-columns:minmax(76px,112px);justify-content:safe center;gap:10px}
  .sec i{width:60px;height:60px}
