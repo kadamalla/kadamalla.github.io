@@ -77,7 +77,7 @@ const pinProblem=()=>{
 const drawPin=()=>{
   const p=pinProblem();
   $("coPinBox").classList.toggle("bad",!!p);
-  $("coLocRm").hidden=!coPin;$("coLoc").textContent=coPin?"Update my location":"Use my location";
+  $("coLocRm").hidden=!coPin;$("coLoc").textContent=coPin?"Update my location":"Add my location";
   if(!coPin){pinMsg("");return}
   pinMsg(p||"✓ Location saved. We deliver here.",p?"bad":"ok");
 };
@@ -89,19 +89,46 @@ const setPin=p=>{
   drawPin();
   if(!$("vCo").hidden)drawCo();
 };
+// ask the phone where it is: ok({lat,lng}) or fail(why, in words)
+const findMe=(ok,fail)=>{
+  if(!navigator.geolocation){fail("This browser can't share your location. That's OK, you can still order.");return}
+  navigator.geolocation.getCurrentPosition(pos=>ok({lat:pos.coords.latitude,lng:pos.coords.longitude}),
+    err=>fail((err.code===1?"Location is blocked for this site.":"We couldn't find your location.")+" That's OK, you can still order."),
+    {enableHighAccuracy:true,timeout:15000,maximumAge:60000});
+};
 $("coLoc").addEventListener("click",()=>{
   const b=$("coLoc");
-  if(!navigator.geolocation){pinMsg("This browser can't share your location. That's OK, you can still order.","bad");return}
   b.disabled=true;b.textContent="Finding you…";
-  navigator.geolocation.getCurrentPosition(pos=>{
-    b.disabled=false;
-    setPin({lat:pos.coords.latitude,lng:pos.coords.longitude});
-  },err=>{
-    b.disabled=false;drawPin();
-    pinMsg((err.code===1?"Location is blocked for this site.":"We couldn't find your location.")+" That's OK, you can still order.","bad");
-  },{enableHighAccuracy:true,timeout:15000,maximumAge:60000});
+  findMe(p=>{b.disabled=false;setPin(p)},why=>{b.disabled=false;drawPin();pinMsg(why,"bad")});
 });
-$("coLocRm").addEventListener("click",()=>{setPin(null);$("coLoc").focus()});
+$("coLocRm").addEventListener("click",()=>{locNo=true;setPin(null);$("coLoc").focus()});
+
+// ---------- popup at "Place order" when there is no location yet ----------
+let locNo=false;   // true: the customer said Skip (or removed the location), so don't ask again for this order
+let locTry=0;      // goes up with every try: a late answer from an older try is ignored
+const locDlg=$("locDlg");
+const locDraw=(busy,why)=>{$("locAdd").disabled=busy;$("locAddT").textContent=busy?"Finding you…":"Add my location";$("locMsg").textContent=why||"";$("locMsg").className="pinmsg"+(why?" bad":"")};
+// true: the popup is open now, so the order waits for its answer
+const askLoc=()=>{
+  if(coPin||locNo||!navigator.geolocation||!hasSpot(areas[$("cArea").value]))return false;
+  locTry++;locDraw(false);locDlg.showModal();$("locAdd").focus();return true;
+};
+const locGo=()=>{locDlg.close();$("placeBtn").click()};   // go on with the order
+$("locAdd").addEventListener("click",()=>{
+  const t=++locTry,late=()=>t!==locTry||!locDlg.open;   // late: the popup was closed (Skip, X) before the phone answered
+  const no=why=>{if(!late()){locDraw(false,why);$("locNo").focus()}};
+  locDraw(true);
+  findMe(p=>{
+    if(late())return;
+    // not near the address: most likely not at home now, so this spot would send the driver to the wrong place
+    const a=areas[$("cArea").value];
+    if(areaAt(p)<0){no("This place is far from our delivery areas. If you are not at home now, tap Skip.");return}
+    if(!inArea(p,a)){no("This place is not in "+a.name+", the area you chose. If you are not at home now, tap Skip.");return}
+    setPin(p);locGo();
+  },no);
+});
+$("locNo").addEventListener("click",()=>{locNo=true;locGo()});
+locDlg.addEventListener("click",e=>{if(e.target===locDlg||e.target.closest("[data-close]"))locDlg.close()});
 $("cArea").addEventListener("change",drawPin);
 
 // after the areas change (admin save, server load)

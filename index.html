@@ -369,7 +369,7 @@
         <div class="pinbox" id="coPinBox">
           <b>Your location (optional)</b>
           <small>It helps the driver find your house. Use it only when you are at home.</small>
-          <div class="pinbtns"><button type="button" class="ghost" id="coLoc">Use my location</button><button type="button" class="ghost" id="coLocRm" hidden>Remove location</button></div>
+          <div class="pinbtns"><button type="button" class="ghost" id="coLoc">Add my location</button><button type="button" class="ghost" id="coLocRm" hidden>Remove location</button></div>
           <p class="pinmsg" id="coPinMsg" role="status"></p>
         </div>
       </div>
@@ -929,6 +929,13 @@
   <h2 id="langT">Choose your language<span>භාෂාව තෝරන්න</span></h2>
   <div class="langbig"><button type="button" data-lang="en">English</button><button type="button" data-lang="si">සිංහල</button></div>
   <small>You can change it later in My profile.<br>පසුව "මගේ විස්තර" තුළින් භාෂාව මාරු කරන්න පුළුවන්.</small>
+</div></dialog>
+<!-- asked at "Place order" when there is no location yet (js/map.js) -->
+<dialog class="dlg" id="locDlg" aria-labelledby="locT"><button class="dx" type="button" data-close aria-label="Close"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button><div class="locb">
+  <h2 id="locT">Add your home location</h2>
+  <p>The driver can find your house easily. Tap the button only if you are at home now.</p>
+  <p class="pinmsg" id="locMsg" role="status"></p>
+  <div class="btns"><button type="button" class="order" id="locAdd"><span aria-hidden="true">📍</span> <span id="locAddT">Add my location</span></button><button type="button" class="ghost" id="locNo">Skip</button></div>
 </div></dialog>
 <dialog class="dlg" id="dlg" aria-labelledby="dlgT"><button class="dx" type="button" data-close aria-label="Close"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button><div id="dlgB"></div><div class="zoom" id="dZoom" hidden><img alt=""><button class="dx" type="button" aria-label="Close"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div></dialog>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>

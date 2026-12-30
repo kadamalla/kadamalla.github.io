@@ -28,6 +28,7 @@ const view=()=>{
   $("vOrd").hidden=!isO;if(isO){drawOrd();if(LIVE&&mineO)loadMine()}aoBadge();
   document.querySelectorAll("[data-av]").forEach(a=>a.toggleAttribute("aria-current",adm&&h==="admin/"+a.dataset.av));
   if(dlg.open)dlg.close();
+  if(locDlg.open)locDlg.close();if(!isC)locNo=false;
   if(h==="offers"){st.offers=true;st.sec="";st.cat="all"}
   if(h.startsWith("kind/")){st.q="";$("q").value=""}
   $("vHome").hidden=isP||isK||isC||isD||isA||isO||adm||isDr||isSel||isL||isSS||isSCo||h==="cakes";if(!$("vHome").hidden){if(LIVE&&Auth.isIn()&&(wBal==null||Date.now()-wAt>6e4))loadWal();drawHWal()}$("vAdm").hidden=!isM;if(isM){if(!dirty){draft=clone(packs);mDel=null;$("mMsg").textContent=""}drawAdm()}$("vAcc").hidden=!isA;if(isA){closeForm();drawAcc()}$("vProducts").hidden=!isP;$("vPack").hidden=!isK;$("vCo").hidden=!isC;$("vDone").hidden=!isD;
@@ -68,7 +69,7 @@ document.addEventListener("change",e=>{const i=e.target.closest("[data-qty]");if
 $("orderBtn").addEventListener("click",()=>{const T=totals();if(T.t>=minO()&&!T.o)location.hash="checkout"});
 $("pbBtn").addEventListener("click",()=>$("orderBtn").click());
 $("coForm").addEventListener("change",e=>{
-  if(e.target.name==="sa"){const was=coSel;coSel=e.target.value==="new"?"new":+e.target.value;if(coSel==="new"&&was!=="new"){$("cAddr").value="";$("cArea").value="";$("cNote").value="";setPin(null,true)}applySel();if(coSel==="new")$("cAddr").focus()}
+  if(e.target.name==="sa"){const was=coSel;coSel=e.target.value==="new"?"new":+e.target.value;if(coSel==="new"&&was!=="new"){$("cAddr").value="";$("cArea").value="";$("cNote").value="";setPin(null,true)}locNo=false;applySel();if(coSel==="new")$("cAddr").focus()}
   if(e.target.closest(".f.bad")&&!validate())$("coMsg").textContent="";drawCo()});
 $("coForm").addEventListener("submit",e=>{
   e.preventDefault();
@@ -76,6 +77,7 @@ $("coForm").addEventListener("submit",e=>{
   if(bad){$("coMsg").textContent="Please fix the fields marked in red.";$("coMsg").classList.remove("ok");bad.focus();return}
   const{t,n,o:oo}=totals();if(oo){location.hash="pack";return}
   const sr=document.querySelector("[name=slot]:checked");if(!sr){$("coMsg").textContent="Please choose a delivery time.";$("coMsg").classList.remove("ok");$("slots").scrollIntoView({behavior:"smooth",block:"center"});return}
+  if(askLoc())return;   // no location yet: ask once, then the popup sends the order (js/map.js)
   const d=fee();const day=DAYS.find(x=>x.v===document.querySelector("[name=day]:checked").value);const sl=slots[sr.value];const ar=areas[$("cArea").value];
   const card=document.querySelector("[name=pay]:checked").value==="card";
   const sel=addrs.find(a=>a.id===coSel);
@@ -99,6 +101,7 @@ $("coForm").addEventListener("submit",e=>{
 });
 // the order is placed: show the "thank you" page and empty the pack
 const coDone=(o,n)=>{
+  if(!addrs.some(x=>x.id===coSel))setPin(null);   // address not saved: the next order may go somewhere else, so ask for the location again
   $("dInfo").innerHTML=[["Order number",esc(o.no)],["Items",n+""],["Delivery",fmtDay(o.day)+", "+esc(o.slot)],["Address",esc(o.addr)+", "+esc(o.area)],["Payment",esc(o.pay)],...(o.wuse>0?[["Paid from wallet","− "+rsC(o.wuse)]]:[]),["Total",rs(o.total)]].map(([a,b])=>`<div><span>${a}</span><b>${b}</b></div>`).join("");
   // what the customer got from this order: lower prices now, wallet money after delivery
   const sv=o.disc>0?o.disc*100:0,wl=o.wal>0?o.wal:0;$("dGain").hidden=!(sv||wl);

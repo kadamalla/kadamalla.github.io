@@ -1157,6 +1157,10 @@ div.dal .order{justify-self:start}
 .pinmsg{margin:0;font-size:14px;font-weight:600;color:var(--mute)}
 .pinmsg.ok{color:var(--green)}
 .pinmsg.bad{color:var(--red)}
+#locDlg .locb{padding:24px 18px calc(18px + env(safe-area-inset-bottom,0px));display:grid;gap:12px}
+#locDlg h2{margin:0;font-size:20px;line-height:1.35;padding-right:44px}
+#locDlg p{margin:0;line-height:1.5}
+#locMsg:empty{display:none}
 .dvpin{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px}
 .dvpin>span:first-child{width:100%}
 .dvpin .ghost{height:44px}
