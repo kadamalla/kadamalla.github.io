@@ -1726,6 +1726,7 @@ body.is-admin .wachat,body.is-driver .wachat,body.is-seller .wachat,.on-pack .wa
 .sitefoot p{margin:0}
 .sitefoot b{color:var(--ink);letter-spacing:.04em}
 .sitefoot a{color:var(--green);font-weight:600}
+.sflinks a{display:inline-block;padding:10px 14px}   /* big enough for a finger */
 body.is-admin .sitefoot,body.is-driver .sitefoot,body.is-seller .sitefoot{display:none}
 @media(min-width:900px){body.has-cart .sitefoot{padding-bottom:110px}}
 

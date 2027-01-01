@@ -193,7 +193,7 @@ const Lang=(()=>{
     "Add your phone number":"ඔබේ දුරකථන අංකය දමන්න","Enter a valid number (07XXXXXXXX)":"නිවැරදි අංකයක් දමන්න (07XXXXXXXX)",
     "Enter a valid WhatsApp number, like 077 123 4567.":"නිවැරදි WhatsApp අංකයක් දමන්න, 077 123 4567 වගේ.","Enter a valid phone number, like 077 123 4567.":"නිවැරදි දුරකථන අංකයක් දමන්න, 077 123 4567 වගේ.",
     "Welcome":"ආයුබෝවන්","is checked. What is your name?":"හරි. ඔබේ නම මොකක්ද?",
-    "We use your number only for your orders and order updates.":"ඔබේ අංකය අපි පාවිච්චි කරන්නේ ඔබේ ඇණවුම් සහ ඒ ගැන පණිවිඩ වලට පමණයි.","Privacy policy":"ඔබේ තොරතුරු ආරක්ෂාව",
+    "We use your number only for your orders and order updates.":"ඔබේ අංකය අපි පාවිච්චි කරන්නේ ඔබේ ඇණවුම් සහ ඒ ගැන පණිවිඩ වලට පමණයි.","Privacy policy":"ඔබේ තොරතුරු ආරක්ෂාව","Terms":"නියම සහ කොන්දේසි","Privacy":"ඔබේ තොරතුරු ආරක්ෂාව",
     "Your Facebook is connected.":"ඔබේ Facebook එක සම්බන්ධ කළා.","Facebook is connected (demo).":"Facebook සම්බන්ධ කළා (පරීක්ෂණ).",
     "Facebook does not share your phone number, so please add your WhatsApp number once.":"Facebook එකෙන් දුරකථන අංකය ලැබෙන්නේ නැහැ. ඒ නිසා එක වරක් ඔබේ WhatsApp අංකය දමන්න.",
     "Your Google account is connected.":"ඔබේ Google ගිණුම සම්බන්ධ කළා.",
